@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 12:55+0100\n"
+"POT-Creation-Date: 2026-11-24 13:05+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -119,68 +119,68 @@ msgstr ""
 msgid "My registration"
 msgstr "Meine Anmeldung"
 
-#: mailing/notify.py:56
+#: mailing/notify.py:57
 #, python-format
 msgid "Please confirm your registration: %(title)s"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
-#: mailing/notify.py:57
+#: mailing/notify.py:58
 #, python-format
 msgid "Registration confirmed: %(title)s"
 msgstr "Anmeldung bestätigt: %(title)s"
 
-#: mailing/notify.py:58
+#: mailing/notify.py:59
 #, python-format
 msgid "Registration received: %(title)s"
 msgstr "Anmeldung eingegangen: %(title)s"
 
-#: mailing/notify.py:59
+#: mailing/notify.py:60
 #, python-format
 msgid "Waiting list: %(title)s"
 msgstr "Nachrückerliste: %(title)s"
 
-#: mailing/notify.py:60
+#: mailing/notify.py:61
 #, python-format
 msgid "Registration declined: %(title)s"
 msgstr "Anmeldung abgelehnt: %(title)s"
 
-#: mailing/notify.py:61
+#: mailing/notify.py:62
 #, python-format
 msgid "Registration cancelled: %(title)s"
 msgstr "Anmeldung abgesagt: %(title)s"
 
-#: mailing/notify.py:62
+#: mailing/notify.py:63
 #, python-format
 msgid "Event cancelled: %(title)s"
 msgstr "Veranstaltung abgesagt: %(title)s"
 
-#: mailing/notify.py:98
+#: mailing/notify.py:84
 msgctxt "participant status"
 msgid "Email not confirmed"
 msgstr "Mail unbestätigt"
 
-#: mailing/notify.py:100
+#: mailing/notify.py:86
 msgctxt "participant status"
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: mailing/notify.py:102
+#: mailing/notify.py:88
 msgctxt "participant status"
 msgid "Provisional – under review by the team"
 msgstr "Vorläufig – wird vom Team geprüft"
 
-#: mailing/notify.py:104
+#: mailing/notify.py:90
 #, python-format
 msgctxt "participant status"
 msgid "Waiting list (position %(n)s)"
 msgstr "Nachrückerliste (Platz %(n)s)"
 
-#: mailing/notify.py:108
+#: mailing/notify.py:94
 msgctxt "participant status"
 msgid "Declined"
 msgstr "Abgelehnt"
 
-#: mailing/notify.py:109
+#: mailing/notify.py:95
 msgctxt "participant status"
 msgid "Cancelled"
 msgstr "Abgesagt"

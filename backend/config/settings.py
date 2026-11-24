@@ -197,9 +197,10 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "common.pagination.StandardPagination",
     "PAGE_SIZE": 25,
-    # Trusted reverse proxies in front of the app (1 behind Caddy). 0 uses
-    # REMOTE_ADDR; DRF's default None would trust a client-sent X-Forwarded-For
-    # and let anyone dodge the per-IP throttles.
+    # Trusted proxies *in front of the app's peer*. uvicorn --proxy-headers
+    # already rewrites REMOTE_ADDR to the client IP that Caddy (the edge proxy)
+    # saw, so 0 is right: DRF then uses REMOTE_ADDR. DRF's default None would
+    # trust a client-sent X-Forwarded-For and let anyone dodge the throttles.
     "NUM_PROXIES": _int_or_default("NUM_PROXIES", 0),
 }
 

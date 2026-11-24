@@ -84,6 +84,19 @@ services:
       # Heal re-issued IdP subjects by username — only where the IdP never
       # re-assigns usernames (see basicbar-auth's operator notes). Default off.
       OIDC_MATCH_BY_USERNAME_FALLBACK: ${OIDC_MATCH_BY_USERNAME_FALLBACK:-0}
+      # Mail, public links and throttling (see README, "Betrieb").
+      TICKETBAR_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}
+      TICKETBAR_MAIL_FROM: ${TICKETBAR_MAIL_FROM:-ticketbar@localhost}
+      EMAIL_HOST: ${EMAIL_HOST:-localhost}
+      EMAIL_PORT: ${EMAIL_PORT:-25}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-0}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-0}
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
+      TICKETBAR_THROTTLE_WRITE: ${TICKETBAR_THROTTLE_WRITE:-20/hour}
+      TICKETBAR_THROTTLE_READ: ${TICKETBAR_THROTTLE_READ:-300/hour}
+      NUM_PROXIES: ${NUM_PROXIES:-0}
       # Optional AI features (LiteLLM). Off unless all four are set.
       AI_PROVIDER: ${AI_PROVIDER:-none}
       AI_BASE_URL: ${AI_BASE_URL:-}
