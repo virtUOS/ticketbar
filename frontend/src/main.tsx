@@ -16,9 +16,14 @@ import { Groups } from "./pages/setup/Groups";
 import { OrganizerAdmins } from "./pages/setup/OrganizerAdmins";
 import { SetupHome } from "./pages/setup/SetupHome";
 import { Venues } from "./pages/setup/Venues";
+import { EventEditor, EventOverview, EventTabComingSoon } from "./pages/events/EventEditor";
+import { EventList } from "./pages/events/EventList";
+import { EventNew } from "./pages/events/EventNew";
+import { EventQuestions } from "./pages/events/EventQuestions";
+import { EventQuotas } from "./pages/events/EventQuotas";
+import { EventSettings } from "./pages/events/EventSettings";
 
-// Placeholders (ComingSoon) are replaced by the event pages.
-// t("Events") t("New event") t("Event") t("Invitation")
+// t("Invitation")
 const router = createBrowserRouter([
   {
     path: "/",
@@ -27,9 +32,22 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       // "login", not "organizer": team members (by invitation) have no creation
       // right but manage their events; the list is simply empty for others.
-      { path: "veranstaltungen", element: <RequireRole role="login"><ComingSoon title="Events" /></RequireRole> },
-      { path: "veranstaltungen/neu", element: <RequireRole role="organizer"><ComingSoon title="New event" /></RequireRole> },
-      { path: "veranstaltungen/:id/*", element: <RequireRole role="login"><ComingSoon title="Event" /></RequireRole> },
+      { path: "veranstaltungen", element: <RequireRole role="login"><EventList /></RequireRole> },
+      { path: "veranstaltungen/neu", element: <RequireRole role="organizer"><EventNew /></RequireRole> },
+      {
+        path: "veranstaltungen/:id",
+        element: <RequireRole role="login"><EventEditor /></RequireRole>,
+        children: [
+          { index: true, element: <EventOverview /> },
+          // Participants and team follow in the next step.
+          { path: "teilnehmende", element: <EventTabComingSoon /> },
+          { path: "kontingente", element: <EventQuotas /> },
+          { path: "fragen", element: <EventQuestions /> },
+          { path: "team", element: <EventTabComingSoon /> },
+          { path: "einstellungen", element: <EventSettings /> },
+          { path: "*", element: <NotFound /> },
+        ],
+      },
       { path: "einrichtung", element: <RequireRole role="orgAdmin"><SetupHome /></RequireRole> },
       { path: "einrichtung/:org", element: <Navigate to="orte" replace /> },
       { path: "einrichtung/:org/orte", element: <RequireRole role="orgAdmin"><Venues /></RequireRole> },

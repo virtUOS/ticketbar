@@ -86,7 +86,7 @@ export const FIELD_ERROR_TEXTS: Readonly<Record<string, string>> = {
   max_decimal_places: "Too many decimal places.",
   date: "Please enter a valid date.",
   datetime: "Please enter a valid date and time.",
-  options_required: "Please add at least one option.",
+  options_required: "Please add at least two options.",
   auto_limit_required: "Please enter a limit for automatic acceptance.",
   auto_limit_range: "The limit must be between 1 and the number of seats.",
   release_target_invalid: "Please choose another quota of this event.",
