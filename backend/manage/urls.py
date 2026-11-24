@@ -4,6 +4,7 @@
 """Management API (``/api/manage/``)."""
 from django.urls import path
 
+from manage.views.codes import CodeDetailView, CodeListView, CodeSendView
 from manage.views.events import (
     EventCancelView,
     EventCopyView,
@@ -59,6 +60,9 @@ urlpatterns = [
     path("events/<int:pk>/quotas/<int:qid>/", QuotaDetailView.as_view()),
     path("events/<int:pk>/questions/", QuestionListView.as_view()),
     path("events/<int:pk>/questions/<int:qid>/", QuestionDetailView.as_view()),
+    path("events/<int:pk>/codes/", CodeListView.as_view()),
+    path("events/<int:pk>/codes/send/", CodeSendView.as_view()),
+    path("events/<int:pk>/codes/<int:cid>/", CodeDetailView.as_view()),
     path("events/<int:pk>/team/", TeamView.as_view()),
     path("events/<int:pk>/team/<int:user_id>/", TeamMemberView.as_view()),
     path("events/<int:pk>/team/invitations/<int:iid>/", TeamInvitationView.as_view()),

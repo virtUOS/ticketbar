@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 20:13+0100\n"
+"POT-Creation-Date: 2026-11-24 20:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -128,6 +128,11 @@ msgstr "Meine Anmeldung"
 msgid "Team invitation: %(title)s"
 msgstr "Einladung ins Team: %(title)s"
 
+#: mailing/invite_codes.py:41
+#, python-format
+msgid "Your invitation: %(title)s"
+msgstr "Ihre Einladung: %(title)s"
+
 #: mailing/notify.py:70
 #, python-format
 msgid "Please confirm your registration: %(title)s"
@@ -205,6 +210,7 @@ msgid "When: %(start)s – %(end)s"
 msgstr "Wann: %(start)s – %(end)s"
 
 #: mailing/templates/mailing/_details.txt:5
+#: mailing/templates/mailing/invite_code.txt:6
 #, python-format
 msgid "Where: %(location)s"
 msgstr "Wo: %(location)s"
@@ -253,6 +259,39 @@ msgstr ""
 "leider wurde die Veranstaltung abgesagt. Ihre Anmeldung ist damit hinfällig. "
 "Der angehängte Kalendereintrag entfernt die Veranstaltung aus Ihrem Kalender."
 
+#: mailing/templates/mailing/invite_code.txt:1
+#: mailing/templates/mailing/team_invitation.txt:1
+msgid "Hello,"
+msgstr "Hallo,"
+
+#: mailing/templates/mailing/invite_code.txt:3
+#, python-format
+msgid "you are invited to the event \"%(title)s\"."
+msgstr "Sie sind zur Veranstaltung \"%(title)s\" eingeladen."
+
+#: mailing/templates/mailing/invite_code.txt:5
+#, python-format
+msgid "When: %(start)s"
+msgstr "Wann: %(start)s"
+
+#: mailing/templates/mailing/invite_code.txt:8
+#, python-format
+msgid "Your invitation code: %(code)s"
+msgstr "Ihr Einladungscode: %(code)s"
+
+#: mailing/templates/mailing/invite_code.txt:10
+msgid "Register with this link:"
+msgstr "Melden Sie sich mit diesem Link an:"
+
+#: mailing/templates/mailing/invite_code.txt:14
+#, python-format
+msgid "The code is valid until %(expires)s."
+msgstr "Der Code gilt bis %(expires)s."
+
+#: mailing/templates/mailing/invite_code.txt:16
+msgid "Questions? Simply reply to this mail."
+msgstr "Fragen? Antworten Sie einfach auf diese Mail."
+
 #: mailing/templates/mailing/pending.txt:3
 msgid ""
 "we have received your registration. The team will review it and let you know."
@@ -263,10 +302,6 @@ msgstr ""
 #: mailing/templates/mailing/rejected.txt:3
 msgid "unfortunately we cannot offer you a seat for this event."
 msgstr "leider können wir Ihnen für diese Veranstaltung keinen Platz anbieten."
-
-#: mailing/templates/mailing/team_invitation.txt:1
-msgid "Hello,"
-msgstr "Hallo,"
 
 #: mailing/templates/mailing/team_invitation.txt:3
 #, python-format
@@ -281,7 +316,8 @@ msgstr ""
 
 #: mailing/templates/mailing/team_invitation.txt:5
 msgid "To accept the invitation, open this link and log in:"
-msgstr "Um die Einladung anzunehmen, öffnen Sie diesen Link und melden Sie sich an:"
+msgstr ""
+"Um die Einladung anzunehmen, öffnen Sie diesen Link und melden Sie sich an:"
 
 #: mailing/templates/mailing/team_invitation.txt:9
 #, python-format
@@ -291,7 +327,8 @@ msgstr "Die Einladung gilt bis zum %(expires)s."
 #: mailing/templates/mailing/team_invitation.txt:11
 #, python-format
 msgid "Questions? Simply reply to this mail to reach %(inviter)s."
-msgstr "Fragen? Antworten Sie einfach auf diese Mail, um %(inviter)s zu erreichen."
+msgstr ""
+"Fragen? Antworten Sie einfach auf diese Mail, um %(inviter)s zu erreichen."
 
 #: mailing/templates/mailing/verify.txt:3
 msgid ""

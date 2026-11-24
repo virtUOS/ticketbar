@@ -315,6 +315,9 @@ class InviteCode(models.Model):
     uses = models.PositiveIntegerField(default=0)
     expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Last time the code was mailed to ``email`` and how often so far.
+    sent_at = models.DateTimeField(null=True, blank=True)
+    sent_count = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return self.code
