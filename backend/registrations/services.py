@@ -7,14 +7,30 @@ Every seat decision runs inside ``transaction.atomic()`` while holding
 ``select_for_update()`` on the event row, so concurrent registrations for
 the same event are serialised and overbooking is impossible.
 """
+from datetime import timedelta
+
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from events import codes
-from events.models import Event, Question
-from registrations.engine.allocation import QuotaState, choose_quota, decide
-from registrations.engine.status import ACTIVE, CONFIRMED, HOLDS_SEAT
+from events.models import Event, Question, Quota
+from registrations.engine.allocation import (
+    QuotaState,
+    WaitEntry,
+    choose_quota,
+    decide,
+    promotions,
+)
+from registrations.engine.status import (
+    ACTIVE,
+    CANCELLED,
+    CONFIRMED,
+    HOLDS_SEAT,
+    PENDING,
+    REJECTED,
+    WAITLISTED,
+)
 from registrations.models import Registration, TimelineEntry
 
 TEXT_MAX_LENGTH = 2000
@@ -200,3 +216,239 @@ def register(
             created_at=now,
         )
     return registration
+
+
+# --- Status transitions ----------------------------------------------------
+#
+# Each transition locks the event row first, then re-reads the registration
+# under the lock before checking its status, so concurrent changes to the same
+# event are serialised. Every status change writes exactly one TimelineEntry.
+
+PROMOTABLE_EVENT_STATUSES = {Event.Status.PUBLISHED, Event.Status.PAUSED}
+Kind = TimelineEntry.Kind
+
+
+def _lock_event(pk):
+    return Event.objects.select_for_update().get(pk=pk)
+
+
+def _lock_registration(pk):
+    # No select_related: FOR UPDATE cannot lock the nullable invite_code join.
+    return Registration.objects.select_for_update().get(pk=pk)
+
+
+def _set_status(registration, new, now, kind, data, actor=None):
+    registration.status = new
+    registration.status_changed_at = now
+    registration.save(update_fields=["status", "quota", "status_changed_at"])
+    TimelineEntry.objects.create(
+        registration=registration, kind=kind, actor=actor, data=data, created_at=now
+    )
+
+
+def _promotion_allowed(event, now):
+    if event.status not in PROMOTABLE_EVENT_STATUSES or now >= event.starts_at:
+        return False
+    hours = event.promote_until_hours_before
+    return hours is None or now <= event.starts_at - timedelta(hours=hours)
+
+
+def _promote_locked(event, now):
+    """Move waiters up; the caller must hold the lock on ``event``."""
+    if not _promotion_allowed(event, now):
+        return []
+    waiting = list(
+        Registration.objects.select_for_update()
+        .filter(event=event, status=WAITLISTED)
+        .order_by("created_at", "id")
+    )
+    if not waiting:
+        return []
+    needs_verification = event.require_email_verification
+    waitlist = [
+        WaitEntry(
+            registration_id=r.id,
+            quota_id=r.quota_id,
+            size=r.size,
+            eligible=r.email_verified_at is not None or not needs_verification,
+        )
+        for r in waiting
+    ]
+    by_id = {r.id: r for r in waiting}
+    promoted = []
+    for registration_id, quota_id, status in promotions(
+        quota_states(event, lock=False), waitlist
+    ):
+        registration = by_id[registration_id]
+        data = {"from": registration.status, "to": status}
+        if quota_id != registration.quota_id:
+            data["quota_id"] = quota_id
+            registration.quota_id = quota_id
+        _set_status(registration, status, now, Kind.STATUS_CHANGED, data)
+        promoted.append(registration)
+    return promoted
+
+
+def promote(event, now=None):
+    """Move eligible waiters of ``event`` up into free seats."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        return _promote_locked(_lock_event(event.pk), now)
+
+
+def verify(registration, now=None):
+    """Record the e-mail verification once; then let waiters move up."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        event = _lock_event(registration.event_id)
+        registration = _lock_registration(registration.pk)
+        if registration.email_verified_at is not None:
+            return registration
+        if registration.status == CANCELLED and registration.timeline.filter(
+            kind=Kind.EXPIRED
+        ).exists():
+            raise RegistrationError("expired")
+        if registration.status not in ACTIVE:
+            raise RegistrationError("not_verifiable")
+        registration.email_verified_at = now
+        registration.save(update_fields=["email_verified_at"])
+        TimelineEntry.objects.create(
+            registration=registration, kind=Kind.VERIFIED, created_at=now
+        )
+        _promote_locked(event, now)
+    registration.refresh_from_db()
+    return registration
+
+
+def cancel(registration, *, by_participant=True, actor=None, now=None):
+    """Cancel an active registration before the event starts."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        event = _lock_event(registration.event_id)
+        registration = _lock_registration(registration.pk)
+        old = registration.status
+        if old not in ACTIVE or now >= event.starts_at:
+            raise RegistrationError("not_cancellable")
+        if by_participant:
+            kind, data = Kind.CANCELLED_BY_PARTICIPANT, {"from": old}
+        else:
+            kind, data = Kind.STATUS_CHANGED, {"from": old, "to": CANCELLED}
+        _set_status(registration, CANCELLED, now, kind, data, actor)
+        _promote_locked(event, now)
+    return registration
+
+
+def decide_pending(registration, *, accept, actor, now=None):
+    """Accept (CONFIRMED) or reject (REJECTED) a pending registration."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        event = _lock_event(registration.event_id)
+        registration = _lock_registration(registration.pk)
+        if registration.status != PENDING:
+            raise RegistrationError("not_pending")
+        new = CONFIRMED if accept else REJECTED
+        _set_status(
+            registration, new, now, Kind.STATUS_CHANGED,
+            {"from": PENDING, "to": new}, actor,
+        )
+        if not accept:
+            _promote_locked(event, now)
+    return registration
+
+
+def release_quotas(now=None):
+    """Move unused seats of due quotas to their ``release_to`` quota.
+
+    Returns the total number of seats moved. Idempotent via ``released_at``,
+    which is set even when no seat was free (the release happens once).
+    """
+    now = now or timezone.now()
+
+    def due(qs):
+        return qs.filter(
+            release_to__isnull=False, release_at__lte=now, released_at__isnull=True
+        )
+
+    event_ids = set(due(Quota.objects.all()).values_list("event_id", flat=True))
+    moved = 0
+    for event_id in sorted(event_ids):
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            if event.status in (Event.Status.CANCELLED, Event.Status.ENDED):
+                continue
+            quotas = list(
+                due(Quota.objects.select_for_update().filter(event=event))
+                .filter(release_to__event=event)
+                .order_by("position", "id")
+            )
+            for quota in quotas:
+                held = {s.id: s.held for s in quota_states(event, lock=False)}
+                quota.refresh_from_db(fields=["seats"])
+                free = max(quota.seats - held.get(quota.id, 0), 0)
+                if free:
+                    Quota.objects.filter(pk=quota.pk).update(seats=F("seats") - free)
+                    Quota.objects.filter(pk=quota.release_to_id).update(
+                        seats=F("seats") + free
+                    )
+                Quota.objects.filter(pk=quota.pk).update(released_at=now)
+                moved += free
+            if quotas:
+                _promote_locked(event, now)
+    return moved
+
+
+def expire_unverified(now=None):
+    """Cancel active registrations whose verification window has passed.
+
+    Returns the number of expired registrations.
+    """
+    now = now or timezone.now()
+
+    def candidates(qs):
+        return qs.filter(
+            event__require_email_verification=True,
+            email_verified_at__isnull=True,
+            status__in=ACTIVE,
+        )
+
+    event_ids = set(
+        candidates(Registration.objects.all()).values_list("event_id", flat=True)
+    )
+    count = 0
+    for event_id in sorted(event_ids):
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            cutoff = now - timedelta(hours=event.verification_hours)
+            expired = list(
+                candidates(Registration.objects.select_for_update())
+                .filter(event=event, created_at__lte=cutoff)
+                .order_by("created_at", "id")
+            )
+            for registration in expired:
+                old = registration.status
+                _set_status(registration, CANCELLED, now, Kind.EXPIRED, {"from": old})
+            count += len(expired)
+            if expired:
+                _promote_locked(event, now)
+    return count
+
+
+def cancel_event(event, *, actor, now=None):
+    """Cancel ``event`` and all its active registrations; return their count."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        locked = _lock_event(event.pk)
+        locked.status = Event.Status.CANCELLED
+        locked.save(update_fields=["status"])
+        active = list(
+            Registration.objects.select_for_update()
+            .filter(event=locked, status__in=ACTIVE)
+            .order_by("created_at", "id")
+        )
+        for registration in active:
+            old = registration.status
+            _set_status(
+                registration, CANCELLED, now, Kind.EVENT_CANCELLED, {"from": old}, actor
+            )
+    event.status = locked.status
+    return len(active)

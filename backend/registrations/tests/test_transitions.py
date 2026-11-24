@@ -1,0 +1,297 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils.timezone import now
+
+from events.models import Event, Quota
+from events.testing import make_event, make_quota
+from registrations import services
+from registrations.engine.status import (
+    CANCELLED,
+    CONFIRMED,
+    PENDING,
+    REJECTED,
+    WAITLISTED,
+)
+from registrations.services import RegistrationError, register
+
+
+def reg(ev, email, **kw):
+    kw.setdefault("answers", {})
+    kw.setdefault("language", "de")
+    kw.setdefault("name", email.split("@")[0])
+    return register(ev, email=email, **kw)
+
+
+def kinds(registration):
+    return list(registration.timeline.values_list("kind", flat=True))
+
+
+class Base(TestCase):
+    def assertCode(self, code):
+        return self.assertRaisesMessage(RegistrationError, code)
+
+    def one_seat_event(self, **kw):
+        kw.setdefault("require_email_verification", False)
+        ev = make_event(**kw)
+        q = ev.quotas.get()
+        q.seats = 1
+        q.save()
+        return ev, q
+
+
+class VerifyTests(Base):
+    def test_verify_twice_is_noop(self):
+        ev = make_event()
+        r = reg(ev, "a@x.de")
+        t = now()
+        r = services.verify(r, now=t)
+        self.assertEqual(r.email_verified_at, t)
+        r = services.verify(r, now=t + timedelta(hours=1))
+        r.refresh_from_db()
+        self.assertEqual(r.email_verified_at, t)
+        self.assertEqual(kinds(r).count("verified"), 1)
+
+    def test_verify_after_expiry_raises_expired(self):
+        ev = make_event()
+        t0 = now()
+        r = reg(ev, "a@x.de", now=t0)
+        self.assertEqual(services.expire_unverified(now=t0 + timedelta(hours=25)), 1)
+        with self.assertCode("expired"):
+            services.verify(r, now=t0 + timedelta(hours=26))
+        r.refresh_from_db()
+        self.assertIsNone(r.email_verified_at)
+
+    def test_verify_cancelled_not_verifiable(self):
+        ev = make_event()
+        r = reg(ev, "a@x.de")
+        services.cancel(r)
+        with self.assertCode("not_verifiable"):
+            services.verify(r)
+
+    def test_verify_lets_waiter_move_up(self):
+        ev, q = self.one_seat_event(require_email_verification=True)
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        self.assertEqual(b.status, WAITLISTED)
+        services.cancel(a)
+        b.refresh_from_db()
+        self.assertEqual(b.status, WAITLISTED)  # not eligible yet
+        b = services.verify(b)
+        self.assertEqual(b.status, CONFIRMED)
+        self.assertEqual(kinds(b), ["registered", "verified", "status_changed"])
+
+
+class CancelTests(Base):
+    def test_cancel_promotes_next_waiting(self):
+        ev, q = self.one_seat_event()
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        self.assertEqual((a.status, b.status), (CONFIRMED, WAITLISTED))
+        a = services.cancel(a)
+        self.assertEqual(a.status, CANCELLED)
+        entry = a.timeline.last()
+        self.assertEqual(entry.kind, "cancelled_by_participant")
+        self.assertEqual(entry.data, {"from": CONFIRMED})
+        b.refresh_from_db()
+        self.assertEqual(b.status, CONFIRMED)
+        entry = b.timeline.last()
+        self.assertEqual(entry.kind, "status_changed")
+        self.assertEqual(entry.data, {"from": "waitlisted", "to": "confirmed"})
+
+    def test_cancel_after_start_not_allowed(self):
+        ev = make_event()
+        r = reg(ev, "a@x.de")
+        with self.assertCode("not_cancellable"):
+            services.cancel(r, now=ev.starts_at)
+        r.refresh_from_db()
+        self.assertNotEqual(r.status, CANCELLED)
+
+    def test_cancel_twice_not_allowed(self):
+        ev = make_event()
+        r = reg(ev, "a@x.de")
+        services.cancel(r)
+        with self.assertCode("not_cancellable"):
+            services.cancel(r)
+
+    def test_cancel_by_organizer_records_actor(self):
+        user = get_user_model().objects.create_user(username="orga")
+        ev = make_event()
+        r = reg(ev, "a@x.de")
+        t = now()
+        r = services.cancel(r, by_participant=False, actor=user, now=t)
+        entry = r.timeline.last()
+        self.assertEqual(entry.kind, "status_changed")
+        self.assertEqual(entry.data, {"from": CONFIRMED, "to": CANCELLED})
+        self.assertEqual(entry.actor, user)
+        self.assertEqual(r.status_changed_at, t)
+
+    def test_no_promotion_after_cutoff(self):
+        ev, q = self.one_seat_event(promote_until_hours_before=24)
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        services.cancel(a, now=ev.starts_at - timedelta(hours=2))
+        b.refresh_from_db()
+        self.assertEqual(b.status, WAITLISTED)
+        self.assertEqual(services.promote(ev, now=ev.starts_at - timedelta(hours=2)), [])
+
+    def test_promotion_before_cutoff(self):
+        ev, q = self.one_seat_event(promote_until_hours_before=24)
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        services.cancel(a, now=ev.starts_at - timedelta(hours=25))
+        b.refresh_from_db()
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_no_promotion_for_ended_event(self):
+        ev, q = self.one_seat_event()
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        Event.objects.filter(pk=ev.pk).update(status=Event.Status.ENDED)
+        services.cancel(a)
+        b.refresh_from_db()
+        self.assertEqual(b.status, WAITLISTED)
+
+
+class DecidePendingTests(Base):
+    def review_event(self):
+        ev, q = self.one_seat_event()
+        q.acceptance = Quota.Acceptance.REVIEW
+        q.save()
+        return ev, q
+
+    def test_accept_confirms_with_actor(self):
+        user = get_user_model().objects.create_user(username="orga")
+        ev, q = self.review_event()
+        r = reg(ev, "a@x.de")
+        self.assertEqual(r.status, PENDING)
+        r = services.decide_pending(r, accept=True, actor=user)
+        self.assertEqual(r.status, CONFIRMED)
+        entry = r.timeline.last()
+        self.assertEqual(entry.data, {"from": PENDING, "to": CONFIRMED})
+        self.assertEqual(entry.actor, user)
+
+    def test_reject_pending_promotes_into_pending_when_review(self):
+        ev, q = self.review_event()
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        self.assertEqual((a.status, b.status), (PENDING, WAITLISTED))
+        a = services.decide_pending(a, accept=False, actor=None)
+        self.assertEqual(a.status, REJECTED)
+        b.refresh_from_db()
+        self.assertEqual(b.status, PENDING)
+        self.assertEqual(b.timeline.last().data, {"from": WAITLISTED, "to": PENDING})
+
+    def test_not_pending(self):
+        ev = make_event()
+        r = reg(ev, "a@x.de")
+        with self.assertCode("not_pending"):
+            services.decide_pending(r, accept=True, actor=None)
+
+
+class ReleaseTests(Base):
+    def test_release_moves_free_early_seats(self):
+        t = now()
+        ev = make_event(require_email_verification=False)
+        general = ev.quotas.get()
+        early = make_quota(
+            ev,
+            name="Frühbucher",
+            seats=5,
+            closes_at=t + timedelta(days=7),
+            release_to=general,
+            release_at=t + timedelta(days=7),
+        )
+        reg(ev, "a@x.de", now=t)
+        reg(ev, "b@x.de", now=t)
+        self.assertEqual(early.registrations.count(), 2)
+        later = t + timedelta(days=8)
+        self.assertEqual(services.release_quotas(now=later), 3)
+        early.refresh_from_db()
+        general.refresh_from_db()
+        self.assertEqual(early.seats, 2)
+        self.assertEqual(general.seats, 13)
+        self.assertEqual(early.released_at, later)
+        self.assertEqual(services.release_quotas(now=later + timedelta(hours=1)), 0)
+        general.refresh_from_db()
+        self.assertEqual(general.seats, 13)
+
+    def test_release_promotes_waiters(self):
+        t = now()
+        ev = make_event(require_email_verification=False)
+        general = ev.quotas.get()
+        general.seats = 0
+        general.save()
+        make_quota(
+            ev, name="Frühbucher", seats=1, access=Quota.Access.CODE,
+            release_to=general, release_at=t + timedelta(days=1),
+        )
+        w = reg(ev, "w@x.de", now=t)
+        self.assertEqual(w.status, WAITLISTED)
+        self.assertEqual(services.release_quotas(now=t + timedelta(days=2)), 1)
+        w.refresh_from_db()
+        self.assertEqual(w.status, CONFIRMED)
+
+    def test_release_skips_not_due_and_cancelled_events(self):
+        t = now()
+        ev = make_event()
+        general = ev.quotas.get()
+        future = make_quota(ev, release_to=general, release_at=t + timedelta(days=3))
+        ev2 = make_event(status=Event.Status.CANCELLED)
+        q2 = make_quota(ev2, release_to=ev2.quotas.first(), release_at=t - timedelta(days=1))
+        self.assertEqual(services.release_quotas(now=t), 0)
+        future.refresh_from_db()
+        q2.refresh_from_db()
+        self.assertIsNone(future.released_at)
+        self.assertIsNone(q2.released_at)
+        self.assertEqual(q2.seats, 10)
+
+
+class ExpireTests(Base):
+    def test_expire_unverified_frees_seat(self):
+        ev, q = self.one_seat_event(require_email_verification=True)
+        t0 = now()
+        a = reg(ev, "a@x.de", now=t0)
+        b = reg(ev, "b@x.de", now=t0 + timedelta(minutes=1))
+        services.verify(b, now=t0 + timedelta(minutes=2))
+        self.assertEqual(services.expire_unverified(now=t0 + timedelta(hours=23)), 0)
+        self.assertEqual(services.expire_unverified(now=t0 + timedelta(hours=25)), 1)
+        a.refresh_from_db()
+        b.refresh_from_db()
+        self.assertEqual(a.status, CANCELLED)
+        entry = a.timeline.last()
+        self.assertEqual((entry.kind, entry.data), ("expired", {"from": CONFIRMED}))
+        self.assertEqual(b.status, CONFIRMED)
+
+    def test_verified_and_optional_not_expired(self):
+        t0 = now()
+        ev = make_event()
+        services.verify(reg(ev, "a@x.de", now=t0), now=t0)
+        reg(make_event(require_email_verification=False), "a@x.de", now=t0)
+        self.assertEqual(services.expire_unverified(now=t0 + timedelta(days=3)), 0)
+
+
+class CancelEventTests(Base):
+    def test_cancel_event_cancels_all_active(self):
+        user = get_user_model().objects.create_user(username="orga")
+        ev, q = self.one_seat_event()
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        c = reg(ev, "c@x.de")
+        services.cancel(c)
+        self.assertEqual(services.cancel_event(ev, actor=user), 2)
+        ev.refresh_from_db()
+        self.assertEqual(ev.status, Event.Status.CANCELLED)
+        for r, old in ((a, CONFIRMED), (b, WAITLISTED)):
+            r.refresh_from_db()
+            self.assertEqual(r.status, CANCELLED)
+            entry = r.timeline.last()
+            self.assertEqual((entry.kind, entry.data), ("event_cancelled", {"from": old}))
+            self.assertEqual(entry.actor, user)
+        c.refresh_from_db()
+        self.assertEqual(kinds(c), ["registered", "cancelled_by_participant"])
+        self.assertEqual(services.cancel_event(ev, actor=user), 0)
