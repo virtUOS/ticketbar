@@ -421,10 +421,20 @@ def release_quotas(now=None):
             )
             for quota in quotas:
                 held = {s.id: s.held for s in quota_states(event, lock=False)}
-                quota.refresh_from_db(fields=["seats"])
+                quota.refresh_from_db(fields=["seats", "auto_limit"])
                 free = max(quota.seats - held.get(quota.id, 0), 0)
                 if free:
-                    Quota.objects.filter(pk=quota.pk).update(seats=F("seats") - free)
+                    remaining = quota.seats - free
+                    # Keep events_quota_auto_limit_lte_seats: the limit
+                    # shrinks with the seats (the row is locked).
+                    auto_limit = (
+                        None
+                        if quota.auto_limit is None
+                        else min(quota.auto_limit, remaining)
+                    )
+                    Quota.objects.filter(pk=quota.pk).update(
+                        seats=remaining, auto_limit=auto_limit
+                    )
                     Quota.objects.filter(pk=quota.release_to_id).update(
                         seats=F("seats") + free
                     )

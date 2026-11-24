@@ -7,7 +7,7 @@ import uuid
 from basicbar_integrations.html_sanitize import clean_html
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -105,10 +105,13 @@ class Event(models.Model):
         if self.pk is not None and not self._state.adding:
             if kwargs.get("update_fields") is None:
                 # Never write the in-memory ics_sequence back: it may be stale.
+                deferred = self.get_deferred_fields()
                 kwargs["update_fields"] = [
                     f.attname
                     for f in self._meta.concrete_fields
-                    if not f.primary_key and f.name != "ics_sequence"
+                    if not f.primary_key
+                    and f.name != "ics_sequence"
+                    and f.attname not in deferred
                 ]
             old = (
                 type(self)
@@ -117,12 +120,14 @@ class Event(models.Model):
                 .first()
             )
             bump = bool(old) and any(old[f] != getattr(self, f) for f in self.ICS_FIELDS)
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if bump:
+                # Increment in the database so concurrent saves cannot lose a bump.
+                type(self).objects.filter(pk=self.pk).update(
+                    ics_sequence=F("ics_sequence") + 1
+                )
         if bump:
-            # Increment in the database so concurrent saves cannot lose a bump.
-            type(self).objects.filter(pk=self.pk).update(
-                ics_sequence=F("ics_sequence") + 1
-            )
             self.refresh_from_db(fields=["ics_sequence"])
 
 

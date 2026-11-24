@@ -269,6 +269,30 @@ class ReleaseTests(Base):
         general.refresh_from_db()
         self.assertEqual(general.seats, 13)
 
+    def test_release_clamps_auto_limit_to_remaining_seats(self):
+        t = now()
+        ev = make_event(require_email_verification=False)
+        general = ev.quotas.get()
+        early = make_quota(
+            ev, name="Frühbucher", seats=5,
+            acceptance=Quota.Acceptance.AUTO_UNTIL, auto_limit=4,
+            closes_at=t + timedelta(days=1),
+            release_to=general, release_at=t + timedelta(days=1),
+        )
+        other = make_quota(
+            ev, name="Spät", seats=5, acceptance=Quota.Acceptance.AUTO_UNTIL,
+            auto_limit=1, release_to=general, release_at=t + timedelta(days=1),
+        )
+        reg(ev, "a@x.de", now=t)
+        reg(ev, "b@x.de", now=t)
+        self.assertEqual(services.release_quotas(now=t + timedelta(days=2)), 3 + 5)
+        early.refresh_from_db()
+        other.refresh_from_db()
+        general.refresh_from_db()
+        self.assertEqual((early.seats, early.auto_limit), (2, 2))
+        self.assertEqual((other.seats, other.auto_limit), (0, 0))
+        self.assertEqual((general.seats, general.auto_limit), (18, None))
+
     def test_release_promotes_waiters(self):
         t = now()
         ev = make_event(require_email_verification=False)
