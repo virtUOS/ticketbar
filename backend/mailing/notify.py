@@ -34,7 +34,14 @@ from registrations.engine.status import (
 from registrations.models import TimelineEntry
 from registrations.queries import waitlist_position
 
-__all__ = ["catch_up", "manage_url", "on_timeline", "on_timeline_id", "status_line"]
+__all__ = [
+    "catch_up",
+    "manage_url",
+    "on_timeline",
+    "on_timeline_id",
+    "status_label",
+    "status_line",
+]
 
 logger = logging.getLogger(__name__)
 Kind = TimelineEntry.Kind
@@ -90,10 +97,13 @@ def _needs_verification(registration):
     )
 
 
-def status_line(registration):
-    """Status name as shown to participants (spec §6.3), in the active language."""
-    status = registration.status
-    if status in ACTIVE and _needs_verification(registration):
+def status_label(status, *, unverified=False, position=None):
+    """Status name of spec §6.3 in the active language.
+
+    ``unverified``: active, but the required e-mail confirmation is missing;
+    ``position``: place on the waiting list (for ``waitlisted``).
+    """
+    if status in ACTIVE and unverified:
         return pgettext("participant status", "Email not confirmed")
     if status == CONFIRMED:
         return pgettext("participant status", "Confirmed")
@@ -101,11 +111,23 @@ def status_line(registration):
         return pgettext("participant status", "Provisional – under review by the team")
     if status == WAITLISTED:
         return pgettext("participant status", "Waiting list (position %(n)s)") % {
-            "n": waitlist_position(registration)
+            "n": position
         }
     if status == REJECTED:
         return pgettext("participant status", "Declined")
     return pgettext("participant status", "Cancelled")
+
+
+def status_line(registration):
+    """Status name as shown to participants (spec §6.3), in the active language."""
+    status = registration.status
+    unverified = _needs_verification(registration)
+    position = (
+        waitlist_position(registration)
+        if status == WAITLISTED and not unverified
+        else None
+    )
+    return status_label(status, unverified=unverified, position=position)
 
 
 def _status_template(entry):

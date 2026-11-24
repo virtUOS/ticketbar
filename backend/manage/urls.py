@@ -25,6 +25,15 @@ from manage.views.organizers import (
     OrganizerDetailView,
     OrganizerListView,
 )
+from manage.views.registrations import (
+    ACTIONS,
+    RegistrationActionView,
+    RegistrationBulkView,
+    RegistrationDetailView,
+    RegistrationExportView,
+    RegistrationListView,
+    RegistrationNoteView,
+)
 from manage.views.team import (
     InvitationAcceptView,
     InvitationInfoView,
@@ -66,6 +75,19 @@ urlpatterns = [
     path("events/<int:pk>/team/", TeamView.as_view()),
     path("events/<int:pk>/team/<int:user_id>/", TeamMemberView.as_view()),
     path("events/<int:pk>/team/invitations/<int:iid>/", TeamInvitationView.as_view()),
+    path("events/<int:pk>/registrations/", RegistrationListView.as_view()),
+    path("events/<int:pk>/registrations/bulk/", RegistrationBulkView.as_view()),
+    path("events/<int:pk>/registrations/<int:rid>/", RegistrationDetailView.as_view()),
+    *[
+        path(
+            f"events/<int:pk>/registrations/<int:rid>/{name}/",
+            RegistrationActionView.as_view(operation=name),
+        )
+        for name in ACTIONS
+    ],
+    path("events/<int:pk>/registrations/<int:rid>/notes/", RegistrationNoteView.as_view()),
+    path("events/<int:pk>/export.csv", RegistrationExportView.as_view(fmt="csv")),
+    path("events/<int:pk>/export.xlsx", RegistrationExportView.as_view(fmt="xlsx")),
     path("invitations/<str:token>/", InvitationInfoView.as_view()),
     path("invitations/<str:token>/accept/", InvitationAcceptView.as_view()),
 ]

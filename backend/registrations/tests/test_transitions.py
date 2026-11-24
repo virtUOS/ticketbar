@@ -450,3 +450,92 @@ class CodeReturnTests(Base):
         self.assertEqual(
             r.timeline.last().data, {"from": CONFIRMED, "code_returned": True}
         )
+
+
+class PromoteManuallyTests(Base):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="orga")
+
+    def full_event(self, **kw):
+        ev, q = self.one_seat_event(**kw)
+        a = reg(ev, "a@x.de")
+        b = reg(ev, "b@x.de")
+        self.assertEqual((a.status, b.status), (CONFIRMED, WAITLISTED))
+        return ev, q, a, b
+
+    def test_no_seat(self):
+        ev, q, a, b = self.full_event()
+        with self.assertCode("no_seat"):
+            services.promote_manually(b, actor=self.user)
+        b.refresh_from_db()
+        self.assertEqual(b.status, WAITLISTED)
+        self.assertEqual(kinds(b), ["registered"])
+
+    def test_no_seat_when_quota_closed_when_full(self):
+        ev, q, a, b = self.full_event()
+        Quota.objects.filter(pk=q.pk).update(when_full=Quota.WhenFull.CLOSED)
+        with self.assertCode("no_seat"):
+            services.promote_manually(b, actor=self.user)
+
+    def test_ignores_cutoff_but_uses_decide_rule(self):
+        ev, q, a, b = self.full_event(promote_until_hours_before=24)
+        Quota.objects.filter(pk=q.pk).update(seats=2, acceptance=Quota.Acceptance.REVIEW)
+        t = ev.starts_at - timedelta(hours=2)
+        b = services.promote_manually(b, actor=self.user, now=t)
+        self.assertEqual(b.status, PENDING)
+        self.assertEqual(b.status_changed_at, t)
+        entry = b.timeline.last()
+        self.assertEqual(entry.kind, "status_changed")
+        self.assertEqual(entry.data, {"from": WAITLISTED, "to": PENDING, "manual": True})
+        self.assertEqual(entry.actor, self.user)
+
+    def test_confirms_and_overtakes_bigger_waiter(self):
+        ev, q = self.one_seat_event(max_companions=3)
+        reg(ev, "a@x.de")
+        big = reg(ev, "big@x.de", companions=2)
+        small = reg(ev, "small@x.de")
+        Quota.objects.filter(pk=q.pk).update(seats=2)
+        small = services.promote_manually(small, actor=self.user)
+        self.assertEqual(small.status, CONFIRMED)
+        big.refresh_from_db()
+        self.assertEqual(big.status, WAITLISTED)
+
+    def test_only_from_waitlisted(self):
+        ev, q, a, b = self.full_event()
+        with self.assertCode("not_waitlisted"):
+            services.promote_manually(a, actor=self.user)
+
+    def test_unverified(self):
+        ev, q, a, b = self.full_event()
+        Event.objects.filter(pk=ev.pk).update(require_email_verification=True)
+        Quota.objects.filter(pk=q.pk).update(seats=2)
+        b.email_verified_at = None
+        b.save(update_fields=["email_verified_at"])
+        with self.assertCode("unverified"):
+            services.promote_manually(b, actor=self.user)
+
+    def test_not_after_start(self):
+        ev, q, a, b = self.full_event()
+        Quota.objects.filter(pk=q.pk).update(seats=2)
+        with self.assertCode("event_started"):
+            services.promote_manually(b, actor=self.user, now=ev.starts_at)
+
+
+class AddNoteTests(Base):
+    def test_note_is_stripped_and_attributed(self):
+        user = get_user_model().objects.create_user(username="orga")
+        r = reg(make_event(require_email_verification=False), "a@x.de")
+        entry = services.add_note(r, text="  Rollstuhl  ", actor=user)
+        self.assertEqual(entry.kind, "note")
+        self.assertEqual(entry.data, {"text": "Rollstuhl"})
+        self.assertEqual(entry.actor, user)
+        r.refresh_from_db()
+        self.assertEqual(r.status, CONFIRMED)
+
+    def test_invalid_note(self):
+        r = reg(make_event(require_email_verification=False), "a@x.de")
+        for text in ("", "   ", "x" * 2001, None, 5):
+            with self.assertCode("invalid_note"):
+                services.add_note(r, text=text, actor=None)
+        self.assertEqual(kinds(r), ["registered"])
+        services.add_note(r, text="x" * 2000, actor=None)

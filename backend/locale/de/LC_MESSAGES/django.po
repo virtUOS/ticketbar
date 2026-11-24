@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 20:18+0100\n"
+"POT-Creation-Date: 2026-11-24 20:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -133,68 +133,68 @@ msgstr "Einladung ins Team: %(title)s"
 msgid "Your invitation: %(title)s"
 msgstr "Ihre Einladung: %(title)s"
 
-#: mailing/notify.py:70
+#: mailing/notify.py:77
 #, python-format
 msgid "Please confirm your registration: %(title)s"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
-#: mailing/notify.py:71
+#: mailing/notify.py:78
 #, python-format
 msgid "Registration confirmed: %(title)s"
 msgstr "Anmeldung bestätigt: %(title)s"
 
-#: mailing/notify.py:72
+#: mailing/notify.py:79
 #, python-format
 msgid "Registration received: %(title)s"
 msgstr "Anmeldung eingegangen: %(title)s"
 
-#: mailing/notify.py:73
+#: mailing/notify.py:80
 #, python-format
 msgid "Waiting list: %(title)s"
 msgstr "Nachrückerliste: %(title)s"
 
-#: mailing/notify.py:74
+#: mailing/notify.py:81
 #, python-format
 msgid "Registration declined: %(title)s"
 msgstr "Anmeldung abgelehnt: %(title)s"
 
-#: mailing/notify.py:75
+#: mailing/notify.py:82
 #, python-format
 msgid "Registration cancelled: %(title)s"
 msgstr "Anmeldung abgesagt: %(title)s"
 
-#: mailing/notify.py:76
+#: mailing/notify.py:83
 #, python-format
 msgid "Event cancelled: %(title)s"
 msgstr "Veranstaltung abgesagt: %(title)s"
 
-#: mailing/notify.py:97
+#: mailing/notify.py:107
 msgctxt "participant status"
 msgid "Email not confirmed"
 msgstr "Mail unbestätigt"
 
-#: mailing/notify.py:99
+#: mailing/notify.py:109
 msgctxt "participant status"
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: mailing/notify.py:101
+#: mailing/notify.py:111
 msgctxt "participant status"
 msgid "Provisional – under review by the team"
 msgstr "Vorläufig – wird vom Team geprüft"
 
-#: mailing/notify.py:103
+#: mailing/notify.py:113
 #, python-format
 msgctxt "participant status"
 msgid "Waiting list (position %(n)s)"
 msgstr "Nachrückerliste (Platz %(n)s)"
 
-#: mailing/notify.py:107
+#: mailing/notify.py:117
 msgctxt "participant status"
 msgid "Declined"
 msgstr "Abgelehnt"
 
-#: mailing/notify.py:108
+#: mailing/notify.py:118
 msgctxt "participant status"
 msgid "Cancelled"
 msgstr "Abgesagt"
@@ -349,6 +349,56 @@ msgid ""
 msgstr ""
 "die Veranstaltung ist derzeit ausgebucht, Sie stehen daher auf der "
 "Nachrückerliste. Wir schreiben Ihnen, sobald ein Platz frei wird."
+
+#: manage/exports.py:37
+msgctxt "export value"
+msgid "Yes"
+msgstr "Ja"
+
+#: manage/exports.py:37
+msgctxt "export value"
+msgid "No"
+msgstr "Nein"
+
+#: manage/exports.py:67
+msgctxt "export column"
+msgid "Name"
+msgstr "Name"
+
+#: manage/exports.py:68
+msgctxt "export column"
+msgid "Email"
+msgstr "E-Mail"
+
+#: manage/exports.py:69
+msgctxt "export column"
+msgid "Status"
+msgstr "Status"
+
+#: manage/exports.py:70
+msgctxt "export column"
+msgid "Quota"
+msgstr "Kontingent"
+
+#: manage/exports.py:71
+msgctxt "export column"
+msgid "Companions"
+msgstr "Begleitungen"
+
+#: manage/exports.py:72
+msgctxt "export column"
+msgid "Companion names"
+msgstr "Namen der Begleitungen"
+
+#: manage/exports.py:74
+msgctxt "export column"
+msgid "Registered at"
+msgstr "Angemeldet am"
+
+#: manage/exports.py:75
+msgctxt "export column"
+msgid "Email confirmed"
+msgstr "Mail bestätigt"
 
 #: registrations/models.py:24
 msgid "Pending"

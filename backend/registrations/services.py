@@ -38,6 +38,7 @@ from registrations.engine.status import (
 from registrations.models import Registration, TimelineEntry
 
 TEXT_MAX_LENGTH = 2000
+NOTE_MAX_LENGTH = 2000
 UNIQUE_EMAIL_CONSTRAINT = "registrations_one_active_per_email"
 
 
@@ -406,6 +407,45 @@ def decide_pending(registration, *, accept, actor, now=None):
         if not accept:
             _promote_locked(event, now)
     return registration
+
+
+def promote_manually(registration, *, actor, now=None):
+    """Offer a waiting registration a seat on the team's decision.
+
+    Ignores ``promote_until_hours_before`` and the waiting order, but not the
+    seats: the registration must fit into its own quota, whose acceptance
+    rule decides the new status (confirmed or pending).
+    """
+    now = now or timezone.now()
+    with transaction.atomic():
+        event = _lock_event(registration.event_id)
+        registration = _lock_registration(registration.pk)
+        if registration.status != WAITLISTED:
+            raise RegistrationError("not_waitlisted")
+        if now >= event.starts_at:
+            raise RegistrationError("event_started")
+        if event.require_email_verification and registration.email_verified_at is None:
+            raise RegistrationError("unverified")
+        state = next(
+            s for s in quota_states(event, lock=False) if s.id == registration.quota_id
+        )
+        decision = decide(state, registration.size)
+        if decision.status not in (CONFIRMED, PENDING):
+            raise RegistrationError("no_seat")
+        _set_status(
+            registration, decision.status, now, Kind.STATUS_CHANGED,
+            {"from": WAITLISTED, "to": decision.status, "manual": True}, actor,
+        )
+    return registration
+
+
+def add_note(registration, *, text, actor, now=None):
+    """Add a team note to the registration's timeline (no mail)."""
+    text = text.strip() if isinstance(text, str) else ""
+    if not 1 <= len(text) <= NOTE_MAX_LENGTH:
+        raise RegistrationError("invalid_note")
+    with transaction.atomic():
+        return _add_timeline(registration, Kind.NOTE, {"text": text}, now or timezone.now(), actor)
 
 
 def release_quotas(now=None):

@@ -2,6 +2,9 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 """Read-only queries about registrations shared by mails and the public API."""
+from bisect import bisect_left
+from collections import defaultdict
+
 from django.db.models import F, Q, Sum
 
 from registrations.engine.status import CONFIRMED, HOLDS_SEAT, PENDING, WAITLISTED
@@ -27,6 +30,36 @@ def waitlist_position(registration):
         if (created_at, pk) < (registration.created_at, registration.pk)
     ]
     return len(ahead) + 1
+
+
+def waitlist_positions(registrations):
+    """``waitlist_position`` for many registrations in one query.
+
+    Returns ``{registration id: position}`` for the waitlisted ones among
+    ``registrations`` (which need ``event`` loaded or cheaply loadable).
+    """
+    waiting = [r for r in registrations if r.status == WAITLISTED]
+    if not waiting:
+        return {}
+    quota_ids = {r.quota_id for r in waiting}
+    eligible = defaultdict(list)
+    rows = (
+        Registration.objects.filter(quota_id__in=quota_ids, status=WAITLISTED)
+        .order_by("created_at", "id")
+        .values_list(
+            "quota_id",
+            "created_at",
+            "id",
+            "email_verified_at",
+            "event__require_email_verification",
+        )
+    )
+    for quota_id, created_at, pk, verified_at, needs_verification in rows:
+        if verified_at is not None or not needs_verification:
+            eligible[quota_id].append((created_at, pk))
+    return {
+        r.pk: bisect_left(eligible[r.quota_id], (r.created_at, r.pk)) + 1 for r in waiting
+    }
 
 
 def quota_usage(event_ids):
