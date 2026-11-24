@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "events",
     "registrations",
     "mailing",
+    "manage",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
