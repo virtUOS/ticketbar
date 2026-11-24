@@ -62,7 +62,7 @@ export default function App() {
         setTranslationEnabled(data.content_translation_enabled);
         if (data.language) void i18n.changeLanguage(data.language);
       })
-      .catch(() => setSession({ state: "guest", whoami: null }));
+      .catch(() => setSession({ state: "error" }));
   }, []);
 
   return (
@@ -86,7 +86,7 @@ export default function App() {
                     "Sign in" pill, then PreferencesMenu. */}
                 {session.state === "user" ? (
                   <UserMenu whoami={session.whoami} />
-                ) : session.state === "guest" ? (
+                ) : session.state === "guest" || session.state === "error" ? (
                   <>
                     <a href={loginUrl} className={signInPill}>
                       {t("Sign in")}

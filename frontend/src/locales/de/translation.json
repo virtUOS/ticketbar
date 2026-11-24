@@ -43,5 +43,6 @@
   "Waiting list (position {{n}})": "Nachrückerliste (Platz {{n}})",
   "Declined": "Abgelehnt",
   "Cancelled": "Abgesagt",
-  "Email not confirmed": "Mail unbestätigt"
+  "Email not confirmed": "Mail unbestätigt",
+  "The server could not be reached. Please try again later.": "Der Server ist nicht erreichbar. Bitte versuchen Sie es später erneut."
 }

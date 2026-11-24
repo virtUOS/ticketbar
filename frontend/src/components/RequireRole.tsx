@@ -8,15 +8,19 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { loginUrlFor } from "../api/client";
 import { hasRole, useSession, type Role } from "../session";
-import { EmptyState, PageHeader } from "./ui";
+import { EmptyState, ErrorNote, PageHeader } from "./ui";
 
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
+  const { t } = useTranslation();
   const session = useSession();
   const { org } = useParams();
   const guest = session.state === "guest";
   useEffect(() => {
     if (guest) window.location.assign(loginUrlFor(window.location.href));
   }, [guest]);
+  if (session.state === "error") {
+    return <ErrorNote error={t("The server could not be reached. Please try again later.")} />;
+  }
   if (session.state !== "user") return null;
   if (!hasRole(session.whoami, role, role === "orgAdmin" ? org : undefined)) return <NoPermission />;
   return <>{children}</>;

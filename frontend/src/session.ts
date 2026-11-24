@@ -7,7 +7,9 @@ import type { Whoami } from "./api/types";
 
 export type Session =
   | { state: "loading" }
-  | { state: "guest"; whoami: Whoami | null }
+  /** whoami failed (network, server error): never treated as signed out. */
+  | { state: "error" }
+  | { state: "guest"; whoami: Whoami }
   | { state: "user"; whoami: Whoami };
 
 export const SessionContext = createContext<Session>({ state: "loading" });
