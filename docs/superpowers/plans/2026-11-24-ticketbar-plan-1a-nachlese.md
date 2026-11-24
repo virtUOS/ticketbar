@@ -23,17 +23,17 @@ offen gelassen haben, und welche Entscheidungen von Plan oder Spec abweichen.
   letzten 3 Tage ohne versendete Mail.
 - `SentMail` hängt an der Anmeldung (CASCADE) – Löschfristen (1c) löschen die Mails mit.
 
-## Offen für Plan 1b (Organisatoren-Backend)
+## Offen für Plan 1b (Organisatoren-Backend) – erledigt in Plan 1b
 
-- `GroupGrant.group` beim Speichern normalisieren (führende/abschließende `/`),
-  `Organizer` nach Namen sortieren, Typprüfung in `groups_of`.
-- Editor-Validierung: `ends_at >= starts_at`; DB-CheckConstraint `auto_limit <= seats`;
-  `ics_sequence` per `F()` erhöhen; bei Zeit-/Ortsänderung aktualisierte ICS verschicken.
-- `events.codes`: begrenzte Wiederholung in `_create_one`, Eingabeprüfung für `generate()`.
-- Einladungscodes werden bei Absage nicht zurückgegeben – fachlich entscheiden.
-- `cancel_event` auch für beendete Veranstaltungen? Statusprüfung ergänzen.
-- Fehlercode `unverified` braucht eine Meldung in der Verwaltungs-API.
-- Manuelles Nachrücken nach `promote_until_hours_before`.
+- [x] `GroupGrant.group` beim Speichern normalisieren (führende/abschließende `/`),
+  [x] `Organizer` nach Namen sortieren, [x] Typprüfung in `groups_of`.
+- [x] Editor-Validierung: `ends_at >= starts_at`; [x] DB-CheckConstraint `auto_limit <= seats`;
+  [x] `ics_sequence` per `F()` erhöhen; [x] bei Zeit-/Ortsänderung aktualisierte ICS verschicken.
+- [x] `events.codes`: begrenzte Wiederholung in `_create_one`, [x] Eingabeprüfung für `generate()`.
+- [x] Einladungscodes werden bei Absage zurückgegeben (persönliche Codes, `code_returned` im Verlauf).
+- [x] `cancel_event` mit Statusprüfung (nicht für beendete/abgesagte Veranstaltungen).
+- [x] Fehlercode `unverified` hat eine Meldung in der Verwaltungs-API.
+- [x] Manuelles Nachrücken nach `promote_until_hours_before` (`promote_manually`).
 
 ## Offen für Plan 1c (öffentliche Seiten, Embed, Löschfristen)
 

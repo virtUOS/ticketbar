@@ -13,6 +13,8 @@ Versions-Bump (Changelog dort = Migrationsanleitung).
 ```bash
 docker compose exec backend python manage.py test      # Backend-Tests
 docker compose exec frontend npx tsc -b                # Frontend-Typecheck
+docker compose exec frontend npm test                  # Frontend-Tests (vitest)
+docker compose exec frontend npm run check:dialogs     # Selbsttest: keine Browser-Dialoge
 docker compose exec backend sh -c "pip install -q ruff && ruff check ."  # Lint (wie CI, Config in backend/pyproject.toml)
 docker compose exec backend python manage.py tick       # Hintergrundlauf (Prod: Host-Cron alle 5 Min.)
 docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJANGO_DEBUG=1, idempotent)
@@ -46,7 +48,16 @@ docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJ
 - Apps: `organizers` (Veranstalter, Gruppenfreigaben), `venues` (Orte), `events` (Veranstaltung,
   Kontingente, Fragen, Team, Einladungscodes), `registrations` (Anmeldung, Verlauf, Services;
   reiner Platzvergabe-Kern in `registrations/engine/`, ohne Django-Import), `mailing` (idempotente
-  Mails, ICS); Rollenprüfung in `accounts/roles.py`.
+  Mails, ICS); `manage` (Verwaltungs-API `/api/manage/`: Views, Serializer, Exporte, Fehlercodes
+  `{"code", "fields"?}` in `manage/errors.py`, Rechte in `manage/permissions.py`); Rollenprüfung in
+  `accounts/roles.py`.
+- Frontend (`frontend/src/`): `api/` (Client, Typen, `manage.ts`), `components/` (UI-Bausteine
+  in `ui.tsx`, `ConfirmProvider`), `lib/` (reine Hilfsfunktionen mit Tests, `errors.ts`),
+  `pages/` (Seiten je Bereich: `events/`, `setup/`, `admin/`), `session.ts` (whoami, Rollen).
+- Fehler im UI immer über `errorText`/`errorMessage` (`lib/errors.ts`), nie rohe Codes.
+- Rückfragen per `useConfirm()` (Fokus auf „Abbrechen“); nie `window.confirm/alert/prompt`
+  (prüft `npm run check:dialogs`).
+- Jede Seite erklärt sich mit `intro` am `PageHeader`.
 - **Ein GET ändert nie Zustand** (Link-Scanner in Mail-Programmen): Bestätigen, Absagen, Einlösen nur per POST.
 - **Platzentscheidungen nur unter `select_for_update()` der Veranstaltung** – Überbuchung ist ausgeschlossen.
 - Jede Mail entsteht aus einem Verlaufseintrag, Schlüssel `tl:<id>` (höchstens einmal versendet).

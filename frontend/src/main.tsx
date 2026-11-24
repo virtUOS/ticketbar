@@ -10,7 +10,8 @@ import "./i18n";
 import { ThemeProvider } from "@basicbar/ui";
 import App, { Home } from "./App";
 import { RequireRole } from "./components/RequireRole";
-import { ComingSoon, NotFound } from "./pages/ComingSoon";
+import { AcceptInvitation } from "./pages/AcceptInvitation";
+import { NotFound } from "./pages/ComingSoon";
 import { Organizers } from "./pages/admin/Organizers";
 import { Groups } from "./pages/setup/Groups";
 import { OrganizerAdmins } from "./pages/setup/OrganizerAdmins";
@@ -26,7 +27,6 @@ import { EventSettings } from "./pages/events/EventSettings";
 import { EventTeam } from "./pages/events/EventTeam";
 import { ParticipantDetail } from "./pages/events/ParticipantDetail";
 
-// t("Invitation")
 const router = createBrowserRouter([
   {
     path: "/",
@@ -58,7 +58,7 @@ const router = createBrowserRouter([
       { path: "einrichtung/:org/admins", element: <RequireRole role="orgAdmin"><OrganizerAdmins /></RequireRole> },
       { path: "admin/veranstalter", element: <RequireRole role="systemAdmin"><Organizers /></RequireRole> },
       // Public: the invitation info needs no login; accepting does (that page asks for it).
-      { path: "einladung/:token", element: <ComingSoon title="Invitation" /> },
+      { path: "einladung/:token", element: <AcceptInvitation /> },
       { path: "*", element: <NotFound /> },
     ],
   },

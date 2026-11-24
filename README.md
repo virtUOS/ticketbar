@@ -20,6 +20,31 @@ docker compose exec backend python manage.py test
 - Django-Admin: http://localhost:8009/admin/ (Break-glass-Konto
   per `docker compose exec backend python manage.py createsuperuser`).
 
+## Rollen
+
+- **Systemadmin:** Mitglied der IdP-Gruppe (Entwicklung: `ticketbar-admins`); legt
+  Veranstalter an und bestimmt deren Veranstalter-Admins.
+- **Veranstalter-Admin:** pflegt Orte, Gruppenfreigaben und weitere Admins seines
+  Veranstalters und sieht alle seine Veranstaltungen.
+- **Gruppenfreigabe:** Mitglieder einer IdP-Gruppe (oder `*` für alle Uni-Angehörigen)
+  dürfen für den Veranstalter Veranstaltungen anlegen.
+- **Team:** Wer eine Veranstaltung angelegt hat oder per Einladungslink beigetreten ist,
+  verwaltet diese Veranstaltung (Teilnehmende, Kontingente, Export).
+
+## Erste Veranstaltung
+
+1. Als Systemadmin unter „Veranstalter“ einen Veranstalter anlegen und einen
+   Veranstalter-Admin eintragen.
+2. Der Veranstalter-Admin legt unter „Einrichtung“ einen Ort und die Gruppenfreigaben fest.
+3. Ein freigegebener Benutzer wählt „Veranstaltungen“ → „Neu“, füllt Titel, Zeit, Ort und
+   Kontingente aus und veröffentlicht die Veranstaltung.
+4. Weitere Teammitglieder lädt man unter „Team“ per Link ein; der Link führt auf
+   `/einladung/<token>`.
+
+In der Entwicklung legt `python manage.py seed_demo` Demo-Daten an. `demo` und
+`admin-demo` müssen sich dafür einmal anmelden und der Befehl danach erneut laufen,
+damit sie als Team-Mitglied bzw. HOI-Admin eingetragen werden.
+
 ## Produktion
 
 Ein Release ist **ein Image** (Root-`Dockerfile`: SPA gebaut und ins

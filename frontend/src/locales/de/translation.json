@@ -476,5 +476,14 @@
   "At most {{max}} addresses at once.": "Höchstens {{max}} Adressen auf einmal.",
   "Optional. Without a date the code stays valid.": "Optional. Ohne Datum bleibt der Code gültig.",
   "Successful: {{ok}}, not possible: {{failed}}": "Erfolgreich: {{ok}}, nicht möglich: {{failed}}",
-  "Details of one registration: data, answers and history. Notes are visible to the team only; decisions are sent to the person by e-mail.": "Details einer Anmeldung: Angaben, Antworten und Verlauf. Notizen sieht nur das Team; Entscheidungen erhält die Person per E-Mail."
+  "Details of one registration: data, answers and history. Notes are visible to the team only; decisions are sent to the person by e-mail.": "Details einer Anmeldung: Angaben, Antworten und Verlauf. Notizen sieht nur das Team; Entscheidungen erhält die Person per E-Mail.",
+  "You have been invited to help manage an event.": "Sie wurden eingeladen, eine Veranstaltung mitzuverwalten.",
+  "This invitation does not exist.": "Diese Einladung gibt es nicht.",
+  "This invitation has already been accepted.": "Diese Einladung wurde bereits angenommen.",
+  "Go to the event": "Zur Veranstaltung",
+  "To accept the invitation, please sign in with your university account first.": "Um die Einladung anzunehmen, melden Sie sich bitte zuerst mit Ihrem Uni-Konto an.",
+  "Sign in with university account": "Mit Uni-Konto anmelden",
+  "Accept invitation": "Einladung annehmen",
+  "Event: {{title}}": "Veranstaltung: {{title}}",
+  "Organizer: {{name}}": "Veranstalter: {{name}}"
 }
