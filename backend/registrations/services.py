@@ -664,11 +664,51 @@ def update_event(event, data, *, actor):
         raise ValueError(f"not editable: {sorted(forbidden & set(data))}")
     with transaction.atomic():
         locked = _lock_event(event.pk)
+        old_sequence = locked.ics_sequence
+        old = {f: getattr(locked, f) for f in Event.ICS_FIELDS}
         for name, value in data.items():
             setattr(locked, name, value)
         locked.full_clean()
         locked.save()
+        if locked.ics_sequence > old_sequence and locked.status in (
+            Event.Status.PUBLISHED,
+            Event.Status.PAUSED,
+        ):
+            changes = []
+            if any(old[f] != getattr(locked, f) for f in ("starts_at", "ends_at")):
+                changes.append("time")
+            if any(old[f] != getattr(locked, f) for f in ("venue_id", "location_text")):
+                changes.append("place")
+            if changes:
+                notify_event_changed(locked, actor=actor, changes=changes)
     return locked
+
+
+def notify_event_changed(event, *, actor, changes):
+    """Tell confirmed and provisional participants that time/place changed.
+
+    One ``event_changed`` timeline entry (and mail) per registration; waiting
+    list, cancelled and e-mail-unverified registrations (who never received
+    details) are skipped. Returns the number of entries. Call inside the
+    event lock's transaction.
+    """
+    now = timezone.now()
+    count = 0
+    registrations = Registration.objects.filter(
+        event=event, status__in=(CONFIRMED, PENDING)
+    ).order_by("pk")
+    for registration in registrations:
+        if event.require_email_verification and registration.email_verified_at is None:
+            continue
+        _add_timeline(
+            registration,
+            TimelineEntry.Kind.EVENT_CHANGED,
+            {"changes": list(changes), "sequence": event.ics_sequence},
+            now,
+            actor,
+        )
+        count += 1
+    return count
 
 
 def change_event_status(event, action, *, actor, now=None):

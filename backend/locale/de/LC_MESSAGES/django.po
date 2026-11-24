@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 20:25+0100\n"
+"POT-Creation-Date: 2026-11-24 20:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -133,71 +133,84 @@ msgstr "Einladung ins Team: %(title)s"
 msgid "Your invitation: %(title)s"
 msgstr "Ihre Einladung: %(title)s"
 
-#: mailing/notify.py:77
+#: mailing/notify.py:80
 #, python-format
 msgid "Please confirm your registration: %(title)s"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
-#: mailing/notify.py:78
+#: mailing/notify.py:81
 #, python-format
 msgid "Registration confirmed: %(title)s"
 msgstr "Anmeldung bestätigt: %(title)s"
 
-#: mailing/notify.py:79
+#: mailing/notify.py:82
 #, python-format
 msgid "Registration received: %(title)s"
 msgstr "Anmeldung eingegangen: %(title)s"
 
-#: mailing/notify.py:80
+#: mailing/notify.py:83
 #, python-format
 msgid "Waiting list: %(title)s"
 msgstr "Nachrückerliste: %(title)s"
 
-#: mailing/notify.py:81
+#: mailing/notify.py:84
 #, python-format
 msgid "Registration declined: %(title)s"
 msgstr "Anmeldung abgelehnt: %(title)s"
 
-#: mailing/notify.py:82
+#: mailing/notify.py:85
 #, python-format
 msgid "Registration cancelled: %(title)s"
 msgstr "Anmeldung abgesagt: %(title)s"
 
-#: mailing/notify.py:83
+#: mailing/notify.py:86
 #, python-format
 msgid "Event cancelled: %(title)s"
 msgstr "Veranstaltung abgesagt: %(title)s"
 
-#: mailing/notify.py:107
+#: mailing/notify.py:87
+#, python-format
+msgid "Change: %(title)s"
+msgstr "Änderung: %(title)s"
+
+#: mailing/notify.py:111
 msgctxt "participant status"
 msgid "Email not confirmed"
 msgstr "Mail unbestätigt"
 
-#: mailing/notify.py:109
+#: mailing/notify.py:113
 msgctxt "participant status"
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: mailing/notify.py:111
+#: mailing/notify.py:115
 msgctxt "participant status"
 msgid "Provisional – under review by the team"
 msgstr "Vorläufig – wird vom Team geprüft"
 
-#: mailing/notify.py:113
+#: mailing/notify.py:117
 #, python-format
 msgctxt "participant status"
 msgid "Waiting list (position %(n)s)"
 msgstr "Nachrückerliste (Platz %(n)s)"
 
-#: mailing/notify.py:117
+#: mailing/notify.py:121
 msgctxt "participant status"
 msgid "Declined"
 msgstr "Abgelehnt"
 
-#: mailing/notify.py:118
+#: mailing/notify.py:122
 msgctxt "participant status"
 msgid "Cancelled"
 msgstr "Abgesagt"
+
+#: mailing/notify.py:182
+msgid "time"
+msgstr "Zeit"
+
+#: mailing/notify.py:182
+msgid "place"
+msgstr "Ort"
 
 #: mailing/templates/mailing/_details.txt:1
 #, python-format
@@ -231,6 +244,7 @@ msgstr ""
 #: mailing/templates/mailing/cancelled.txt:1
 #: mailing/templates/mailing/confirmed.txt:1
 #: mailing/templates/mailing/event_cancelled.txt:1
+#: mailing/templates/mailing/event_changed.txt:1
 #: mailing/templates/mailing/pending.txt:1
 #: mailing/templates/mailing/rejected.txt:1
 #: mailing/templates/mailing/verify.txt:1
@@ -258,6 +272,14 @@ msgid ""
 msgstr ""
 "leider wurde die Veranstaltung abgesagt. Ihre Anmeldung ist damit hinfällig. "
 "Der angehängte Kalendereintrag entfernt die Veranstaltung aus Ihrem Kalender."
+
+#: mailing/templates/mailing/event_changed.txt:3
+#, python-format
+msgid ""
+"the following has changed for the event: %(changed)s. Please note the "
+"current details below."
+msgstr ""
+"Folgendes hat sich bei der Veranstaltung geändert: %(changed)s. Bitte beachten Sie die aktuellen Angaben unten."
 
 #: mailing/templates/mailing/invite_code.txt:1
 #: mailing/templates/mailing/team_invitation.txt:1
@@ -437,9 +459,13 @@ msgid "Event cancelled"
 msgstr "Veranstaltung abgesagt"
 
 #: registrations/models.py:91
+msgid "Event changed"
+msgstr "Veranstaltung geändert"
+
+#: registrations/models.py:92
 msgid "Expired"
 msgstr "Verfallen"
 
-#: registrations/models.py:92
+#: registrations/models.py:93
 msgid "Note"
 msgstr "Notiz"

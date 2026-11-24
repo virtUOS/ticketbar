@@ -48,6 +48,7 @@ Kind = TimelineEntry.Kind
 
 VERIFY = "verify"
 EVENT_CANCELLED = "event_cancelled"
+EVENT_CHANGED = "event_changed"
 
 # Mail for a registration's current status (after "registered"/"verified").
 STATUS_TEMPLATES = {CONFIRMED: CONFIRMED, PENDING: PENDING, WAITLISTED: WAITLISTED}
@@ -69,6 +70,8 @@ def _with_ics(template, entry):
     only to participants who had received one (were confirmed)."""
     if template == EVENT_CANCELLED:
         return entry.data.get("from") == CONFIRMED
+    if template == EVENT_CHANGED:
+        return entry.registration.status == CONFIRMED
     return template == CONFIRMED
 
 
@@ -81,6 +84,7 @@ def _subject(template, title):
         REJECTED: _("Registration declined: %(title)s"),
         CANCELLED: _("Registration cancelled: %(title)s"),
         EVENT_CANCELLED: _("Event cancelled: %(title)s"),
+        EVENT_CHANGED: _("Change: %(title)s"),
     }
     return subjects[template] % {"title": title}
 
@@ -168,7 +172,15 @@ def choose_template(entry):
         return CANCELLED
     if entry.kind == Kind.EVENT_CANCELLED:
         return EVENT_CANCELLED
+    if entry.kind == Kind.EVENT_CHANGED:
+        # Waitlisted/cancelled/rejected at send time: the change is moot.
+        return EVENT_CHANGED if registration.status in (CONFIRMED, PENDING) else None
     return None  # expired, note
+
+
+def _change_labels(entry):
+    labels = {"time": _("time"), "place": _("place")}
+    return [labels[c] for c in entry.data.get("changes", []) if c in labels]
 
 
 def on_timeline(entry):
@@ -192,6 +204,7 @@ def on_timeline(entry):
             "manage_url": manage_url(registration),
             "verify_url": verify_url(registration),
             "contact_email": contact,
+            "changes": _change_labels(entry),
         }
         body = _tidy(render_to_string(f"mailing/{template}.txt", context))
         subject = _subject(template, event.title)

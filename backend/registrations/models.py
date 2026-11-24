@@ -88,6 +88,7 @@ class TimelineEntry(models.Model):
             gettext_lazy("Cancelled by participant"),
         )
         EVENT_CANCELLED = "event_cancelled", gettext_lazy("Event cancelled")
+        EVENT_CHANGED = "event_changed", gettext_lazy("Event changed")
         EXPIRED = "expired", gettext_lazy("Expired")
         NOTE = "note", gettext_lazy("Note")
 
