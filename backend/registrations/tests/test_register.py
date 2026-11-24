@@ -2,6 +2,7 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 from datetime import timedelta
+from unittest import mock
 
 from django.db import IntegrityError, transaction
 from django.test import TestCase, TransactionTestCase
@@ -11,6 +12,7 @@ from common.testing import run_in_threads
 from events.codes import generate
 from events.models import Event, Question, Quota
 from events.testing import make_event, make_quota
+from registrations import services
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
 from registrations.models import Registration
 from registrations.services import RegistrationError, quota_states, register
@@ -96,6 +98,15 @@ class RegisterTests(TestCase):
                 language="de",
                 status=WAITLISTED,
             )
+
+    def test_integrity_error_becomes_already_registered(self):
+        reg(self.ev)
+        # Blind the pre-check so only the DB constraint can catch the duplicate.
+        with mock.patch.object(services, "ACTIVE", frozenset()), self.assertCode(
+            "already_registered"
+        ):
+            reg(self.ev)
+        self.assertEqual(Registration.objects.count(), 1)
 
     def test_companions_count_seats(self):
         self.ev.max_companions = 2
