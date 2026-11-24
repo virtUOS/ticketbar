@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 12:23+0100\n"
+"POT-Creation-Date: 2026-11-24 12:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
 #: events/models.py:21
 msgid "Draft"
 msgstr "Entwurf"
@@ -32,7 +33,7 @@ msgstr "Pausiert"
 msgid "Ended"
 msgstr "Beendet"
 
-#: events/models.py:25
+#: events/models.py:25 registrations/models.py:28
 msgid "Cancelled"
 msgstr "Abgesagt"
 
@@ -84,18 +85,76 @@ msgstr "Freitext"
 msgid "At least two options are required."
 msgstr "Mindestens zwei Optionen sind erforderlich."
 
+#: events/models.py:214
+msgid "Personal"
+msgstr "Persönlich"
+
+#: events/models.py:215
+msgid "Shared"
+msgstr "Gemeinsam"
+
 #: events/validation.py:16
 msgid "A limit is required for automatic acceptance up to a limit."
-msgstr "Für die automatische Annahme bis zu einer Grenze ist ein Limit erforderlich."
+msgstr ""
+"Für die automatische Annahme bis zu einer Grenze ist ein Limit erforderlich."
 
 #: events/validation.py:21
 msgid "The limit must be greater than 0 and at most the number of seats."
-msgstr "Das Limit muss größer als 0 und höchstens so groß wie die Platzzahl sein."
+msgstr ""
+"Das Limit muss größer als 0 und höchstens so groß wie die Platzzahl sein."
 
 #: events/validation.py:33
-msgid "The target quota must belong to the same event and differ from this one."
-msgstr "Das Zielkontingent muss zur selben Veranstaltung gehören und sich von diesem unterscheiden."
+msgid ""
+"The target quota must belong to the same event and differ from this one."
+msgstr ""
+"Das Zielkontingent muss zur selben Veranstaltung gehören und sich von diesem "
+"unterscheiden."
 
 #: events/validation.py:38
 msgid "A release time is required when a target quota is set."
-msgstr "Ein Freigabezeitpunkt ist erforderlich, wenn ein Zielkontingent gesetzt ist."
+msgstr ""
+"Ein Freigabezeitpunkt ist erforderlich, wenn ein Zielkontingent gesetzt ist."
+
+#: registrations/models.py:24
+msgid "Pending"
+msgstr "Offen"
+
+#: registrations/models.py:25
+msgid "Confirmed"
+msgstr "Bestätigt"
+
+#: registrations/models.py:26
+msgid "Waitlisted"
+msgstr "Auf der Warteliste"
+
+#: registrations/models.py:27
+msgid "Rejected"
+msgstr "Abgelehnt"
+
+#: registrations/models.py:83
+msgid "Registered"
+msgstr "Angemeldet"
+
+#: registrations/models.py:84
+msgid "E-mail verified"
+msgstr "E-Mail-Adresse bestätigt"
+
+#: registrations/models.py:85
+msgid "Status changed"
+msgstr "Status geändert"
+
+#: registrations/models.py:88
+msgid "Cancelled by participant"
+msgstr "Von der Person abgesagt"
+
+#: registrations/models.py:90
+msgid "Event cancelled"
+msgstr "Veranstaltung abgesagt"
+
+#: registrations/models.py:91
+msgid "Expired"
+msgstr "Verfallen"
+
+#: registrations/models.py:92
+msgid "Note"
+msgstr "Notiz"

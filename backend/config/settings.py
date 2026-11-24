@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "organizers",
     "venues",
     "events",
+    "registrations",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
