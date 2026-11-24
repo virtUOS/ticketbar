@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     # Local apps
     "common",
     "accounts",
+    "organizers",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
