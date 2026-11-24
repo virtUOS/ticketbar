@@ -36,12 +36,41 @@ class UserSearchTests(ManageTestCase):
         resp = client.get(URL, {"q": "MÜLLER"})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
-            resp.json(), [{"id": self.anna.pk, "name": "Anna Müller", "email": "anna@uos.de"}]
+            resp.json(), [{"id": self.anna.pk, "name": "Anna Müller", "email": "a***@uos.de"}]
         )
+
+    def test_email_matched_only_with_at_sign(self):
+        client = self.as_user(self.admin)
+        # Without "@" the e-mail address is not searched ...
+        self.assertEqual(client.get(URL, {"q": "mueller"}).json(), [])
+        self.assertEqual(client.get(URL, {"q": "uos.de"}).json(), [])
+        # ... with "@" only as a case-insensitive prefix of the full address,
+        # and then shown unmasked.
+        resp = client.get(URL, {"q": "Bernd.Mueller@"})
+        self.assertEqual(
+            resp.json(), [{"id": self.bernd.pk, "name": "bschmidt", "email": "bernd.mueller@uos.de"}]
+        )
+        self.assertEqual(client.get(URL, {"q": "mueller@uos"}).json(), [])
+        self.assertEqual(client.get(URL, {"q": "@uos.de"}).json(), [])
+
+    def test_email_masked_for_name_matches(self):
+        resp = self.as_user(self.admin).get(URL, {"q": "bschm"})
+        self.assertEqual(
+            resp.json(), [{"id": self.bernd.pk, "name": "bschmidt", "email": "b***@uos.de"}]
+        )
+        nomail = self.make_user(username="ohnemail", email="")
+        resp = self.as_user(self.admin).get(URL, {"q": "ohnemail"})
+        self.assertEqual(resp.json(), [{"id": nomail.pk, "name": "ohnemail", "email": ""}])
+
+    def test_system_admin_sees_and_searches_full_email(self):
+        sysadmin = self.make_user(is_staff=True)
+        client = self.as_user(sysadmin)
         resp = client.get(URL, {"q": "mueller"})
         self.assertEqual(
             resp.json(), [{"id": self.bernd.pk, "name": "bschmidt", "email": "bernd.mueller@uos.de"}]
         )
+        resp = client.get(URL, {"q": "anna.m"})
+        self.assertEqual(resp.json()[0]["email"], "anna@uos.de")
 
     def test_max_20_results(self):
         for i in range(25):

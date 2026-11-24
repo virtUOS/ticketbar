@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 19:40+0100\n"
+"POT-Creation-Date: 2026-11-24 20:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,104 +17,104 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: events/models.py:22
+#: events/models.py:25
 msgid "Draft"
 msgstr "Entwurf"
 
-#: events/models.py:23
+#: events/models.py:26
 msgid "Published"
 msgstr "Veröffentlicht"
 
-#: events/models.py:24
+#: events/models.py:27
 msgid "Paused"
 msgstr "Pausiert"
 
-#: events/models.py:25
+#: events/models.py:28
 msgid "Ended"
 msgstr "Beendet"
 
-#: events/models.py:26 registrations/models.py:28
+#: events/models.py:29 registrations/models.py:28
 msgid "Cancelled"
 msgstr "Abgesagt"
 
-#: events/models.py:82
+#: events/models.py:85
 msgid "The end must be after the start."
 msgstr "Das Ende muss nach dem Beginn liegen."
 
-#: events/models.py:131
+#: events/models.py:139
 msgid "Public"
 msgstr "Öffentlich"
 
-#: events/models.py:132
+#: events/models.py:140
 msgid "Code required"
 msgstr "Code erforderlich"
 
-#: events/models.py:135
+#: events/models.py:143
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: events/models.py:136
+#: events/models.py:144
 msgid "Manual review"
 msgstr "Manuelle Prüfung"
 
-#: events/models.py:137
+#: events/models.py:145
 msgid "Automatic up to a limit"
 msgstr "Automatisch bis zu einer Grenze"
 
-#: events/models.py:140
+#: events/models.py:148
 msgid "Waitlist"
 msgstr "Warteliste"
 
-#: events/models.py:141
+#: events/models.py:149
 msgid "Closed"
 msgstr "Geschlossen"
 
-#: events/models.py:187
+#: events/models.py:195
 msgid "Single choice"
 msgstr "Einfachauswahl"
 
-#: events/models.py:188
+#: events/models.py:196
 msgid "Multiple choice"
 msgstr "Mehrfachauswahl"
 
-#: events/models.py:189
+#: events/models.py:197
 msgid "Yes/No"
 msgstr "Ja/Nein"
 
-#: events/models.py:190
+#: events/models.py:198
 msgid "Free text"
 msgstr "Freitext"
 
-#: events/models.py:218
+#: events/models.py:226
 msgid "At least two options are required."
 msgstr "Mindestens zwei Optionen sind erforderlich."
 
-#: events/models.py:246
+#: events/models.py:304
 msgid "Personal"
 msgstr "Persönlich"
 
-#: events/models.py:247
+#: events/models.py:305
 msgid "Shared"
 msgstr "Gemeinsam"
 
-#: events/validation.py:16
+#: events/validation.py:23
 msgid "A limit is required for automatic acceptance up to a limit."
 msgstr ""
 "Für die automatische Annahme bis zu einer Grenze ist ein Limit erforderlich."
 
-#: events/validation.py:21
+#: events/validation.py:28
 msgid "The limit must be greater than 0 and at most the number of seats."
 msgstr ""
 "Das Limit muss größer als 0 und höchstens so groß wie die Platzzahl sein."
 
-#: events/validation.py:33
+#: events/validation.py:40
 msgid ""
 "The target quota must belong to the same event and differ from this one."
 msgstr ""
 "Das Zielkontingent muss zur selben Veranstaltung gehören und sich von diesem "
 "unterscheiden."
 
-#: events/validation.py:38
+#: events/validation.py:45
 msgid "A release time is required when a target quota is set."
 msgstr ""
 "Ein Freigabezeitpunkt ist erforderlich, wenn ein Zielkontingent gesetzt ist."
@@ -122,6 +122,11 @@ msgstr ""
 #: mailing/ics.py:37
 msgid "My registration"
 msgstr "Meine Anmeldung"
+
+#: mailing/invitations.py:47
+#, python-format
+msgid "Team invitation: %(title)s"
+msgstr "Einladung ins Team: %(title)s"
 
 #: mailing/notify.py:70
 #, python-format
@@ -258,6 +263,35 @@ msgstr ""
 #: mailing/templates/mailing/rejected.txt:3
 msgid "unfortunately we cannot offer you a seat for this event."
 msgstr "leider können wir Ihnen für diese Veranstaltung keinen Platz anbieten."
+
+#: mailing/templates/mailing/team_invitation.txt:1
+msgid "Hello,"
+msgstr "Hallo,"
+
+#: mailing/templates/mailing/team_invitation.txt:3
+#, python-format
+msgid ""
+"%(inviter)s invites you to join the team of the event \"%(title)s\" "
+"(%(organizer)s). As a team member you can manage the event and its "
+"registrations in ticketBAR."
+msgstr ""
+"%(inviter)s lädt Sie in das Team der Veranstaltung „%(title)s“ "
+"(%(organizer)s) ein. Als Teammitglied können Sie die Veranstaltung und ihre "
+"Anmeldungen in ticketBAR verwalten."
+
+#: mailing/templates/mailing/team_invitation.txt:5
+msgid "To accept the invitation, open this link and log in:"
+msgstr "Um die Einladung anzunehmen, öffnen Sie diesen Link und melden Sie sich an:"
+
+#: mailing/templates/mailing/team_invitation.txt:9
+#, python-format
+msgid "The invitation is valid until %(expires)s."
+msgstr "Die Einladung gilt bis zum %(expires)s."
+
+#: mailing/templates/mailing/team_invitation.txt:11
+#, python-format
+msgid "Questions? Simply reply to this mail to reach %(inviter)s."
+msgstr "Fragen? Antworten Sie einfach auf diese Mail, um %(inviter)s zu erreichen."
 
 #: mailing/templates/mailing/verify.txt:3
 msgid ""

@@ -2,13 +2,16 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 """Events with their quotas, registration questions and team."""
+import secrets
 import uuid
+from datetime import timedelta
 
 from basicbar_integrations.html_sanitize import clean_html
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -244,6 +247,56 @@ class TeamMember(models.Model):
 
     def __str__(self):
         return f"{self.user} @ {self.event}"
+
+
+def _invitation_token():
+    return secrets.token_urlsafe(32)
+
+
+class TeamInvitation(models.Model):
+    """Invitation by mail to join an event's team; accepted via
+    ``<PUBLIC_BASE_URL>/einladung/<token>`` after an OIDC login."""
+
+    VALID_DAYS = 14
+
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="team_invitations"
+    )
+    # Normalised (stripped, lower case).
+    email = models.EmailField()
+    token = models.CharField(max_length=64, unique=True, default=_invitation_token)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    # How often the mail was sent again for this open invitation.
+    resent_count = models.PositiveIntegerField(default=0)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    # The accepting account's address, which may differ from ``email``.
+    accepted_email = models.EmailField(blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.expires_at is None:
+            self.expires_at = self.created_at + timedelta(days=self.VALID_DAYS)
+        super().save(*args, **kwargs)
+
+    def is_expired(self, at=None):
+        return self.expires_at <= (at or timezone.now())
+
+    def __str__(self):
+        return f"{self.email} @ {self.event}"
 
 
 class InviteCode(models.Model):

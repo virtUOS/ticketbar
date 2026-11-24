@@ -24,6 +24,13 @@ from manage.views.organizers import (
     OrganizerDetailView,
     OrganizerListView,
 )
+from manage.views.team import (
+    InvitationAcceptView,
+    InvitationInfoView,
+    TeamInvitationView,
+    TeamMemberView,
+    TeamView,
+)
 from manage.views.users import UserSearchView
 from manage.views.venues import VenueDetailView, VenueListView
 
@@ -52,4 +59,9 @@ urlpatterns = [
     path("events/<int:pk>/quotas/<int:qid>/", QuotaDetailView.as_view()),
     path("events/<int:pk>/questions/", QuestionListView.as_view()),
     path("events/<int:pk>/questions/<int:qid>/", QuestionDetailView.as_view()),
+    path("events/<int:pk>/team/", TeamView.as_view()),
+    path("events/<int:pk>/team/<int:user_id>/", TeamMemberView.as_view()),
+    path("events/<int:pk>/team/invitations/<int:iid>/", TeamInvitationView.as_view()),
+    path("invitations/<str:token>/", InvitationInfoView.as_view()),
+    path("invitations/<str:token>/accept/", InvitationAcceptView.as_view()),
 ]
