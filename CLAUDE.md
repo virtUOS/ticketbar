@@ -14,6 +14,8 @@ Versions-Bump (Changelog dort = Migrationsanleitung).
 docker compose exec backend python manage.py test      # Backend-Tests
 docker compose exec frontend npx tsc -b                # Frontend-Typecheck
 docker compose exec backend sh -c "pip install -q ruff && ruff check ."  # Lint (wie CI, Config in backend/pyproject.toml)
+docker compose exec backend python manage.py tick       # Hintergrundlauf (Prod: Host-Cron alle 5 Min.)
+docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJANGO_DEBUG=1, idempotent)
 ```
 
 ## Workflow

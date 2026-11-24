@@ -1,0 +1,368 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+from datetime import timedelta
+from unittest import mock
+
+from django.db import IntegrityError, transaction
+from django.test import TestCase, TransactionTestCase
+from django.utils.timezone import now
+
+from common.testing import run_in_threads
+from events.codes import generate
+from events.models import Event, Question, Quota
+from events.testing import make_event, make_quota
+from registrations import services
+from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
+from registrations.models import Registration
+from registrations.services import RegistrationError, quota_states, register
+
+
+def reg(ev, email="a@x.de", **kw):
+    kw.setdefault("answers", {})
+    kw.setdefault("language", "de")
+    kw.setdefault("name", "A")
+    return register(ev, email=email, **kw)
+
+
+class RegisterTests(TestCase):
+    def setUp(self):
+        self.ev = make_event()
+        self.quota = self.ev.quotas.get()
+
+    def assertCode(self, code):
+        return self.assertRaisesMessage(RegistrationError, code)
+
+    def test_auto_quota_confirms(self):
+        r = reg(self.ev)
+        self.assertEqual(r.status, CONFIRMED)
+        self.assertEqual(r.quota, self.quota)
+        entry = r.timeline.get()
+        self.assertEqual(entry.kind, "registered")
+        self.assertEqual(entry.data, {"status": CONFIRMED})
+        self.assertIsNone(entry.actor)
+
+    def test_stores_normalised_fields_and_token(self):
+        r = reg(self.ev, email="  Anna@X.DE ", name=" Anna ", language="en")
+        r.refresh_from_db()
+        self.assertEqual(r.email, "anna@x.de")
+        self.assertEqual(r.language, "en")
+        self.assertGreaterEqual(len(r.token), 40)
+        self.assertEqual(r.size, 1)
+        self.assertIsNotNone(r.created_at)
+        self.assertIsNotNone(r.status_changed_at)
+
+    def test_error_str_is_code(self):
+        self.assertEqual(str(RegistrationError("closed")), "closed")
+        self.assertEqual(RegistrationError("closed").code, "closed")
+
+    def test_email_verified_only_without_verification(self):
+        r = reg(self.ev)
+        self.assertIsNone(r.email_verified_at)
+        ev2 = make_event(require_email_verification=False)
+        t = now()
+        r2 = reg(ev2, now=t)
+        self.assertEqual(r2.email_verified_at, t)
+
+    def test_email_duplicate_case_insensitive(self):
+        reg(self.ev, email="Anna@X.de")
+        with self.assertCode("already_registered"):
+            reg(self.ev, email=" anna@x.de ")
+
+    def test_waitlisted_counts_as_duplicate(self):
+        self.quota.seats = 0
+        self.quota.save()
+        self.assertEqual(reg(self.ev).status, WAITLISTED)
+        with self.assertCode("already_registered"):
+            reg(self.ev)
+
+    def test_same_email_other_event_allowed(self):
+        reg(self.ev)
+        reg(make_event())
+
+    def test_new_registration_allowed_after_cancel(self):
+        r = reg(self.ev)
+        Registration.objects.filter(pk=r.pk).update(status=CANCELLED)
+        reg(self.ev)
+
+    def test_db_constraint_backstop(self):
+        r = reg(self.ev)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Registration.objects.create(
+                event=self.ev,
+                quota=self.quota,
+                token="other",
+                name="X",
+                email=r.email.upper(),
+                answers={},
+                language="de",
+                status=WAITLISTED,
+            )
+
+    def test_integrity_error_becomes_already_registered(self):
+        reg(self.ev)
+        # Blind the pre-check so only the DB constraint can catch the duplicate.
+        with mock.patch.object(services, "ACTIVE", frozenset()), self.assertCode(
+            "already_registered"
+        ):
+            reg(self.ev)
+        self.assertEqual(Registration.objects.count(), 1)
+
+    def test_companions_count_seats(self):
+        self.ev.max_companions = 2
+        self.ev.save()
+        self.quota.seats = 3
+        self.quota.save()
+        r1 = reg(self.ev, companions=2, companion_names="B\nC")
+        self.assertEqual(r1.size, 3)
+        self.assertEqual(r1.status, CONFIRMED)
+        r2 = reg(self.ev, email="b@x.de")
+        self.assertEqual(r2.status, WAITLISTED)
+
+    def test_too_many_companions(self):
+        self.ev.max_companions = 1
+        self.ev.save()
+        with self.assertCode("too_many_companions"):
+            reg(self.ev, companions=2)
+        with self.assertCode("too_many_companions"):
+            reg(self.ev, companions=-1)
+
+    def test_paused_event_is_closed(self):
+        self.ev.status = Event.Status.PAUSED
+        self.ev.save()
+        with self.assertCode("closed"):
+            reg(self.ev)
+
+    def test_closed_uses_db_state_not_stale_instance(self):
+        Event.objects.filter(pk=self.ev.pk).update(status=Event.Status.PAUSED)
+        with self.assertCode("closed"):
+            reg(self.ev)  # self.ev still says published
+
+    def test_registration_window_closed(self):
+        self.ev.registration_closes_at = now() - timedelta(minutes=1)
+        self.ev.save()
+        with self.assertCode("closed"):
+            reg(self.ev)
+
+    def test_no_open_quota(self):
+        self.quota.opens_at = now() + timedelta(days=1)
+        self.quota.save()
+        with self.assertCode("no_open_quota"):
+            reg(self.ev)
+
+    def test_full_closed(self):
+        self.quota.seats = 0
+        self.quota.when_full = Quota.WhenFull.CLOSED
+        self.quota.save()
+        with self.assertCode("full_closed"):
+            reg(self.ev)
+        self.assertFalse(Registration.objects.exists())
+
+    def test_review_quota_pending(self):
+        self.quota.acceptance = Quota.Acceptance.REVIEW
+        self.quota.save()
+        self.assertEqual(reg(self.ev).status, PENDING)
+
+    def test_auto_until_limit(self):
+        self.quota.acceptance = Quota.Acceptance.AUTO_UNTIL
+        self.quota.auto_limit = 1
+        self.quota.save()
+        self.assertEqual(reg(self.ev).status, CONFIRMED)
+        self.assertEqual(reg(self.ev, email="b@x.de").status, PENDING)
+
+    def test_falls_over_to_next_public_quota(self):
+        self.quota.seats = 1
+        self.quota.save()
+        second = make_quota(self.ev, name="Zweite", seats=5)
+        reg(self.ev)
+        r = reg(self.ev, email="b@x.de")
+        self.assertEqual(r.quota, second)
+        self.assertEqual(r.status, CONFIRMED)
+
+    def test_cancelled_registrations_free_seats(self):
+        self.quota.seats = 1
+        self.quota.save()
+        r = reg(self.ev)
+        Registration.objects.filter(pk=r.pk).update(status=CANCELLED)
+        self.assertEqual(reg(self.ev, email="b@x.de").status, CONFIRMED)
+
+    def test_invalid_language(self):
+        with self.assertRaises(ValueError):
+            reg(self.ev, language="fr")
+
+    # --- quota_states -------------------------------------------------
+
+    def test_quota_states_aggregates(self):
+        self.ev.max_companions = 3
+        self.ev.save()
+        self.quota.acceptance = Quota.Acceptance.REVIEW
+        self.quota.save()
+        other = make_quota(self.ev, name="Code", access="code", seats=4)
+        reg(self.ev, companions=2)  # pending, size 3
+        r = reg(self.ev, email="b@x.de")  # pending, size 1
+        Registration.objects.filter(pk=r.pk).update(status=CONFIRMED)
+        r3 = reg(self.ev, email="c@x.de", companions=1)
+        Registration.objects.filter(pk=r3.pk).update(status=WAITLISTED)
+        r4 = reg(self.ev, email="d@x.de")
+        Registration.objects.filter(pk=r4.pk).update(status=CANCELLED)
+        with self.assertNumQueries(1):
+            states = quota_states(self.ev, lock=False)
+        self.assertEqual([s.id for s in states], [self.quota.id, other.id])
+        self.assertEqual((states[0].held, states[0].confirmed), (4, 1))
+        self.assertEqual((states[1].held, states[1].confirmed), (0, 0))
+        self.assertEqual(states[1].access, "code")
+        self.assertEqual(states[0].acceptance, "review")
+
+    def test_quota_states_lock_requires_transaction(self):
+        with transaction.atomic():
+            self.assertEqual(len(quota_states(self.ev, lock=True)), 1)
+
+    # --- answers ------------------------------------------------------
+
+    def _q(self, kind, required=False, options=None):
+        return Question.objects.create(
+            event=self.ev,
+            label=kind,
+            kind=kind,
+            required=required,
+            options=options or [],
+        )
+
+    def test_required_question_missing(self):
+        self._q("text", required=True)
+        with self.assertCode("invalid_answers"):
+            reg(self.ev)
+
+    def test_valid_answers_stored(self):
+        c = self._q("choice", required=True, options=["a", "b"])
+        m = self._q("multi", options=["x", "y", "z"])
+        b = self._q("bool", required=True)
+        t = self._q("text")
+        answers = {str(c.id): "b", str(m.id): ["x", "z"], str(b.id): False, str(t.id): "Hi"}
+        r = reg(self.ev, answers=answers)
+        r.refresh_from_db()
+        self.assertEqual(r.answers, answers)
+
+    def test_optional_questions_may_be_omitted(self):
+        self._q("choice", options=["a", "b"])
+        self._q("text")
+        reg(self.ev)
+
+    def test_invalid_answers(self):
+        c = self._q("choice", options=["a", "b"])
+        m = self._q("multi", required=True, options=["x", "y"])
+        b = self._q("bool")
+        t = self._q("text", required=True)
+        ok = {str(m.id): ["x"], str(t.id): "ok"}
+        bad = [
+            {"999999": "x"},
+            {str(c.id): "c"},
+            {str(c.id): ["a"]},
+            {str(m.id): []},
+            {str(m.id): ["q"]},
+            {str(m.id): "x"},
+            {str(b.id): "yes"},
+            {str(b.id): 1},
+            {str(t.id): "   "},
+            {str(t.id): "x" * 2001},
+            {str(t.id): 5},
+        ]
+        for i, patch in enumerate(bad):
+            with self.subTest(patch=patch), self.assertCode("invalid_answers"):
+                reg(self.ev, email=f"u{i}@x.de", answers={**ok, **patch})
+        reg(self.ev, answers=ok)
+
+    def test_answers_must_be_dict(self):
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, answers=["x"])
+
+    # --- codes --------------------------------------------------------
+
+    def test_code_routes_to_code_quota_and_counts_use(self):
+        vip = make_quota(self.ev, access="code", seats=2)
+        [c] = generate(vip, kind="shared", max_uses=2)
+        r = reg(self.ev, email="v@x.de", code=c.code)
+        self.assertEqual(r.quota, vip)
+        self.assertEqual(r.invite_code, c)
+        c.refresh_from_db()
+        self.assertEqual(c.uses, 1)
+
+    def test_code_quota_not_used_without_code(self):
+        self.quota.seats = 0
+        self.quota.when_full = Quota.WhenFull.CLOSED
+        self.quota.save()
+        make_quota(self.ev, access="code", seats=5)
+        with self.assertCode("full_closed"):
+            reg(self.ev)
+
+    def test_personal_code_requires_matching_email(self):
+        vip = make_quota(self.ev, access="code", seats=2)
+        [c] = generate(vip, kind="personal", email="Vip@X.de")
+        with self.assertCode("code_email_mismatch"):
+            reg(self.ev, email="other@x.de", code=c.code)
+        c.refresh_from_db()
+        self.assertEqual(c.uses, 0)
+        r = reg(self.ev, email=" vip@x.DE ", code=c.code)
+        self.assertEqual(r.quota, vip)
+
+    def test_code_errors(self):
+        vip = make_quota(self.ev, access="code", seats=2)
+        [expired] = generate(vip, kind="shared", expires_at=now() - timedelta(hours=1))
+        [used] = generate(vip, kind="shared")
+        reg(self.ev, email="first@x.de", code=used.code)
+        foreign = make_quota(make_event(), access="code")
+        [other] = generate(foreign, kind="shared")
+        cases = [
+            ("NOPE", "code_unknown"),
+            (expired.code, "code_expired"),
+            (used.code, "code_used_up"),
+            (other.code, "code_unknown"),
+        ]
+        for code, err in cases:
+            with self.subTest(code=code), self.assertCode(err):
+                reg(self.ev, code=code)
+
+    def test_failed_registration_does_not_consume_code(self):
+        vip = make_quota(self.ev, access="code", seats=0, when_full="closed")
+        [c] = generate(vip, kind="shared", max_uses=3)
+        with self.assertCode("full_closed"):
+            reg(self.ev, code=c.code)
+        c.refresh_from_db()
+        self.assertEqual(c.uses, 0)
+
+    def test_duplicate_does_not_consume_code(self):
+        vip = make_quota(self.ev, access="code", seats=5)
+        [c] = generate(vip, kind="shared", max_uses=3)
+        reg(self.ev)
+        with self.assertCode("already_registered"):
+            reg(self.ev, code=c.code)
+        c.refresh_from_db()
+        self.assertEqual(c.uses, 0)
+
+
+class ConcurrentRegisterTests(TransactionTestCase):
+    def test_concurrent_last_seat(self):
+        ev = make_event()
+        quota = ev.quotas.get()
+        quota.seats = 1
+        quota.save()
+        results = run_in_threads(
+            2,
+            lambda i: register(
+                ev, name=f"P{i}", email=f"p{i}@x.de", answers={}, language="de"
+            ),
+        )
+        self.assertEqual(sorted(r.status for r in results), [CONFIRMED, WAITLISTED])
+
+    def test_concurrent_same_email(self):
+        ev = make_event()
+
+        def attempt(i):
+            try:
+                return register(ev, name="P", email="same@x.de", answers={}, language="de")
+            except RegistrationError as exc:
+                return str(exc)
+
+        results = run_in_threads(3, attempt)
+        self.assertEqual(sum(isinstance(r, Registration) for r in results), 1)
+        self.assertEqual(results.count("already_registered"), 2)

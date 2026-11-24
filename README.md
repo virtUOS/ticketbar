@@ -39,6 +39,41 @@ wird auf dem Server per `up -d --build` aus dem Checkout gebaut.
 Die Settings verweigern den Start mit dem Entwicklungs-`SECRET_KEY`, sobald
 `DJANGO_DEBUG=0` ist.
 
+## Betrieb
+
+Der Hintergrundlauf (Kontingente freigeben, unbestätigte Anmeldungen
+verfallen lassen, Wartende nachrücken lassen, verpasste Mails der letzten drei
+Tage nachholen, fehlgeschlagene Mails erneut senden) läuft per Host-Cron alle fünf Minuten:
+
+```cron
+*/5 * * * * docker compose -f docker-compose.prod.yml exec -T app python manage.py tick
+```
+
+Je Schritt gibt `tick` eine Zeile mit der Anzahl aus; scheitert ein Schritt,
+laufen die übrigen trotzdem und der Exit-Code ist 1. Demo-Daten gibt es nur
+in der Entwicklung: `python manage.py seed_demo` (verlangt `DJANGO_DEBUG=1`).
+
+Umgebungsvariablen (in `.env`, Standardwerte in Klammern):
+
+| Variable | Bedeutung |
+|---|---|
+| `PUBLIC_BASE_URL` / `TICKETBAR_PUBLIC_BASE_URL` | öffentliche URL für Links in Mails (Prod: aus `PUBLIC_BASE_URL` abgeleitet; Entwicklung `http://localhost:5181`) |
+| `TICKETBAR_MAIL_FROM` | Absenderadresse (`ticketbar@localhost`) |
+| `EMAIL_HOST`, `EMAIL_PORT` | SMTP-Server (`localhost`, `25`) |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | SMTP-Zugang (leer) |
+| `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | `1` aktiviert STARTTLS bzw. SSL (`0`) |
+| `EMAIL_TIMEOUT` | SMTP-Timeout in Sekunden (`10`) |
+| `TICKETBAR_THROTTLE_WRITE` | Drossel für schreibende öffentliche Aufrufe je IP (`20/hour`) |
+| `TICKETBAR_THROTTLE_READ` | Drossel für lesende öffentliche Aufrufe je IP (`300/hour`) |
+| `NUM_PROXIES` | vertrauenswürdige Proxys vor dem App-Peer (`0`, siehe unten) |
+
+**Drosselung und Proxy:** Die Drosselung je IP setzt voraus, dass Caddy der
+Edge-Proxy ist. uvicorn läuft mit `--proxy-headers` und setzt damit die
+Client-IP aus Caddys `X-Forwarded-For`; deshalb gilt
+`REST_FRAMEWORK["NUM_PROXIES"] = 0`. Steht ein Load-Balancer vor Caddy,
+muss in Caddy `trusted_proxies` auf dessen Adresse gesetzt werden, sonst
+sehen alle Anfragen wie vom Load-Balancer aus.
+
 ## Basis aktualisieren
 
 Die gemeinsamen Bausteine kommen aus dem basicbar-Repo (Changelog dort ist

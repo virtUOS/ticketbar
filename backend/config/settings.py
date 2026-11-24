@@ -62,6 +62,11 @@ INSTALLED_APPS = [
     # Local apps
     "common",
     "accounts",
+    "organizers",
+    "venues",
+    "events",
+    "registrations",
+    "mailing",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -192,6 +197,11 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "common.pagination.StandardPagination",
     "PAGE_SIZE": 25,
+    # Trusted proxies *in front of the app's peer*. uvicorn --proxy-headers
+    # already rewrites REMOTE_ADDR to the client IP that Caddy (the edge proxy)
+    # saw, so 0 is right: DRF then uses REMOTE_ADDR. DRF's default None would
+    # trust a client-sent X-Forwarded-For and let anyone dodge the throttles.
+    "NUM_PROXIES": _int_or_default("NUM_PROXIES", 0),
 }
 
 # Optional AI features via a LiteLLM proxy (basicbar_integrations.ai). Off
@@ -217,6 +227,31 @@ LIBRETRANSLATE_API_KEY = os.environ.get("LIBRETRANSLATE_API_KEY", "")
 FRONTEND_BASE_URL = os.environ.get(
     "FRONTEND_BASE_URL", "http://localhost:5181"
 )
+
+# Public base URL used in mail links (manage page: <base>/r/<token>); its
+# hostname also forms the ICS UID (<event uuid>@<host>).
+TICKETBAR_PUBLIC_BASE_URL = os.environ.get(
+    "TICKETBAR_PUBLIC_BASE_URL", "http://localhost:5181"
+).rstrip("/")
+TICKETBAR_MAIL_FROM = os.environ.get("TICKETBAR_MAIL_FROM", "ticketbar@localhost")
+
+# Rate limits of the public registration API per client IP (DRF rate syntax).
+TICKETBAR_THROTTLE_WRITE = os.environ.get("TICKETBAR_THROTTLE_WRITE", "20/hour")
+TICKETBAR_THROTTLE_READ = os.environ.get("TICKETBAR_THROTTLE_READ", "300/hour")
+
+# Outgoing mail (Django defaults when unset).
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+EMAIL_PORT = _int_or_default("EMAIL_PORT", 25)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "0") == "1"
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "0") == "1"
+# Mails go out synchronously in on_commit callbacks: never let a slow SMTP
+# server hang the request.
+EMAIL_TIMEOUT = _int_or_default("EMAIL_TIMEOUT", 10)
 
 # --- Authentication / OIDC (basicbar-auth) ---
 # OIDC is the primary login; Django's ModelBackend stays as a local dev /

@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+"""Idempotent mail delivery.
+
+Each mail is stored once per key (``SentMail``) and delivered at most once:
+delivery claims the row with ``select_for_update(skip_locked=True)`` and
+re-checks ``sent_at`` under the lock, so concurrent callers (two tick runs,
+a tick racing ``send_once``) cannot send the same mail twice. Failures never
+propagate; they are recorded on the row for ``retry_pending``.
+"""
+import logging
+from email.message import Message
+
+from django.conf import settings
+from django.core.mail import EmailMessage
+from django.core.mail.message import SafeMIMEText
+from django.db import transaction
+from django.utils import timezone
+
+from mailing.models import SentMail
+
+logger = logging.getLogger(__name__)
+
+ERROR_MAX_LENGTH = 1000
+
+
+def _attach(message, attachment):
+    """Attach ``{"filename", "content", "mimetype"}`` to ``message``.
+
+    Django's ``attach()`` keeps parameters of a text mimetype in the subtype
+    and adds its own charset, yielding ``charset`` twice; so a parameterised
+    text mimetype (``text/calendar; method=PUBLISH; charset=UTF-8``) is built
+    as a MIME part here, keeping each parameter exactly once.
+    """
+    filename = attachment["filename"]
+    content = attachment["content"]
+    header = Message()
+    header["Content-Type"] = attachment["mimetype"]
+    params = header.get_params()[1:]
+    if header.get_content_maintype() != "text" or not params:
+        message.attach(filename, content, header.get_content_type())
+        return
+    charset = header.get_param("charset") or "utf-8"
+    part = SafeMIMEText(content, header.get_content_subtype(), charset)
+    for key, value in params:
+        if key.lower() != "charset":
+            part.set_param(key, value)
+    part.add_header("Content-Disposition", "attachment", filename=filename)
+    message.attach(part)
+
+
+def _deliver(pk, max_attempts=None):
+    """Send the mail ``pk`` if still unsent; return True if it was sent now."""
+    with transaction.atomic():
+        qs = SentMail.objects.select_for_update(skip_locked=True).filter(
+            pk=pk, sent_at__isnull=True
+        )
+        if max_attempts is not None:
+            qs = qs.filter(attempts__lt=max_attempts)
+        row = qs.first()
+        if row is None:  # already sent, given up, or being sent elsewhere
+            return False
+        row.attempts += 1
+        try:
+            message = EmailMessage(
+                subject=row.subject,
+                body=row.body_text,
+                from_email=settings.TICKETBAR_MAIL_FROM,
+                to=[row.recipient],
+                reply_to=[row.reply_to] if row.reply_to else None,
+            )
+            for attachment in row.attachments:
+                _attach(message, attachment)
+            message.send()
+        except Exception as exc:  # noqa: BLE001 - never raise to the caller
+            logger.warning("sending mail %s failed: %r", row.key, exc)
+            row.last_error = f"{type(exc).__name__}: {exc}"[:ERROR_MAX_LENGTH]
+            row.save(update_fields=["attempts", "last_error"])
+            return False
+        row.sent_at = timezone.now()
+        row.last_error = ""
+        row.save(update_fields=["attempts", "last_error", "sent_at"])
+        return True
+
+
+def send_once(key, *, to, subject, body, reply_to, attachments=(), registration=None):
+    """Store the mail under ``key`` and send it unless it was sent before."""
+    row, _ = SentMail.objects.get_or_create(
+        key=key,
+        defaults={
+            "registration": registration,
+            "recipient": to,
+            "subject": subject,
+            "body_text": body,
+            "reply_to": reply_to or "",
+            "attachments": [dict(a) for a in attachments],
+        },
+    )
+    if row.sent_at is None:
+        _deliver(row.pk)
+        row.refresh_from_db()
+    return row
+
+
+def retry_pending(max_attempts=5):
+    """Resend unsent mails with fewer than ``max_attempts``; return how many went out."""
+    pks = list(
+        SentMail.objects.filter(
+            sent_at__isnull=True, attempts__lt=max_attempts
+        ).values_list("pk", flat=True)
+    )
+    return sum(_deliver(pk, max_attempts) for pk in pks)

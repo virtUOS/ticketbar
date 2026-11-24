@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+"""Events with their quotas, registration questions and team."""
+import uuid
+
+from basicbar_integrations.html_sanitize import clean_html
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from events.validation import validate_quota
+from organizers.models import Organizer
+from venues.models import Venue
+
+
+class Event(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", gettext_lazy("Draft")
+        PUBLISHED = "published", gettext_lazy("Published")
+        PAUSED = "paused", gettext_lazy("Paused")
+        ENDED = "ended", gettext_lazy("Ended")
+        CANCELLED = "cancelled", gettext_lazy("Cancelled")
+
+    # Changing any of these bumps ics_sequence so calendar entries update.
+    ICS_FIELDS = ("starts_at", "ends_at", "venue_id", "location_text")
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    organizer = models.ForeignKey(
+        Organizer, on_delete=models.PROTECT, related_name="events"
+    )
+    slug = models.SlugField(unique=True)
+    title = models.CharField(max_length=200)
+    summary = models.TextField(blank=True)
+    # Rich-text HTML; sanitised in save().
+    description = models.TextField(blank=True)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    venue = models.ForeignKey(
+        Venue, on_delete=models.PROTECT, null=True, blank=True, related_name="events"
+    )
+    location_text = models.CharField(max_length=300, blank=True)
+    online_url = models.URLField(blank=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.DRAFT
+    )
+    locked_by_admin = models.BooleanField(default=False)
+    registration_opens_at = models.DateTimeField(null=True, blank=True)
+    registration_closes_at = models.DateTimeField(null=True, blank=True)
+    require_email_verification = models.BooleanField(default=True)
+    verification_hours = models.PositiveIntegerField(default=24)
+    max_companions = models.PositiveIntegerField(default=0)
+    # null = promote until the event starts
+    promote_until_hours_before = models.PositiveIntegerField(null=True, blank=True)
+    contact_email = models.EmailField(blank=True)
+    ics_sequence = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return self.title
+
+    def is_open_for_registration(self, now):
+        if self.status != self.Status.PUBLISHED or self.locked_by_admin:
+            return False
+        if self.registration_opens_at and now < self.registration_opens_at:
+            return False
+        if self.registration_closes_at and now >= self.registration_closes_at:
+            return False
+        return now < self.starts_at
+
+    def effective_contact_email(self):
+        return self.contact_email or self.organizer.contact_email
+
+    def location_line(self):
+        if self.venue_id:
+            return self.venue.one_line()
+        return self.location_text
+
+    def _description_fields(self):
+        langs = getattr(settings, "MODELTRANSLATION_LANGUAGES", ())
+        names = [f"description_{lang}" for lang in langs]
+        return [n for n in names if hasattr(self, n)] or ["description"]
+
+    def save(self, *args, **kwargs):
+        for name in self._description_fields():
+            setattr(self, name, clean_html(getattr(self, name)))
+        if self.pk is not None and not self._state.adding:
+            old = (
+                type(self)
+                .objects.filter(pk=self.pk)
+                .values(*self.ICS_FIELDS)
+                .first()
+            )
+            if old and any(old[f] != getattr(self, f) for f in self.ICS_FIELDS):
+                self.ics_sequence += 1
+                update_fields = kwargs.get("update_fields")
+                if update_fields is not None:
+                    kwargs["update_fields"] = {*update_fields, "ics_sequence"}
+        super().save(*args, **kwargs)
+
+
+class Quota(models.Model):
+    class Access(models.TextChoices):
+        PUBLIC = "public", gettext_lazy("Public")
+        CODE = "code", gettext_lazy("Code required")
+
+    class Acceptance(models.TextChoices):
+        AUTO = "auto", gettext_lazy("Automatic")
+        REVIEW = "review", gettext_lazy("Manual review")
+        AUTO_UNTIL = "auto_until", gettext_lazy("Automatic up to a limit")
+
+    class WhenFull(models.TextChoices):
+        WAITLIST = "waitlist", gettext_lazy("Waitlist")
+        CLOSED = "closed", gettext_lazy("Closed")
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="quotas")
+    name = models.CharField(max_length=200)
+    position = models.IntegerField(default=0)
+    seats = models.PositiveIntegerField(default=0)
+    access = models.CharField(
+        max_length=10, choices=Access.choices, default=Access.PUBLIC
+    )
+    opens_at = models.DateTimeField(null=True, blank=True)
+    closes_at = models.DateTimeField(null=True, blank=True)
+    acceptance = models.CharField(
+        max_length=12, choices=Acceptance.choices, default=Acceptance.AUTO
+    )
+    auto_limit = models.PositiveIntegerField(null=True, blank=True)
+    when_full = models.CharField(
+        max_length=10, choices=WhenFull.choices, default=WhenFull.WAITLIST
+    )
+    release_to = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="released_from",
+    )
+    release_at = models.DateTimeField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.event})"
+
+    def clean(self):
+        validate_quota(self)
+
+
+class Question(models.Model):
+    class Kind(models.TextChoices):
+        CHOICE = "choice", gettext_lazy("Single choice")
+        MULTI = "multi", gettext_lazy("Multiple choice")
+        BOOL = "bool", gettext_lazy("Yes/No")
+        TEXT = "text", gettext_lazy("Free text")
+
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="questions"
+    )
+    position = models.IntegerField(default=0)
+    label = models.CharField(max_length=300)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    options = models.JSONField(default=list, blank=True)
+    required = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.label
+
+    def clean(self):
+        if self.kind in (self.Kind.CHOICE, self.Kind.MULTI):
+            opts = self.options
+            if (
+                not isinstance(opts, list)
+                or len(opts) < 2
+                or not all(isinstance(o, str) and o.strip() for o in opts)
+            ):
+                raise ValidationError(
+                    {
+                        "options": ValidationError(
+                            _("At least two options are required."),
+                            code="options_required",
+                        )
+                    }
+                )
+
+
+class TeamMember(models.Model):
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="team")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="event_teams",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "user"], name="unique_event_team_member"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} @ {self.event}"
+
+
+class InviteCode(models.Model):
+    class Kind(models.TextChoices):
+        PERSONAL = "personal", gettext_lazy("Personal")
+        SHARED = "shared", gettext_lazy("Shared")
+
+    quota = models.ForeignKey(
+        Quota, on_delete=models.CASCADE, related_name="invite_codes"
+    )
+    code = models.CharField(max_length=10, unique=True)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    # Personal codes with an email can only be redeemed with that address.
+    email = models.EmailField(blank=True)
+    max_uses = models.PositiveIntegerField(default=1)
+    uses = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.code

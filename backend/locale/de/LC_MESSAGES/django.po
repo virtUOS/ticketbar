@@ -1,0 +1,320 @@
+# ticketBAR German translations
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-24 13:05+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: events/models.py:21
+msgid "Draft"
+msgstr "Entwurf"
+
+#: events/models.py:22
+msgid "Published"
+msgstr "Veröffentlicht"
+
+#: events/models.py:23
+msgid "Paused"
+msgstr "Pausiert"
+
+#: events/models.py:24
+msgid "Ended"
+msgstr "Beendet"
+
+#: events/models.py:25 registrations/models.py:28
+msgid "Cancelled"
+msgstr "Abgesagt"
+
+#: events/models.py:105
+msgid "Public"
+msgstr "Öffentlich"
+
+#: events/models.py:106
+msgid "Code required"
+msgstr "Code erforderlich"
+
+#: events/models.py:109
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: events/models.py:110
+msgid "Manual review"
+msgstr "Manuelle Prüfung"
+
+#: events/models.py:111
+msgid "Automatic up to a limit"
+msgstr "Automatisch bis zu einer Grenze"
+
+#: events/models.py:114
+msgid "Waitlist"
+msgstr "Warteliste"
+
+#: events/models.py:115
+msgid "Closed"
+msgstr "Geschlossen"
+
+#: events/models.py:155
+msgid "Single choice"
+msgstr "Einfachauswahl"
+
+#: events/models.py:156
+msgid "Multiple choice"
+msgstr "Mehrfachauswahl"
+
+#: events/models.py:157
+msgid "Yes/No"
+msgstr "Ja/Nein"
+
+#: events/models.py:158
+msgid "Free text"
+msgstr "Freitext"
+
+#: events/models.py:186
+msgid "At least two options are required."
+msgstr "Mindestens zwei Optionen sind erforderlich."
+
+#: events/models.py:214
+msgid "Personal"
+msgstr "Persönlich"
+
+#: events/models.py:215
+msgid "Shared"
+msgstr "Gemeinsam"
+
+#: events/validation.py:16
+msgid "A limit is required for automatic acceptance up to a limit."
+msgstr ""
+"Für die automatische Annahme bis zu einer Grenze ist ein Limit erforderlich."
+
+#: events/validation.py:21
+msgid "The limit must be greater than 0 and at most the number of seats."
+msgstr ""
+"Das Limit muss größer als 0 und höchstens so groß wie die Platzzahl sein."
+
+#: events/validation.py:33
+msgid ""
+"The target quota must belong to the same event and differ from this one."
+msgstr ""
+"Das Zielkontingent muss zur selben Veranstaltung gehören und sich von diesem "
+"unterscheiden."
+
+#: events/validation.py:38
+msgid "A release time is required when a target quota is set."
+msgstr ""
+"Ein Freigabezeitpunkt ist erforderlich, wenn ein Zielkontingent gesetzt ist."
+
+#: mailing/ics.py:37
+msgid "My registration"
+msgstr "Meine Anmeldung"
+
+#: mailing/notify.py:57
+#, python-format
+msgid "Please confirm your registration: %(title)s"
+msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
+
+#: mailing/notify.py:58
+#, python-format
+msgid "Registration confirmed: %(title)s"
+msgstr "Anmeldung bestätigt: %(title)s"
+
+#: mailing/notify.py:59
+#, python-format
+msgid "Registration received: %(title)s"
+msgstr "Anmeldung eingegangen: %(title)s"
+
+#: mailing/notify.py:60
+#, python-format
+msgid "Waiting list: %(title)s"
+msgstr "Nachrückerliste: %(title)s"
+
+#: mailing/notify.py:61
+#, python-format
+msgid "Registration declined: %(title)s"
+msgstr "Anmeldung abgelehnt: %(title)s"
+
+#: mailing/notify.py:62
+#, python-format
+msgid "Registration cancelled: %(title)s"
+msgstr "Anmeldung abgesagt: %(title)s"
+
+#: mailing/notify.py:63
+#, python-format
+msgid "Event cancelled: %(title)s"
+msgstr "Veranstaltung abgesagt: %(title)s"
+
+#: mailing/notify.py:84
+msgctxt "participant status"
+msgid "Email not confirmed"
+msgstr "Mail unbestätigt"
+
+#: mailing/notify.py:86
+msgctxt "participant status"
+msgid "Confirmed"
+msgstr "Bestätigt"
+
+#: mailing/notify.py:88
+msgctxt "participant status"
+msgid "Provisional – under review by the team"
+msgstr "Vorläufig – wird vom Team geprüft"
+
+#: mailing/notify.py:90
+#, python-format
+msgctxt "participant status"
+msgid "Waiting list (position %(n)s)"
+msgstr "Nachrückerliste (Platz %(n)s)"
+
+#: mailing/notify.py:94
+msgctxt "participant status"
+msgid "Declined"
+msgstr "Abgelehnt"
+
+#: mailing/notify.py:95
+msgctxt "participant status"
+msgid "Cancelled"
+msgstr "Abgesagt"
+
+#: mailing/templates/mailing/_details.txt:1
+#, python-format
+msgid "Status: %(status_line)s"
+msgstr "Status: %(status_line)s"
+
+#: mailing/templates/mailing/_details.txt:4
+#, python-format
+msgid "When: %(start)s – %(end)s"
+msgstr "Wann: %(start)s – %(end)s"
+
+#: mailing/templates/mailing/_details.txt:5
+#, python-format
+msgid "Where: %(location)s"
+msgstr "Wo: %(location)s"
+
+#: mailing/templates/mailing/_footer.txt:1
+#, python-format
+msgid "My registration: %(manage_url)s"
+msgstr "Meine Anmeldung: %(manage_url)s"
+
+#: mailing/templates/mailing/_footer.txt:3
+#, python-format
+msgid ""
+"Questions? Contact us at %(contact_email)s or simply reply to this mail."
+msgstr ""
+"Fragen? Schreiben Sie uns an %(contact_email)s oder antworten Sie einfach "
+"auf diese Mail."
+
+#: mailing/templates/mailing/cancelled.txt:1
+#: mailing/templates/mailing/confirmed.txt:1
+#: mailing/templates/mailing/event_cancelled.txt:1
+#: mailing/templates/mailing/pending.txt:1
+#: mailing/templates/mailing/rejected.txt:1
+#: mailing/templates/mailing/verify.txt:1
+#: mailing/templates/mailing/waitlisted.txt:1
+#, python-format
+msgid "Hello %(name)s,"
+msgstr "Hallo %(name)s,"
+
+#: mailing/templates/mailing/cancelled.txt:3
+msgid "your registration has been cancelled."
+msgstr "Ihre Anmeldung wurde abgesagt."
+
+#: mailing/templates/mailing/confirmed.txt:3
+msgid ""
+"your registration is confirmed. We look forward to seeing you! The attached "
+"calendar entry adds the event to your calendar."
+msgstr ""
+"Ihre Anmeldung ist bestätigt. Wir freuen uns auf Sie! Mit dem angehängten "
+"Kalendereintrag können Sie die Veranstaltung in Ihren Kalender übernehmen."
+
+#: mailing/templates/mailing/event_cancelled.txt:3
+msgid ""
+"unfortunately the event has been cancelled. Your registration is no longer "
+"valid. The attached calendar entry removes the event from your calendar."
+msgstr ""
+"leider wurde die Veranstaltung abgesagt. Ihre Anmeldung ist damit hinfällig. "
+"Der angehängte Kalendereintrag entfernt die Veranstaltung aus Ihrem Kalender."
+
+#: mailing/templates/mailing/pending.txt:3
+msgid ""
+"we have received your registration. The team will review it and let you know."
+msgstr ""
+"wir haben Ihre Anmeldung erhalten. Das Team prüft sie und meldet sich bei "
+"Ihnen."
+
+#: mailing/templates/mailing/rejected.txt:3
+msgid "unfortunately we cannot offer you a seat for this event."
+msgstr "leider können wir Ihnen für diese Veranstaltung keinen Platz anbieten."
+
+#: mailing/templates/mailing/verify.txt:3
+msgid ""
+"thank you for registering. Please confirm your email address to complete "
+"your registration:"
+msgstr ""
+"vielen Dank für Ihre Anmeldung. Bitte bestätigen Sie Ihre Mailadresse, um "
+"die Anmeldung abzuschließen:"
+
+#: mailing/templates/mailing/verify.txt:7
+msgid "If you do not confirm in time, your registration will lapse."
+msgstr "Ohne rechtzeitige Bestätigung verfällt Ihre Anmeldung."
+
+#: mailing/templates/mailing/waitlisted.txt:3
+msgid ""
+"the event is currently full, so you are on the waiting list. We will email "
+"you as soon as a seat becomes free."
+msgstr ""
+"die Veranstaltung ist derzeit ausgebucht, Sie stehen daher auf der "
+"Nachrückerliste. Wir schreiben Ihnen, sobald ein Platz frei wird."
+
+#: registrations/models.py:24
+msgid "Pending"
+msgstr "Offen"
+
+#: registrations/models.py:25
+msgid "Confirmed"
+msgstr "Bestätigt"
+
+#: registrations/models.py:26
+msgid "Waitlisted"
+msgstr "Auf der Warteliste"
+
+#: registrations/models.py:27
+msgid "Rejected"
+msgstr "Abgelehnt"
+
+#: registrations/models.py:83
+msgid "Registered"
+msgstr "Angemeldet"
+
+#: registrations/models.py:84
+msgid "E-mail verified"
+msgstr "E-Mail-Adresse bestätigt"
+
+#: registrations/models.py:85
+msgid "Status changed"
+msgstr "Status geändert"
+
+#: registrations/models.py:88
+msgid "Cancelled by participant"
+msgstr "Von der Person abgesagt"
+
+#: registrations/models.py:90
+msgid "Event cancelled"
+msgstr "Veranstaltung abgesagt"
+
+#: registrations/models.py:91
+msgid "Expired"
+msgstr "Verfallen"
+
+#: registrations/models.py:92
+msgid "Note"
+msgstr "Notiz"

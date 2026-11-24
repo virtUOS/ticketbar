@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
-from .pagination import StandardPagination
+from common.pagination import StandardPagination
 
 
 class StandardPaginationTests(SimpleTestCase):
