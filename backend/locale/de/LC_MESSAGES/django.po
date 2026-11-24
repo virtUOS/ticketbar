@@ -1,0 +1,101 @@
+# ticketBAR German translations
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-24 12:23+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+#: events/models.py:21
+msgid "Draft"
+msgstr "Entwurf"
+
+#: events/models.py:22
+msgid "Published"
+msgstr "Veröffentlicht"
+
+#: events/models.py:23
+msgid "Paused"
+msgstr "Pausiert"
+
+#: events/models.py:24
+msgid "Ended"
+msgstr "Beendet"
+
+#: events/models.py:25
+msgid "Cancelled"
+msgstr "Abgesagt"
+
+#: events/models.py:105
+msgid "Public"
+msgstr "Öffentlich"
+
+#: events/models.py:106
+msgid "Code required"
+msgstr "Code erforderlich"
+
+#: events/models.py:109
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: events/models.py:110
+msgid "Manual review"
+msgstr "Manuelle Prüfung"
+
+#: events/models.py:111
+msgid "Automatic up to a limit"
+msgstr "Automatisch bis zu einer Grenze"
+
+#: events/models.py:114
+msgid "Waitlist"
+msgstr "Warteliste"
+
+#: events/models.py:115
+msgid "Closed"
+msgstr "Geschlossen"
+
+#: events/models.py:155
+msgid "Single choice"
+msgstr "Einfachauswahl"
+
+#: events/models.py:156
+msgid "Multiple choice"
+msgstr "Mehrfachauswahl"
+
+#: events/models.py:157
+msgid "Yes/No"
+msgstr "Ja/Nein"
+
+#: events/models.py:158
+msgid "Free text"
+msgstr "Freitext"
+
+#: events/models.py:186
+msgid "At least two options are required."
+msgstr "Mindestens zwei Optionen sind erforderlich."
+
+#: events/validation.py:16
+msgid "A limit is required for automatic acceptance up to a limit."
+msgstr "Für die automatische Annahme bis zu einer Grenze ist ein Limit erforderlich."
+
+#: events/validation.py:21
+msgid "The limit must be greater than 0 and at most the number of seats."
+msgstr "Das Limit muss größer als 0 und höchstens so groß wie die Platzzahl sein."
+
+#: events/validation.py:33
+msgid "The target quota must belong to the same event and differ from this one."
+msgstr "Das Zielkontingent muss zur selben Veranstaltung gehören und sich von diesem unterscheiden."
+
+#: events/validation.py:38
+msgid "A release time is required when a target quota is set."
+msgstr "Ein Freigabezeitpunkt ist erforderlich, wenn ein Zielkontingent gesetzt ist."
