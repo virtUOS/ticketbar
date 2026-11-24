@@ -1,6 +1,6 @@
 {# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% blocktranslate %}Status: {{ status_line }}{% endblocktranslate %}
 
 {{ title }}
-{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" end=ends_at|date:"TIME_FORMAT" %}When: {{ start }} – {{ end }}{% endblocktranslate %}{% if location %}
+{% if same_day %}{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" end=ends_at|date:"TIME_FORMAT" %}When: {{ start }} – {{ end }}{% endblocktranslate %}{% else %}{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" end=ends_at|date:"DATETIME_FORMAT" %}When: {{ start }} – {{ end }}{% endblocktranslate %}{% endif %}{% if location %}
 {% blocktranslate %}Where: {{ location }}{% endblocktranslate %}{% endif %}
 {% endautoescape %}

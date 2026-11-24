@@ -239,6 +239,10 @@ EMAIL_PORT = _int_or_default("EMAIL_PORT", 25)
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "0") == "1"
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "0") == "1"
+# Mails go out synchronously in on_commit callbacks: never let a slow SMTP
+# server hang the request.
+EMAIL_TIMEOUT = _int_or_default("EMAIL_TIMEOUT", 10)
 
 # --- Authentication / OIDC (basicbar-auth) ---
 # OIDC is the primary login; Django's ModelBackend stays as a local dev /

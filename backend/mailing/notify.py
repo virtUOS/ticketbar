@@ -40,7 +40,14 @@ EVENT_CANCELLED = "event_cancelled"
 # Mail for a registration's current status (after "registered"/"verified").
 STATUS_TEMPLATES = {CONFIRMED: CONFIRMED, PENDING: PENDING, WAITLISTED: WAITLISTED}
 # Mail for "status_changed" by its target status.
-CHANGED_TEMPLATES = {CONFIRMED: CONFIRMED, PENDING: PENDING, REJECTED: REJECTED}
+# A team cancellation (status_changed -> cancelled) uses the neutral
+# "cancelled" mail, like a cancellation by the participant.
+CHANGED_TEMPLATES = {
+    CONFIRMED: CONFIRMED,
+    PENDING: PENDING,
+    REJECTED: REJECTED,
+    CANCELLED: CANCELLED,
+}
 WITH_ICS = {CONFIRMED, EVENT_CANCELLED}
 
 
@@ -156,6 +163,8 @@ def on_timeline(entry):
             "title": event.title,
             "starts_at": timezone.localtime(event.starts_at),
             "ends_at": timezone.localtime(event.ends_at),
+            "same_day": timezone.localdate(event.starts_at)
+            == timezone.localdate(event.ends_at),
             "location": event.location_line(),
             "manage_url": manage_url(registration),
             "verify_url": verify_url(registration),

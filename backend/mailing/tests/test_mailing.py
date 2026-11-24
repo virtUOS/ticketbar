@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import icalendar
 from django.core import mail
@@ -19,6 +20,7 @@ from registrations.models import TimelineEntry
 from venues.models import Venue
 
 BASE = "https://tickets.example.org"
+BERLIN = ZoneInfo("Europe/Berlin")
 
 
 def reg(ev, email, **kw):
@@ -262,3 +264,32 @@ class NotifyTests(TestCase):
         self.assertIn("O'Brien", m.body)
         self.assertIn("Kunst & Kultur", m.body)
         self.assertIn("Kunst & Kultur", m.subject)
+
+    def test_team_cancel_sends_neutral_cancelled_mail(self):
+        ev = make_event(require_email_verification=False)
+        r = self.register(ev, "a@x.de")
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel(r, by_participant=False, actor=None)
+        (m,) = mail.outbox
+        self.assertIn("Anmeldung abgesagt", m.subject)
+        self.assertIn("Ihre Anmeldung wurde abgesagt.", m.body)
+        self.assertNotIn("gewünscht", m.body)
+        self.assertIn("Abgesagt", m.body)
+        self.assertEqual(m.attachments, [])
+
+    def test_multi_day_event_shows_end_date(self):
+        start = datetime(2027, 3, 1, 9, 0, tzinfo=BERLIN)
+        multi = make_event(
+            require_email_verification=False,
+            starts_at=start, ends_at=start + timedelta(days=1, hours=8),
+        )
+        single = make_event(
+            require_email_verification=False,
+            starts_at=start, ends_at=start + timedelta(hours=8),
+        )
+        self.register(multi, "a@x.de")
+        self.register(single, "b@x.de")
+        multi_mail, single_mail = mail.outbox
+        self.assertIn("Wann: 1. März 2027 09:00 – 2. März 2027 17:00", multi_mail.body)
+        self.assertIn("Wann: 1. März 2027 09:00 – 17:00", single_mail.body)
