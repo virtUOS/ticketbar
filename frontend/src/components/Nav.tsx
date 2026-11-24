@@ -4,8 +4,9 @@
 /** Main navigation: Events for every signed-in user (team members included),
  *  Setup for organizer admins, Admin for system admins. */
 import { useTranslation } from "react-i18next";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import type { Whoami } from "../api/types";
+import { setupHome } from "../session";
 
 const link = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${
@@ -16,14 +17,16 @@ const link = ({ isActive }: { isActive: boolean }) =>
 
 export function Nav({ whoami }: { whoami: Whoami }) {
   const { t } = useTranslation();
-  const setupOrg = whoami.admin_organizers[0]?.slug;
+  const isSetup = useLocation().pathname.startsWith("/einrichtung");
+  const setup = setupHome(whoami);
   return (
     <nav aria-label={t("Main navigation")} className="flex flex-wrap items-center gap-1">
       <NavLink to="/veranstaltungen" className={link}>
         {t("Events")}
       </NavLink>
-      {setupOrg && (
-        <NavLink to={`/einrichtung/${encodeURIComponent(setupOrg)}/orte`} className={link}>
+      {setup && (
+        // Active on every setup page, also when it links straight to one organizer.
+        <NavLink to={setup} className={(s) => link({ isActive: s.isActive || isSetup })}>
           {t("Setup")}
         </NavLink>
       )}

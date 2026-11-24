@@ -9,6 +9,8 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 import { Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { errorMessage } from "../lib/errors";
 
 const focus =
   "focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-950";
@@ -159,9 +161,12 @@ export function Badge({
   );
 }
 
-export function ErrorNote({ error }: { error: unknown }) {
+/** ticketBAR: error box. API errors appear by their code's text (`lib/errors`); errors of fields that the
+ *  form shows next to its inputs (`shownFields`, via `fieldError`) are left out here. */
+export function ErrorNote({ error, shownFields }: { error: unknown; shownFields?: readonly string[] }) {
+  const { t } = useTranslation();
   if (!error) return null;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error, t, shownFields);
   return (
     <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
       {message}

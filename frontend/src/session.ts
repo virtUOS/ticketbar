@@ -29,11 +29,21 @@ export function hasRole(whoami: Whoami, role: Role, org?: string): boolean {
     case "organizer":
       return whoami.can_create_events || whoami.admin_organizers.length > 0 || whoami.is_system_admin;
     case "orgAdmin":
-      // admin_organizers already lists every organizer for system admins.
+      // System admins administer every organizer, also one created after whoami was loaded.
+      if (whoami.is_system_admin) return true;
       return org === undefined
         ? whoami.admin_organizers.length > 0
         : whoami.admin_organizers.some((o) => o.slug === org);
     case "systemAdmin":
       return whoami.is_system_admin;
   }
+}
+
+/** Where "Setup" leads: straight to the only organizer of an organizer admin,
+ *  the organizer picker for several organizers and for system admins, or null. */
+export function setupHome(whoami: Whoami): string | null {
+  if (!whoami.is_system_admin && whoami.admin_organizers.length === 1) {
+    return `/einrichtung/${encodeURIComponent(whoami.admin_organizers[0].slug)}/orte`;
+  }
+  return hasRole(whoami, "orgAdmin") ? "/einrichtung" : null;
 }

@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+import { describe, expect, it } from "vitest";
+import de from "../locales/de/translation.json";
+import { ApiError } from "../api/client";
+import { ERROR_TEXTS, FIELD_ERROR_TEXTS, errorMessage, errorText, fieldError } from "./errors";
+
+type Opts = Record<string, unknown> | undefined;
+const interpolate = (text: string, opts: Opts) =>
+  text.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(opts?.[k] ?? ""));
+const tDe = (key: string, opts?: Opts) => interpolate((de as Record<string, string>)[key] ?? key, opts);
+const tEn = (key: string, opts?: Opts) => interpolate(key, opts);
+
+describe("errorText", () => {
+  it.each([
+    ["organizer_in_use", "Der Veranstalter hat noch Veranstaltungen"],
+    ["venue_in_use", "Der Ort wird noch von Veranstaltungen genutzt"],
+    ["last_admin", "letzte Admin"],
+    ["query_too_short", "mindestens 3 Zeichen"],
+    ["forbidden", "keine Berechtigung"],
+    ["not_found", "nicht gefunden"],
+    ["network", "Server ist nicht erreichbar"],
+  ])("%s → German text", (code, part) => {
+    expect(errorText(code, tDe)).toContain(part);
+  });
+
+  it("covers every code the management API returns", () => {
+    for (const code of [
+      "forbidden", "not_found", "invalid_json", "invalid", "duplicate", "blank", "organizer_in_use",
+      "venue_in_use", "last_admin", "query_too_short", "event_locked", "event_cancelled",
+      "invalid_transition", "not_publishable", "confirmation_required", "seats_below_held",
+      "quota_in_use", "question_in_use", "quota_not_code", "last_member", "invitation_expired",
+      "invitation_used", "unverified", "no_seat", "not_pending", "not_waitlisted", "event_started",
+      "not_cancellable", "invalid_note", "network", "method_not_allowed", "throttled",
+      "code_unknown", "code_expired", "code_used_up", "code_email_mismatch", "slug_conflict",
+    ]) {
+      expect(ERROR_TEXTS[code], code).toBeDefined();
+    }
+  });
+
+  it("maps http_* by status", () => {
+    expect(errorText("http_500", tEn)).toBe("The server reported an error. Please try again later.");
+    expect(errorText("http_503", tDe)).toBe("Der Server hat einen Fehler gemeldet. Bitte versuchen Sie es später erneut.");
+    expect(errorText("http_404", tEn)).toBe(errorText("not_found", tEn));
+    expect(errorText("http_403", tEn)).toBe(errorText("forbidden", tEn));
+    expect(errorText("http_418", tEn)).toBe("The request failed (HTTP 418).");
+    expect(errorText("http_418", tDe)).toBe("Die Anfrage ist fehlgeschlagen (HTTP 418).");
+  });
+
+  it("falls back to a generic text that keeps the code", () => {
+    expect(errorText("something_new", tEn)).toBe("Something went wrong (something_new).");
+    expect(errorText("something_new", tDe)).toBe("Etwas ist schiefgegangen (something_new).");
+    expect(errorText("", tEn)).toBe("Something went wrong ().");
+  });
+
+  it("does not treat inherited object keys as codes", () => {
+    expect(errorText("constructor", tEn)).toBe("Something went wrong (constructor).");
+    expect(fieldError({ x: ["toString"] }, "x", tEn)).toBe("Something went wrong (toString).");
+  });
+
+  it("has a German translation for every text", () => {
+    const missing = [...Object.values(ERROR_TEXTS), ...Object.values(FIELD_ERROR_TEXTS)].filter(
+      (key) => !(key in de),
+    );
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("fieldError", () => {
+  it("is undefined without errors for the field", () => {
+    expect(fieldError(undefined, "name", tEn)).toBeUndefined();
+    expect(fieldError({ slug: ["unique"] }, "name", tEn)).toBeUndefined();
+    expect(fieldError({ name: [] }, "name", tEn)).toBeUndefined();
+  });
+
+  it("uses field wording and joins several codes", () => {
+    expect(fieldError({ name: ["required"] }, "name", tEn)).toBe("This field is required.");
+    expect(fieldError({ slug: ["unique"] }, "slug", tDe)).toBe("Dieser Wert ist bereits vergeben.");
+    expect(fieldError({ group: ["blank", "duplicate"] }, "group", tEn)).toBe(
+      "This field is required. This entry already exists.",
+    );
+  });
+
+  it("falls back to the general texts", () => {
+    expect(fieldError({ event: ["event_locked"] }, "event", tEn)).toBe(errorText("event_locked", tEn));
+  });
+});
+
+describe("errorMessage", () => {
+  it("translates ApiErrors, keeps strings and other errors", () => {
+    expect(errorMessage(new ApiError(409, "venue_in_use"), tEn)).toBe(errorText("venue_in_use", tEn));
+    expect(errorMessage("Plain text", tEn)).toBe("Plain text");
+    expect(errorMessage(new Error("boom"), tEn)).toBe("boom");
+  });
+
+  it("adds non-field errors and fields the form does not show", () => {
+    const err = new ApiError(400, "invalid", { non_field_errors: ["ends_before_start"], organizer: ["required"], name: ["blank"] });
+    expect(errorMessage(err, tEn, ["name"])).toBe(
+      "Please check your entries. The end must be after the start. organizer: This field is required.",
+    );
+  });
+});
