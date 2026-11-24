@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, download, request, setCsrfToken } from "./client";
+import { ApiError, download, downloadFile, request, setCsrfToken } from "./client";
 
 function respond(status: number, body: string | null, contentType = "application/json") {
   return new Response(body, { status, headers: body === null ? {} : { "Content-Type": contentType } });
@@ -108,5 +108,21 @@ describe("download", () => {
     const err = await caught(download("/x.csv"));
     expect(err.status).toBe(404);
     expect(err.code).toBe("not_found");
+  });
+});
+
+describe("downloadFile", () => {
+  it("returns the Blob and the Content-Disposition header", async () => {
+    mockFetch(new Response("x", { status: 200, headers: {
+      "Content-Type": "text/csv", "Content-Disposition": 'attachment; filename="s-teilnehmende.csv"',
+    } }));
+    const { blob, disposition } = await downloadFile("/api/manage/events/1/export.csv");
+    expect(await blob.text()).toBe("x");
+    expect(disposition).toBe('attachment; filename="s-teilnehmende.csv"');
+  });
+
+  it("gives null when the header is missing (or not exposed cross-origin)", async () => {
+    mockFetch(respond(200, "x", "text/csv"));
+    expect((await downloadFile("/x.csv")).disposition).toBeNull();
   });
 });

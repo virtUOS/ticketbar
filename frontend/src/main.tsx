@@ -16,12 +16,15 @@ import { Groups } from "./pages/setup/Groups";
 import { OrganizerAdmins } from "./pages/setup/OrganizerAdmins";
 import { SetupHome } from "./pages/setup/SetupHome";
 import { Venues } from "./pages/setup/Venues";
-import { EventEditor, EventOverview, EventTabComingSoon } from "./pages/events/EventEditor";
+import { EventEditor, EventOverview } from "./pages/events/EventEditor";
+import { EventParticipants } from "./pages/events/EventParticipants";
 import { EventList } from "./pages/events/EventList";
 import { EventNew } from "./pages/events/EventNew";
 import { EventQuestions } from "./pages/events/EventQuestions";
 import { EventQuotas } from "./pages/events/EventQuotas";
 import { EventSettings } from "./pages/events/EventSettings";
+import { EventTeam } from "./pages/events/EventTeam";
+import { ParticipantDetail } from "./pages/events/ParticipantDetail";
 
 // t("Invitation")
 const router = createBrowserRouter([
@@ -39,11 +42,11 @@ const router = createBrowserRouter([
         element: <RequireRole role="login"><EventEditor /></RequireRole>,
         children: [
           { index: true, element: <EventOverview /> },
-          // Participants and team follow in the next step.
-          { path: "teilnehmende", element: <EventTabComingSoon /> },
+          { path: "teilnehmende", element: <EventParticipants /> },
+          { path: "teilnehmende/:rid", element: <ParticipantDetail /> },
           { path: "kontingente", element: <EventQuotas /> },
           { path: "fragen", element: <EventQuestions /> },
-          { path: "team", element: <EventTabComingSoon /> },
+          { path: "team", element: <EventTeam /> },
           { path: "einstellungen", element: <EventSettings /> },
           { path: "*", element: <NotFound /> },
         ],

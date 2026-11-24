@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Event tab "Kontingente & Codes": quotas with seats and usage, create/edit
- *  in a dialog, delete with confirmation. Invitation codes follow in the next step. */
+ *  in a dialog, delete with confirmation; below, the invitation codes per code quota (`EventCodes`). */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createQuota, deleteQuota, listQuotas, patchQuota } from "../../api/manage";
@@ -18,7 +18,8 @@ import { fromLocalInput, toLocalInput } from "../../lib/datetime";
 import { errorFields, fieldError } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import { useApi } from "../../lib/useApi";
-import { EventTabComingSoon, useEventContext } from "./EventEditor";
+import { EventCodes } from "./EventCodes";
+import { useEventContext } from "./EventEditor";
 
 // t("Public") t("Invitation code only")
 const ACCESS: Record<QuotaAccess, string> = { public: "Public", code: "Invitation code only" };
@@ -112,10 +113,7 @@ export function EventQuotas() {
         </Card>
       )}
       {loading && !data && <p className="text-sm text-slate-500">{t("Loading…")}</p>}
-      <section className="space-y-2">
-        <h2 className="text-base font-semibold">{t("Invitation codes")}</h2>
-        <EventTabComingSoon />
-      </section>
+      {data && <EventCodes eventId={event.id} quotas={data} readOnly={readOnly} />}
       {editing && data && (
         <QuotaDialog eventId={event.id} quota={editing === "new" ? null : editing} quotas={data}
                      onClose={() => setEditing(null)}

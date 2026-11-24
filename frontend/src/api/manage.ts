@@ -3,7 +3,7 @@
 
 /** Typed functions for the management API (`/api/manage/`, backend/manage/urls.py).
  *  Names: resource + verb. All writes are POST/PATCH/DELETE with CSRF. */
-import { download, json, request } from "./client";
+import { downloadFile, json, request } from "./client";
 import type {
   BulkAction,
   BulkResults,
@@ -185,5 +185,6 @@ export const addRegistrationNote = (eventId: number, registrationId: number, tex
   );
 export const bulkRegistrations = (eventId: number, action: BulkAction, ids: number[]) =>
   request<BulkResults>(`${BASE}/events/${eventId}/registrations/bulk/`, json("POST", { action, ids }));
+/** The file and its Content-Disposition header (for the file name). */
 export const exportRegistrations = (eventId: number, format: "csv" | "xlsx", lang?: string) =>
-  download(`${BASE}/events/${eventId}/export.${format}${query({ lang })}`);
+  downloadFile(`${BASE}/events/${eventId}/export.${format}${query({ lang })}`);

@@ -94,6 +94,13 @@ export async function download(path: string): Promise<Blob> {
   return response.blob();
 }
 
+/** Like `download`, plus the Content-Disposition header (null when missing or, cross-origin,
+ *  not exposed by CORS). */
+export async function downloadFile(path: string): Promise<{ blob: Blob; disposition: string | null }> {
+  const response = await send(path);
+  return { blob: await response.blob(), disposition: response.headers.get("Content-Disposition") };
+}
+
 /** JSON body helper: `request(path, json("POST", data))`. */
 export function json(method: string, body?: unknown): RequestInit {
   return body === undefined ? { method } : { method, body: JSON.stringify(body) };

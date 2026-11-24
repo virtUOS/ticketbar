@@ -14,7 +14,7 @@ import type { Event, Venue, Whoami } from "../../api/types";
 import { LifecycleActions } from "../../components/LifecycleActions";
 import { NoPermission } from "../../components/RequireRole";
 import {
-  Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, TextArea, TextInput,
+  Badge, Button, Card, ErrorNote, Field, PageHeader, Select, TextArea, TextInput,
 } from "../../components/ui";
 import { errorFields, fieldError } from "../../lib/errors";
 import { formatDateRange } from "../../lib/format";
@@ -145,12 +145,6 @@ function LifecycleError({ error }: { error: unknown }) {
     );
   }
   return <div className="mb-4"><ErrorNote error={error} /></div>;
-}
-
-/** Placeholder for tabs built in the next step. */
-export function EventTabComingSoon() {
-  const { t } = useTranslation();
-  return <EmptyState>{t("This tab follows in the next step.")}</EmptyState>;
 }
 
 /** Inline "Saved." note next to a save button. */
