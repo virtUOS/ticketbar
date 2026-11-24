@@ -18,12 +18,16 @@ from events.models import Event, TeamInvitation, TeamMember
 from mailing.invitations import send_invitation
 from manage.errors import NON_FIELD_KEY, ApiError
 from manage.permissions import get_managed_event, get_writable_event, is_admin_of
-from manage.serializers.organizers import display_name, oidc_users
+from manage.serializers.organizers import display_name, masked_user_entry, oidc_users
 from manage.views.base import ManageAPIView
 
 
-def _member_entry(user):
-    return {"user_id": user.pk, "name": display_name(user), "email": user.email}
+def _member_entry(user, viewer, viewer_is_admin):
+    """Full entry for organizer/system admins and for the viewer's own entry;
+    otherwise masked, so adding someone by id cannot reveal their address."""
+    if viewer_is_admin or user.pk == viewer.pk:
+        return {"user_id": user.pk, "name": display_name(user), "email": user.email}
+    return masked_user_entry(user, key="user_id")
 
 
 def _invitation_entry(invitation):
@@ -66,9 +70,10 @@ class TeamView(ManageAPIView):
             .order_by("user__last_name", "user__first_name", "user__username", "pk")
         )
         invitations = _open_invitations(event, timezone.now()).order_by("created_at", "pk")
+        is_admin = is_admin_of(request.user, event.organizer)
         return Response(
             {
-                "members": [_member_entry(m.user) for m in members],
+                "members": [_member_entry(m.user, request.user, is_admin) for m in members],
                 "invitations": [_invitation_entry(i) for i in invitations],
             }
         )
@@ -77,10 +82,10 @@ class TeamView(ManageAPIView):
         event = get_writable_event(request.user, pk)
         user, email = _parse_body(request.data)
         if user is not None:
-            return self._add_member(event, user)
+            return self._add_member(request.user, event, user)
         return self._invite(request.user, event, email)
 
-    def _add_member(self, event, user):
+    def _add_member(self, viewer, event, user):
         try:
             with transaction.atomic():
                 _, created = TeamMember.objects.get_or_create(event=event, user=user)
@@ -88,7 +93,7 @@ class TeamView(ManageAPIView):
             created = False
         if not created:
             raise ValidationError({"user_id": ["duplicate"]}, code="duplicate")
-        return Response(_member_entry(user), status=http.HTTP_201_CREATED)
+        return Response(_member_entry(user, viewer, is_admin_of(viewer, event.organizer)), status=http.HTTP_201_CREATED)
 
     def _invite(self, inviter, event, email):
         """Invite by mail; an open invitation for the address is reused, its
@@ -106,7 +111,9 @@ class TeamView(ManageAPIView):
             else:
                 invitation.resent_count += 1
                 invitation.expires_at = at + timedelta(days=TeamInvitation.VALID_DAYS)
-                invitation.save(update_fields=["resent_count", "expires_at"])
+                # The record names who sent the latest mail.
+                invitation.invited_by = inviter
+                invitation.save(update_fields=["resent_count", "expires_at", "invited_by"])
                 status = http.HTTP_200_OK
         # After commit: the mail never refers to a rolled-back invitation.
         send_invitation(invitation, inviter)
@@ -125,6 +132,11 @@ class TeamMemberView(ManageAPIView):
             if event.team.count() == 1 and not is_admin_of(request.user, event.organizer):
                 raise ApiError("last_member", status=http.HTTP_409_CONFLICT)
             member.delete()
+            # Invitations the removed member sent and nobody accepted yet
+            # would still let people join on their behalf.
+            event.team_invitations.filter(
+                invited_by_id=user_id, accepted_at__isnull=True
+            ).delete()
         return Response(status=http.HTTP_204_NO_CONTENT)
 
 

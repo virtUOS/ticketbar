@@ -17,6 +17,24 @@ def user_entry(user):
     return {"id": user.pk, "name": display_name(user), "email": user.email}
 
 
+def mask_email(email):
+    """``anna@uos.de`` -> ``a***@uos.de``; no "@" -> ""."""
+    local, at, domain = (email or "").partition("@")
+    if not at:
+        return ""
+    return f"{local[:1]}***@{domain}"
+
+
+def masked_user_entry(user, *, key="id"):
+    """``user_entry`` with the e-mail masked, and the name too if it is an address."""
+    name = display_name(user)
+    return {
+        key: user.pk,
+        "name": mask_email(name) if "@" in name else name,
+        "email": mask_email(user.email),
+    }
+
+
 def oidc_users():
     """Active accounts from the identity provider (``subject`` set)."""
     return (

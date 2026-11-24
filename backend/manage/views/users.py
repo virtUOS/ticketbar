@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from accounts.roles import is_system_admin
 from manage.errors import error
 from manage.permissions import has_any_management_role
-from manage.serializers.organizers import oidc_users, user_entry
+from manage.serializers.organizers import masked_user_entry, oidc_users, user_entry
 from manage.views.base import ManageAPIView
 
 MIN_QUERY_LENGTH = 3
@@ -41,16 +41,6 @@ class UserSearchView(ManageAPIView):
             match = names
         users = oidc_users().filter(match)
         users = users.order_by("last_name", "first_name", "username", "pk")[:MAX_RESULTS]
-        entries = [user_entry(u) for u in users]
-        if not (sysadmin or by_email):
-            for entry in entries:
-                entry["email"] = mask_email(entry["email"])
-        return Response(entries)
+        entry = user_entry if sysadmin or by_email else masked_user_entry
+        return Response([entry(u) for u in users])
 
-
-def mask_email(email):
-    """``anna@uos.de`` -> ``a***@uos.de``."""
-    local, at, domain = (email or "").partition("@")
-    if not at:
-        return ""
-    return f"{local[:1]}***@{domain}"

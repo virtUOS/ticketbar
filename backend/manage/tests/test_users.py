@@ -58,6 +58,11 @@ class UserSearchTests(ManageTestCase):
         self.assertEqual(
             resp.json(), [{"id": self.bernd.pk, "name": "bschmidt", "email": "b***@uos.de"}]
         )
+        mailname = self.make_user(username="karl@uos.de", email="karl@uos.de")
+        resp = self.as_user(self.admin).get(URL, {"q": "karl"})
+        self.assertEqual(
+            resp.json(), [{"id": mailname.pk, "name": "k***@uos.de", "email": "k***@uos.de"}]
+        )
         nomail = self.make_user(username="ohnemail", email="")
         resp = self.as_user(self.admin).get(URL, {"q": "ohnemail"})
         self.assertEqual(resp.json(), [{"id": nomail.pk, "name": "ohnemail", "email": ""}])

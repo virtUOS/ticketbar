@@ -63,6 +63,7 @@ class TeamListTests(TeamSetup):
         )
         resp = self.as_user(self.member).get(self.team_url())
         self.assertEqual(resp.status_code, 200)
+        # The viewer's own entry is never masked.
         self.assertEqual(
             resp.json()["members"],
             [{"user_id": self.member.pk, "name": "Mia Meier", "email": "mia@example.org"}],
@@ -84,9 +85,43 @@ class TeamListTests(TeamSetup):
         self.assertFalse(TeamMember.objects.filter(user=self.other).exists())
 
 
+class MemberMaskingTests(TeamSetup):
+    def setUp(self):
+        super().setUp()
+        self.mailname = self.make_user(username="karl@example.org", email="karl@example.org")
+        TeamMember.objects.create(event=self.event, user=self.other)
+        TeamMember.objects.create(event=self.event, user=self.mailname)
+
+    def members(self, viewer):
+        resp = self.as_user(viewer).get(self.team_url())
+        return {m["user_id"]: m for m in resp.json()["members"]}
+
+    def test_team_member_sees_others_masked(self):
+        members = self.members(self.member)
+        self.assertEqual(members[self.member.pk]["email"], "mia@example.org")
+        self.assertEqual(members[self.other.pk]["email"], "o***@example.org")
+        self.assertEqual(
+            members[self.mailname.pk], {"user_id": self.mailname.pk,
+                                        "name": "k***@example.org", "email": "k***@example.org"}
+        )
+
+    def test_admins_see_everything(self):
+        sysadmin = self.make_user(is_staff=True)
+        for viewer in (self.admin, sysadmin):
+            members = self.members(viewer)
+            self.assertEqual(members[self.other.pk]["email"], "otto@example.org")
+            self.assertEqual(members[self.mailname.pk]["name"], "karl@example.org")
+
+    def test_add_response_masked_for_team_member(self):
+        new = self.make_user(username="nina", email="nina@example.org")
+        resp = self.as_user(self.member).post(self.team_url(), {"user_id": new.pk}, format="json")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.json()["email"], "n***@example.org")
+
+
 class AddMemberTests(TeamSetup):
     def test_add_by_user_id(self):
-        resp = self.as_user(self.member).post(
+        resp = self.as_user(self.admin).post(
             self.team_url(), {"user_id": self.other.pk}, format="json"
         )
         self.assertEqual(resp.status_code, 201)
@@ -207,6 +242,7 @@ class InviteTests(TeamSetup):
         self.assertEqual(TeamInvitation.objects.count(), 1)
         first.refresh_from_db()
         self.assertEqual(first.resent_count, 1)
+        self.assertEqual(first.invited_by, self.admin)
         self.assertEqual(len(mail.outbox), 2)
         self.assertTrue(SentMail.objects.filter(key=f"team-invite:{first.pk}:1").exists())
         self.invite()
@@ -239,6 +275,25 @@ class RemoveMemberTests(TeamSetup):
         self.assertFalse(TeamMember.objects.filter(user=self.other).exists())
         resp = self.as_user(self.member).delete(f"{self.team_url()}{self.other.pk}/")
         self.assertEqual(resp.status_code, 404)
+
+    def test_removal_deletes_open_invitations_of_removed_member(self):
+        TeamMember.objects.create(event=self.event, user=self.other)
+        mine = TeamInvitation.objects.create(event=self.event, email="a@x.de", invited_by=self.other)
+        accepted = TeamInvitation.objects.create(
+            event=self.event, email="b@x.de", invited_by=self.other,
+            accepted_at=now(), accepted_by=self.admin,
+        )
+        elsewhere = TeamInvitation.objects.create(
+            event=make_event(self.hoi), email="c@x.de", invited_by=self.other
+        )
+        theirs = self.make_invitation(email="d@x.de")
+        resp = self.as_user(self.member).delete(f"{self.team_url()}{self.other.pk}/")
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(
+            set(TeamInvitation.objects.values_list("pk", flat=True)),
+            {accepted.pk, elsewhere.pk, theirs.pk},
+        )
+        self.assertFalse(TeamInvitation.objects.filter(pk=mine.pk).exists())
 
     def test_last_member_409(self):
         resp = self.as_user(self.member).delete(f"{self.team_url()}{self.member.pk}/")
