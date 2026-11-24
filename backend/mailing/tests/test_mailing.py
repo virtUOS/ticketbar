@@ -1,0 +1,264 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+from datetime import timedelta
+
+import icalendar
+from django.core import mail
+from django.db import transaction
+from django.test import TestCase, override_settings
+from django.utils.timezone import now
+
+from events.testing import make_event, make_organizer
+from mailing.models import SentMail
+from mailing.send import retry_pending, send_once
+from mailing.tests.backends import FailOnceBackend
+from registrations import services
+from registrations.engine.status import CONFIRMED, PENDING, WAITLISTED
+from registrations.models import TimelineEntry
+from venues.models import Venue
+
+BASE = "https://tickets.example.org"
+
+
+def reg(ev, email, **kw):
+    kw.setdefault("answers", {})
+    kw.setdefault("language", "de")
+    kw.setdefault("name", email.split("@")[0])
+    return services.register(ev, email=email, **kw)
+
+
+def ics_part(message):
+    (part,) = [
+        p for p in message.message().walk() if p.get_content_type() == "text/calendar"
+    ]
+    return part
+
+
+def ics_of(message):
+    part = ics_part(message)
+    cal = icalendar.Calendar.from_ical(part.get_payload(decode=True).decode())
+    return part.get_filename(), cal, part
+
+
+def vevent(cal):
+    (ev,) = [c for c in cal.walk() if c.name == "VEVENT"]
+    return ev
+
+
+class SendOnceTests(TestCase):
+    def test_send_once_is_idempotent(self):
+        kw = dict(to="a@x.de", subject="S", body="B", reply_to="team@x.de")
+        first = send_once("k1", **kw)
+        second = send_once("k1", **kw)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(first.pk, second.pk)
+        self.assertIsNotNone(second.sent_at)
+        self.assertEqual(mail.outbox[0].reply_to, ["team@x.de"])
+        self.assertEqual(mail.outbox[0].to, ["a@x.de"])
+
+    @override_settings(EMAIL_BACKEND="mailing.tests.backends.FailOnceBackend")
+    def test_failed_send_is_retried_once_later(self):
+        FailOnceBackend.reset()
+        with self.assertLogs("mailing.send", "WARNING"):
+            sent = send_once(
+                "k2", to="a@x.de", subject="S", body="B", reply_to="t@x.de"
+            )
+        self.assertIsNone(sent.sent_at)
+        self.assertEqual(sent.attempts, 1)
+        self.assertIn("SMTPException", sent.last_error)
+        self.assertEqual(len(mail.outbox), 0)
+
+        self.assertEqual(retry_pending(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        sent.refresh_from_db()
+        self.assertIsNotNone(sent.sent_at)
+
+        self.assertEqual(retry_pending(), 0)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_retry_pending_respects_max_attempts(self):
+        SentMail.objects.create(
+            key="k3", recipient="a@x.de", subject="S", body_text="B", attempts=5
+        )
+        self.assertEqual(retry_pending(max_attempts=5), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+
+@override_settings(TICKETBAR_PUBLIC_BASE_URL=BASE)
+class NotifyTests(TestCase):
+    def register(self, ev, email, **kw):
+        with self.captureOnCommitCallbacks(execute=True):
+            return reg(ev, email, **kw)
+
+    def test_register_sends_verify_mail_without_ics(self):
+        ev = make_event(require_email_verification=True)
+        r = self.register(ev, "a@x.de", name="Anna")
+        self.assertEqual(len(mail.outbox), 1)
+        m = mail.outbox[0]
+        self.assertEqual(m.attachments, [])
+        self.assertIn(f"{BASE}/r/{r.token}?verify=1", m.body)
+        self.assertIn("Anna", m.body)
+        self.assertIn("Mail unbestätigt", m.body)
+        self.assertEqual(m.reply_to, [ev.effective_contact_email()])
+        self.assertIn(ev.effective_contact_email(), m.body)
+        self.assertEqual(m.to, ["a@x.de"])
+        entry = r.timeline.get(kind=TimelineEntry.Kind.REGISTERED)
+        self.assertTrue(SentMail.objects.filter(key=f"tl:{entry.id}").exists())
+
+    def test_confirmed_mail_has_ics_with_uid_and_sequence(self):
+        organizer = make_organizer()
+        venue = Venue.objects.create(
+            organizer=organizer, name="Schloss", room="E01", street="Neuer Graben 29",
+            postal_code="49074", city="Osnabrück",
+        )
+        ev = make_event(organizer, require_email_verification=False, venue=venue)
+        r = self.register(ev, "a@x.de")
+        self.assertEqual(r.status, CONFIRMED)
+        self.assertEqual(len(mail.outbox), 1)
+        m = mail.outbox[0]
+        self.assertIn("Bestätigt", m.body)
+        self.assertIn(f"{BASE}/r/{r.token}", m.body)
+        filename, cal, part = ics_of(m)
+        self.assertEqual(filename, "event.ics")
+        self.assertEqual(part.get_param("method"), "PUBLISH")
+        self.assertEqual(part.get_content_charset(), "utf-8")
+        self.assertEqual(part["Content-Type"].lower().count("charset"), 1)
+        self.assertEqual(str(cal["METHOD"]), "PUBLISH")
+        e = vevent(cal)
+        self.assertEqual(str(e["UID"]), f"{ev.uuid}@tickets.example.org")
+        self.assertEqual(int(e["SEQUENCE"]), 0)
+        self.assertEqual(str(e["LOCATION"]), ev.location_line())
+        self.assertEqual(str(e["SUMMARY"]), ev.title)
+        self.assertEqual(str(e["URL"]), f"{BASE}/r/{r.token}")
+        self.assertIn(f"{BASE}/r/{r.token}", str(e["DESCRIPTION"]))
+        self.assertEqual(e.decoded("DTSTART"), ev.starts_at.replace(microsecond=0))
+        self.assertEqual(e.decoded("DTSTART").utcoffset(), timedelta(0))
+        self.assertEqual(e.decoded("DTEND"), ev.ends_at.replace(microsecond=0))
+        self.assertNotIn("STATUS", e)
+
+    def test_mail_language_follows_registration(self):
+        ev = make_event(require_email_verification=False)
+        self.register(ev, "en@x.de", language="en")
+        self.register(ev, "de@x.de", language="de")
+        en, de = mail.outbox
+        self.assertIn("Registration confirmed", en.subject)
+        self.assertIn("Confirmed", en.body)
+        self.assertIn("Anmeldung bestätigt", de.subject)
+
+    def test_mail_is_sent_only_after_commit(self):
+        ev = make_event(require_email_verification=False)
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            try:
+                with transaction.atomic():
+                    reg(ev, "a@x.de")
+                    raise RuntimeError("boom")
+            except RuntimeError:
+                pass
+        self.assertEqual(callbacks, [])
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(SentMail.objects.exists())
+
+    def test_event_cancelled_ics_has_status_cancelled(self):
+        ev = make_event(require_email_verification=False)
+        self.register(ev, "a@x.de")
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel_event(ev, actor=None)
+        self.assertEqual(len(mail.outbox), 1)
+        m = mail.outbox[0]
+        self.assertIn("Abgesagt", m.body)
+        _, cal, _ = ics_of(m)
+        e = vevent(cal)
+        self.assertEqual(str(e["STATUS"]), "CANCELLED")
+        ev.refresh_from_db()
+        self.assertEqual(int(e["SEQUENCE"]), ev.ics_sequence + 1)
+        self.assertEqual(ev.ics_sequence, 0)  # the bump is not persisted
+
+    def test_pending_mail(self):
+        ev = make_event(require_email_verification=False)
+        q = ev.quotas.get()
+        q.acceptance = q.Acceptance.REVIEW
+        q.save()
+        r = self.register(ev, "a@x.de")
+        self.assertEqual(r.status, PENDING)
+        m = mail.outbox[0]
+        self.assertIn("Vorläufig – wird vom Team geprüft", m.body)
+        self.assertEqual(m.attachments, [])
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.decide_pending(r, accept=False, actor=None)
+        (m,) = mail.outbox
+        self.assertIn("Abgelehnt", m.body)
+        self.assertEqual(m.attachments, [])
+
+    def test_waitlist_position_and_promotion_mails(self):
+        ev = make_event(require_email_verification=False)
+        q = ev.quotas.get()
+        q.seats = 1
+        q.save()
+        a = self.register(ev, "a@x.de")
+        self.register(ev, "b@x.de")
+        self.register(ev, "c@x.de", language="en")
+        self.assertIn("Nachrückerliste (Platz 1)", mail.outbox[1].body)
+        self.assertIn("Waiting list (position 2)", mail.outbox[2].body)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel(a)
+        self.assertEqual(len(mail.outbox), 2)
+        cancelled, promoted = mail.outbox
+        self.assertEqual(cancelled.to, ["a@x.de"])
+        self.assertIn("Abgesagt", cancelled.body)
+        self.assertEqual(cancelled.attachments, [])
+        self.assertEqual(promoted.to, ["b@x.de"])
+        self.assertIn("Bestätigt", promoted.body)
+        self.assertEqual(len(promoted.attachments), 1)
+
+    def test_verify_with_promotion_sends_one_confirmed_mail(self):
+        ev = make_event(require_email_verification=True)
+        q = ev.quotas.get()
+        q.seats = 1
+        q.save()
+        a = self.register(ev, "a@x.de")
+        r = self.register(ev, "b@x.de")
+        self.assertEqual(r.status, WAITLISTED)
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel(a)  # b is unverified, so no promotion yet
+        r.refresh_from_db()
+        self.assertEqual(r.status, WAITLISTED)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            r = services.verify(r)
+        self.assertEqual(r.status, CONFIRMED)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Bestätigt", mail.outbox[0].body)
+        self.assertEqual(len(mail.outbox[0].attachments), 1)
+
+    def test_verify_without_status_change_sends_status_mail(self):
+        ev = make_event(require_email_verification=True)
+        q = ev.quotas.get()
+        q.acceptance = q.Acceptance.REVIEW
+        q.save()
+        r = self.register(ev, "a@x.de")
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.verify(r)
+        (m,) = mail.outbox
+        self.assertIn("Vorläufig", m.body)
+
+    def test_expired_and_note_send_no_mail(self):
+        ev = make_event(require_email_verification=True)
+        t0 = now()
+        self.register(ev, "a@x.de", now=t0)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.expire_unverified(now=t0 + timedelta(hours=25))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_special_characters_are_not_html_escaped(self):
+        ev = make_event(require_email_verification=False, title="Kunst & Kultur")
+        self.register(ev, "a@x.de", name="O'Brien")
+        m = mail.outbox[0]
+        self.assertIn("O'Brien", m.body)
+        self.assertIn("Kunst & Kultur", m.body)
+        self.assertIn("Kunst & Kultur", m.subject)

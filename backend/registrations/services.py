@@ -8,6 +8,7 @@ Every seat decision runs inside ``transaction.atomic()`` while holding
 the same event are serialised and overbooking is impossible.
 """
 from datetime import timedelta
+from functools import partial
 
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
@@ -15,6 +16,7 @@ from django.utils import timezone
 
 from events import codes
 from events.models import Event, Question, Quota
+from mailing import notify
 from registrations.engine.allocation import (
     QuotaState,
     WaitEntry,
@@ -209,11 +211,8 @@ def register(
             raise
         if invite is not None:
             codes.consume(invite)
-        TimelineEntry.objects.create(
-            registration=registration,
-            kind=TimelineEntry.Kind.REGISTERED,
-            data={"status": decision.status},
-            created_at=now,
+        _add_timeline(
+            registration, TimelineEntry.Kind.REGISTERED, {"status": decision.status}, now
         )
     return registration
 
@@ -226,6 +225,15 @@ def register(
 
 PROMOTABLE_EVENT_STATUSES = {Event.Status.PUBLISHED, Event.Status.PAUSED}
 Kind = TimelineEntry.Kind
+
+
+def _add_timeline(registration, kind, data, now, actor=None):
+    """Write a TimelineEntry and mail the participant once the transaction commits."""
+    entry = TimelineEntry.objects.create(
+        registration=registration, kind=kind, actor=actor, data=data, created_at=now
+    )
+    transaction.on_commit(partial(notify.on_timeline_id, entry.id))
+    return entry
 
 
 def _lock_event(pk):
@@ -241,9 +249,7 @@ def _set_status(registration, new, now, kind, data, actor=None):
     registration.status = new
     registration.status_changed_at = now
     registration.save(update_fields=["status", "quota", "status_changed_at"])
-    TimelineEntry.objects.create(
-        registration=registration, kind=kind, actor=actor, data=data, created_at=now
-    )
+    _add_timeline(registration, kind, data, now, actor)
 
 
 def _promotion_allowed(event, now):
@@ -312,9 +318,7 @@ def verify(registration, now=None):
             raise RegistrationError("not_verifiable")
         registration.email_verified_at = now
         registration.save(update_fields=["email_verified_at"])
-        TimelineEntry.objects.create(
-            registration=registration, kind=Kind.VERIFIED, created_at=now
-        )
+        _add_timeline(registration, Kind.VERIFIED, {}, now)
         _promote_locked(event, now)
     registration.refresh_from_db()
     return registration

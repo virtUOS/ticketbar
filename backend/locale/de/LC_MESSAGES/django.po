@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 12:30+0100\n"
+"POT-Creation-Date: 2026-11-24 12:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -114,6 +114,166 @@ msgstr ""
 msgid "A release time is required when a target quota is set."
 msgstr ""
 "Ein Freigabezeitpunkt ist erforderlich, wenn ein Zielkontingent gesetzt ist."
+
+#: mailing/ics.py:37
+msgid "My registration"
+msgstr "Meine Anmeldung"
+
+#: mailing/notify.py:49
+#, python-format
+msgid "Please confirm your registration: %(title)s"
+msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
+
+#: mailing/notify.py:50
+#, python-format
+msgid "Registration confirmed: %(title)s"
+msgstr "Anmeldung bestätigt: %(title)s"
+
+#: mailing/notify.py:51
+#, python-format
+msgid "Registration received: %(title)s"
+msgstr "Anmeldung eingegangen: %(title)s"
+
+#: mailing/notify.py:52
+#, python-format
+msgid "Waiting list: %(title)s"
+msgstr "Nachrückerliste: %(title)s"
+
+#: mailing/notify.py:53
+#, python-format
+msgid "Registration declined: %(title)s"
+msgstr "Anmeldung abgelehnt: %(title)s"
+
+#: mailing/notify.py:54
+#, python-format
+msgid "Registration cancelled: %(title)s"
+msgstr "Anmeldung abgesagt: %(title)s"
+
+#: mailing/notify.py:55
+#, python-format
+msgid "Event cancelled: %(title)s"
+msgstr "Veranstaltung abgesagt: %(title)s"
+
+#: mailing/notify.py:91
+msgctxt "participant status"
+msgid "Email not confirmed"
+msgstr "Mail unbestätigt"
+
+#: mailing/notify.py:93
+msgctxt "participant status"
+msgid "Confirmed"
+msgstr "Bestätigt"
+
+#: mailing/notify.py:95
+msgctxt "participant status"
+msgid "Provisional – under review by the team"
+msgstr "Vorläufig – wird vom Team geprüft"
+
+#: mailing/notify.py:97
+#, python-format
+msgctxt "participant status"
+msgid "Waiting list (position %(n)s)"
+msgstr "Nachrückerliste (Platz %(n)s)"
+
+#: mailing/notify.py:101
+msgctxt "participant status"
+msgid "Declined"
+msgstr "Abgelehnt"
+
+#: mailing/notify.py:102
+msgctxt "participant status"
+msgid "Cancelled"
+msgstr "Abgesagt"
+
+#: mailing/templates/mailing/_details.txt:1
+#, python-format
+msgid "Status: %(status_line)s"
+msgstr "Status: %(status_line)s"
+
+#: mailing/templates/mailing/_details.txt:4
+#, python-format
+msgid "When: %(start)s – %(end)s"
+msgstr "Wann: %(start)s – %(end)s"
+
+#: mailing/templates/mailing/_details.txt:5
+#, python-format
+msgid "Where: %(location)s"
+msgstr "Wo: %(location)s"
+
+#: mailing/templates/mailing/_footer.txt:1
+#, python-format
+msgid "My registration: %(manage_url)s"
+msgstr "Meine Anmeldung: %(manage_url)s"
+
+#: mailing/templates/mailing/_footer.txt:3
+#, python-format
+msgid ""
+"Questions? Contact us at %(contact_email)s or simply reply to this mail."
+msgstr ""
+"Fragen? Schreiben Sie uns an %(contact_email)s oder antworten Sie einfach "
+"auf diese Mail."
+
+#: mailing/templates/mailing/cancelled.txt:1
+#: mailing/templates/mailing/confirmed.txt:1
+#: mailing/templates/mailing/event_cancelled.txt:1
+#: mailing/templates/mailing/pending.txt:1
+#: mailing/templates/mailing/rejected.txt:1
+#: mailing/templates/mailing/verify.txt:1
+#: mailing/templates/mailing/waitlisted.txt:1
+#, python-format
+msgid "Hello %(name)s,"
+msgstr "Hallo %(name)s,"
+
+#: mailing/templates/mailing/cancelled.txt:3
+msgid "your registration has been cancelled as requested."
+msgstr "Ihre Anmeldung wurde wie gewünscht abgesagt."
+
+#: mailing/templates/mailing/confirmed.txt:3
+msgid ""
+"your registration is confirmed. We look forward to seeing you! The attached "
+"calendar entry adds the event to your calendar."
+msgstr ""
+"Ihre Anmeldung ist bestätigt. Wir freuen uns auf Sie! Mit dem angehängten "
+"Kalendereintrag können Sie die Veranstaltung in Ihren Kalender übernehmen."
+
+#: mailing/templates/mailing/event_cancelled.txt:3
+msgid ""
+"unfortunately the event has been cancelled. Your registration is no longer "
+"valid. The attached calendar entry removes the event from your calendar."
+msgstr ""
+"leider wurde die Veranstaltung abgesagt. Ihre Anmeldung ist damit hinfällig. "
+"Der angehängte Kalendereintrag entfernt die Veranstaltung aus Ihrem Kalender."
+
+#: mailing/templates/mailing/pending.txt:3
+msgid ""
+"we have received your registration. The team will review it and let you know."
+msgstr ""
+"wir haben Ihre Anmeldung erhalten. Das Team prüft sie und meldet sich bei "
+"Ihnen."
+
+#: mailing/templates/mailing/rejected.txt:3
+msgid "unfortunately we cannot offer you a seat for this event."
+msgstr "leider können wir Ihnen für diese Veranstaltung keinen Platz anbieten."
+
+#: mailing/templates/mailing/verify.txt:3
+msgid ""
+"thank you for registering. Please confirm your email address to complete "
+"your registration:"
+msgstr ""
+"vielen Dank für Ihre Anmeldung. Bitte bestätigen Sie Ihre Mailadresse, um "
+"die Anmeldung abzuschließen:"
+
+#: mailing/templates/mailing/verify.txt:7
+msgid "If you do not confirm in time, your registration will lapse."
+msgstr "Ohne rechtzeitige Bestätigung verfällt Ihre Anmeldung."
+
+#: mailing/templates/mailing/waitlisted.txt:3
+msgid ""
+"the event is currently full, so you are on the waiting list. We will email "
+"you as soon as a seat becomes free."
+msgstr ""
+"die Veranstaltung ist derzeit ausgebucht, Sie stehen daher auf der "
+"Nachrückerliste. Wir schreiben Ihnen, sobald ein Platz frei wird."
 
 #: registrations/models.py:24
 msgid "Pending"
