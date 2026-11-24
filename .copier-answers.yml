@@ -1,0 +1,15 @@
+# Von Copier gepflegt — nicht von Hand editieren. Grundlage für
+# `copier update` (spielt spätere Template-Änderungen als Diff ein).
+_commit: integrations/v0.6.0-2-ga21f2e8
+_src_path: /Users/rrolf/dev/basicbar
+backend_port: 8009
+brand_hue: 25
+ci_host: gitlab
+frontend_port: 5181
+keycloak_port: 8088
+neutral_hue: 220
+postgres_port: 5440
+project_description: Anmeldung zu Veranstaltungen
+project_slug: ticketbar
+project_title: ticketBAR
+use_lti: false

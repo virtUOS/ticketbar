@@ -1,0 +1,109 @@
+# Local development stack. Host ports are shifted against the other -bar
+# tools so several projects can run side by side:
+#   PostgreSQL 5440, Keycloak 8088, Backend 8009, Frontend 5181.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ticketbar_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ticketbar}
+      POSTGRES_USER: ${POSTGRES_USER:-ticketbar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketbar}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5440}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ticketbar} -d ${POSTGRES_DB:-ticketbar}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ticketbar_backend
+    restart: unless-stopped
+    command: uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --reload --timeout-graceful-shutdown 5
+    volumes:
+      - ./backend:/app
+    ports:
+      - "${BACKEND_PORT:-8009}:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-secret-key-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      POSTGRES_DB: ${POSTGRES_DB:-ticketbar}
+      POSTGRES_USER: ${POSTGRES_USER:-ticketbar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketbar}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      # OIDC (local Keycloak). The browser uses localhost:8088 for the login
+      # redirect; the backend reaches Keycloak via host.docker.internal:8088.
+      OIDC_RP_CLIENT_ID: ${OIDC_RP_CLIENT_ID:-ticketbar-backend}
+      OIDC_RP_CLIENT_SECRET: ${OIDC_RP_CLIENT_SECRET:-ticketbar-dev-secret}
+      OIDC_OP_AUTHORIZATION_ENDPOINT: ${OIDC_OP_AUTHORIZATION_ENDPOINT:-http://localhost:8088/realms/ticketbar/protocol/openid-connect/auth}
+      OIDC_OP_TOKEN_ENDPOINT: ${OIDC_OP_TOKEN_ENDPOINT:-http://host.docker.internal:8088/realms/ticketbar/protocol/openid-connect/token}
+      OIDC_OP_USER_ENDPOINT: ${OIDC_OP_USER_ENDPOINT:-http://host.docker.internal:8088/realms/ticketbar/protocol/openid-connect/userinfo}
+      OIDC_OP_JWKS_ENDPOINT: ${OIDC_OP_JWKS_ENDPOINT:-http://host.docker.internal:8088/realms/ticketbar/protocol/openid-connect/certs}
+      OIDC_OP_LOGOUT_ENDPOINT: ${OIDC_OP_LOGOUT_ENDPOINT:-http://localhost:8088/realms/ticketbar/protocol/openid-connect/logout}
+      # Members of this IdP group are granted Django admin on login.
+      OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-ticketbar-admins}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5181}
+      # virtiofs (colima) swallows inotify events — poll for code changes.
+      WATCHFILES_FORCE_POLLING: "true"
+      OIDC_LOGIN_REDIRECT_URL: ${OIDC_LOGIN_REDIRECT_URL:-http://localhost:5181/}
+      OIDC_LOGOUT_REDIRECT_URL: ${OIDC_LOGOUT_REDIRECT_URL:-http://localhost:5181/}
+      # Optional AI features (LiteLLM). Off unless all four are set.
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      # Content translation: canonical language + optional LibreTranslate
+      # pre-fill in editors (off unless CONTENT_TRANSLATION_PROVIDER is set).
+      CONTENT_DEFAULT_LANGUAGE: ${CONTENT_DEFAULT_LANGUAGE:-de}
+      CONTENT_TRANSLATION_PROVIDER: ${CONTENT_TRANSLATION_PROVIDER:-none}
+      LIBRETRANSLATE_URL: ${LIBRETRANSLATE_URL:-}
+      LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    container_name: ticketbar_keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME: http://localhost:8088
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "${KEYCLOAK_PORT:-8088}:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ticketbar_frontend
+    restart: unless-stopped
+    command: npm run dev -- --host 0.0.0.0 --port 5181
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "${FRONTEND_PORT:-5181}:5181"
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8009}
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
