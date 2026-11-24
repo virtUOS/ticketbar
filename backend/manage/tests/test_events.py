@@ -1,0 +1,614 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+from datetime import timedelta
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils.timezone import now
+
+from events.models import Event, InviteCode, Question, Quota, TeamMember
+from events.testing import make_event, make_organizer, make_quota
+from manage.tests.base import ManageTestCase
+from organizers.models import GroupGrant, OrganizerAdmin
+from registrations.models import Registration
+from venues.models import Venue
+
+BASE = "/api/manage/events/"
+
+
+def iso(dt):
+    return dt.isoformat()
+
+
+def add_registration(event, quota, status, *, companions=0, email=None, verified=True):
+    n = Registration.objects.count() + 1
+    return Registration.objects.create(
+        event=event,
+        quota=quota,
+        name=f"Person {n}",
+        email=email or f"p{n}@example.org",
+        companions=companions,
+        language="de",
+        status=status,
+        email_verified_at=now() if verified else None,
+    )
+
+
+class EventSetup(ManageTestCase):
+    def setUp(self):
+        self.hoi = make_organizer(name="HOI", slug="hoi")
+        self.km = make_organizer(name="KM", slug="km")
+        self.sysadmin = self.make_user(is_staff=True)
+        self.hoi_admin = self.make_user()
+        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.hoi_admin)
+        self.km_admin = self.make_user()
+        OrganizerAdmin.objects.create(organizer=self.km, user=self.km_admin)
+        self.creator = self.make_user(claims={"groups": ["hoi/orga"]})
+        GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
+        self.member = self.make_user()
+        self.nobody = self.make_user()
+        self.aula = Venue.objects.create(
+            organizer=self.hoi, name_de="Aula", street="S 1", postal_code="1", city="O"
+        )
+        self.km_saal = Venue.objects.create(
+            organizer=self.km, name_de="KM-Saal", street="S 2", postal_code="2", city="O"
+        )
+        self.event = make_event(self.hoi, title_de="Sommerfest", title_en="Summer party")
+        self.quota = self.event.quotas.get()
+        TeamMember.objects.create(event=self.event, user=self.member)
+        self.km_event = make_event(self.km, title_de="KM-Abend")
+
+    def url(self, event=None, suffix=""):
+        return f"{BASE}{(event or self.event).pk}/{suffix}"
+
+    def new_event_data(self, **overrides):
+        start = now() + timedelta(days=30)
+        data = {
+            "organizer": "hoi",
+            "title_de": "Tag der offenen Tür",
+            "title_en": "Open day",
+            "summary_de": "Kurz",
+            "description_de": "<p>Text</p><script>x</script>",
+            "starts_at": iso(start),
+            "ends_at": iso(start + timedelta(hours=2)),
+            "venue": self.aula.pk,
+        }
+        data.update(overrides)
+        return data
+
+
+class EventCreateTests(EventSetup):
+    def test_create_requires_creatable_organizer(self):
+        data = self.new_event_data()
+        resp = self.as_user(self.nobody).post(BASE, data, format="json")
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json(), {"code": "not_found"})
+        resp = self.as_user(self.km_admin).post(BASE, data, format="json")
+        self.assertEqual(resp.status_code, 404)
+        # Admin without an OIDC subject sees the organizer but may not create.
+        local_admin = self.make_user()
+        local_admin.subject = ""
+        local_admin.save()
+        OrganizerAdmin.objects.create(organizer=self.hoi, user=local_admin)
+        resp = self.as_user(local_admin).post(BASE, data, format="json")
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.as_user(None).post(BASE, data, format="json").status_code, 403)
+        resp = self.as_user(self.creator).post(BASE, data, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+
+    def test_creator_becomes_team_member(self):
+        resp = self.as_user(self.creator).post(BASE, self.new_event_data(), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        body = resp.json()
+        event = Event.objects.get(pk=body["id"])
+        self.assertTrue(TeamMember.objects.filter(event=event, user=self.creator).exists())
+        self.assertEqual(event.status, Event.Status.DRAFT)
+        self.assertEqual(body["status"], "draft")
+        self.assertEqual(body["slug"], "tag-der-offenen-tur")
+        self.assertEqual(body["organizer"], {"slug": "hoi", "name": "HOI"})
+        self.assertEqual(body["title_de"], "Tag der offenen Tür")
+        self.assertEqual(body["title_en"], "Open day")
+        self.assertEqual(body["venue"], self.aula.pk)
+        self.assertNotIn("<script>", event.description_de)
+        self.assertFalse(body["locked_by_admin"])
+        self.assertEqual(body["ics_sequence"], 0)
+
+    def test_slug_is_unique_and_read_only(self):
+        slugs = []
+        for _ in range(3):
+            resp = self.as_user(self.creator).post(BASE, self.new_event_data(), format="json")
+            self.assertEqual(resp.status_code, 201, resp.content)
+            slugs.append(resp.json()["slug"])
+        self.assertEqual(slugs, ["tag-der-offenen-tur", "tag-der-offenen-tur-2", "tag-der-offenen-tur-3"])
+        resp = self.as_user(self.creator).post(
+            BASE, self.new_event_data(title_de="!!!", slug="mine"), format="json"
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertTrue(resp.json()["slug"])
+        self.assertNotEqual(resp.json()["slug"], "mine")
+        long_title = "Sehr " * 60
+        resp = self.as_user(self.creator).post(
+            BASE, self.new_event_data(title_de=long_title[:200]), format="json"
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertLessEqual(len(resp.json()["slug"]), 50)
+        event_id = resp.json()["id"]
+        resp = self.as_user(self.creator).patch(
+            f"{BASE}{event_id}/", {"slug": "neu", "status": "published"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200)
+        event = Event.objects.get(pk=event_id)
+        self.assertNotEqual(event.slug, "neu")
+        self.assertEqual(event.status, "draft")
+
+    def test_create_validation(self):
+        self.as_user(self.creator)
+        resp = self.client.post(BASE, self.new_event_data(title_de=""), format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"title_de": ["blank"]})
+        start = now() + timedelta(days=3)
+        resp = self.client.post(
+            BASE,
+            self.new_event_data(starts_at=iso(start), ends_at=iso(start - timedelta(hours=1))),
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"ends_at": ["ends_before_start"]})
+        for venue in (self.km_saal.pk, 999999):
+            resp = self.client.post(BASE, self.new_event_data(venue=venue), format="json")
+            self.assertEqual(resp.status_code, 400)
+            self.assertEqual(resp.json()["fields"], {"venue": ["invalid"]})
+        self.aula.is_active = False
+        self.aula.save()
+        resp = self.client.post(BASE, self.new_event_data(), format="json")
+        self.assertEqual(resp.json()["fields"], {"venue": ["invalid"]})
+        resp = self.client.post(
+            BASE,
+            self.new_event_data(
+                venue=None, verification_hours=0, max_companions=21,
+                promote_until_hours_before=721,
+            ),
+            format="json",
+        )
+        self.assertEqual(
+            resp.json()["fields"],
+            {
+                "verification_hours": ["min_value"],
+                "max_companions": ["max_value"],
+                "promote_until_hours_before": ["max_value"],
+            },
+        )
+
+    def test_create_in_english_session_with_only_german_title(self):
+        data = {k: v for k, v in self.new_event_data().items() if not k.endswith("_en")}
+        resp = self.as_user(self.creator).post(
+            BASE, data, format="json", HTTP_ACCEPT_LANGUAGE="en"
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["title_en"], "")
+
+
+class EventListTests(EventSetup):
+    def test_list_shows_only_managed_with_utilisation(self):
+        q2 = make_quota(self.event, name="Studis", seats=5)
+        add_registration(self.event, self.quota, "confirmed", companions=2)
+        add_registration(self.event, self.quota, "pending", companions=1)
+        add_registration(self.event, self.quota, "waitlisted", companions=1)
+        add_registration(self.event, self.quota, "cancelled", companions=3)
+        add_registration(self.event, q2, "waitlisted")
+        other_hoi = make_event(self.hoi, title_de="Anderes")
+
+        resp = self.as_user(self.member).get(BASE)
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual([e["id"] for e in body], [self.event.pk])
+        self.assertEqual(
+            body[0]["quotas"],
+            [
+                {"id": self.quota.pk, "name": "Allgemein", "seats": 10, "held": 5,
+                 "confirmed": 3, "pending": 2, "waitlisted": 2},
+                {"id": q2.pk, "name": "Studis", "seats": 5, "held": 0,
+                 "confirmed": 0, "pending": 0, "waitlisted": 1},
+            ],
+        )
+        ids = {e["id"] for e in self.as_user(self.hoi_admin).get(BASE).json()}
+        self.assertEqual(ids, {self.event.pk, other_hoi.pk})
+        ids = {e["id"] for e in self.as_user(self.sysadmin).get(BASE).json()}
+        self.assertEqual(ids, {self.event.pk, other_hoi.pk, self.km_event.pk})
+        self.assertEqual(self.as_user(self.nobody).get(BASE).json(), [])
+
+    def test_list_filters(self):
+        make_event(self.hoi, title_de="Entwurf", status="draft")
+        self.as_user(self.sysadmin)
+        titles = {e["title_de"] for e in self.client.get(BASE, {"status": "draft"}).json()}
+        self.assertEqual(titles, {"Entwurf"})
+        titles = {e["title_de"] for e in self.client.get(BASE, {"organizer": "km"}).json()}
+        self.assertEqual(titles, {"KM-Abend"})
+        titles = {e["title_de"] for e in self.client.get(BASE, {"q": "summer"}).json()}
+        self.assertEqual(titles, {"Sommerfest"})
+
+    def test_list_query_count_is_constant(self):
+        self.as_user(self.sysadmin)
+        with CaptureQueriesContext(connection) as one:
+            self.client.get(BASE, {"organizer": "km"})
+        for i in range(3):
+            event = make_event(self.km, title_de=f"KM {i}")
+            make_quota(event, name="Zwei")
+            add_registration(event, event.quotas.first(), "confirmed")
+        with CaptureQueriesContext(connection) as many:
+            resp = self.client.get(BASE, {"organizer": "km"})
+        self.assertEqual(len(resp.json()), 4)
+        self.assertEqual(len(one), len(many))
+
+
+class EventDetailTests(EventSetup):
+    def test_detail_and_patch(self):
+        self.as_user(self.member)
+        resp = self.client.get(self.url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["title_en"], "Summer party")
+        resp = self.client.patch(
+            self.url(),
+            {"title_en": "Summer fest", "venue": self.aula.pk, "max_companions": 2},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.title_en, "Summer fest")
+        self.assertEqual(self.event.title_de, "Sommerfest")
+        self.assertEqual(self.event.venue, self.aula)
+        self.assertEqual(resp.json()["ics_sequence"], 1)
+        resp = self.client.patch(
+            self.url(), {"ends_at": iso(self.event.starts_at - timedelta(minutes=1))},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"ends_at": ["ends_before_start"]})
+        resp = self.client.patch(self.url(), {"venue": self.km_saal.pk}, format="json")
+        self.assertEqual(resp.json()["fields"], {"venue": ["invalid"]})
+        # An inactive venue already set stays valid when not sent again.
+        self.aula.is_active = False
+        self.aula.save()
+        resp = self.client.patch(self.url(), {"summary_de": "Neu"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def test_foreign_organizer_gets_404_everywhere(self):
+        question = Question.objects.create(event=self.km_event, label_de="Essen?", kind="bool")
+        km_quota = self.km_event.quotas.get()
+        for user in (self.hoi_admin, self.member, self.creator, self.nobody):
+            self.as_user(user)
+            checks = [
+                ("get", self.url(self.km_event)),
+                ("patch", self.url(self.km_event)),
+                ("delete", self.url(self.km_event)),
+                ("get", self.url(self.km_event, "quotas/")),
+                ("post", self.url(self.km_event, "quotas/")),
+                ("patch", self.url(self.km_event, f"quotas/{km_quota.pk}/")),
+                ("delete", self.url(self.km_event, f"quotas/{km_quota.pk}/")),
+                ("get", self.url(self.km_event, "questions/")),
+                ("post", self.url(self.km_event, "questions/")),
+                ("patch", self.url(self.km_event, f"questions/{question.pk}/")),
+                ("delete", self.url(self.km_event, f"questions/{question.pk}/")),
+            ] + [
+                ("post", self.url(self.km_event, f"{action}/"))
+                for action in (
+                    "publish", "pause", "resume", "end", "cancel", "lock", "unlock", "copy",
+                )
+            ]
+            for method, url in checks:
+                resp = getattr(self.client, method)(url, {}, format="json")
+                self.assertEqual(resp.status_code, 404, (user, method, url))
+                self.assertEqual(resp.json(), {"code": "not_found"})
+        self.assertEqual(self.as_user(None).get(self.url(self.km_event)).status_code, 403)
+        self.assertEqual(self.as_user(self.member).get(f"{BASE}999999/").status_code, 404)
+
+    def test_sub_resources_are_scoped_to_their_event(self):
+        other = make_event(self.hoi, title_de="Zweites")
+        other_quota = other.quotas.get()
+        other_question = Question.objects.create(event=other, label_de="Frage", kind="bool")
+        self.as_user(self.hoi_admin)
+        for suffix in (f"quotas/{other_quota.pk}/", f"questions/{other_question.pk}/"):
+            for method in ("patch", "delete"):
+                resp = getattr(self.client, method)(self.url(suffix=suffix), {}, format="json")
+                self.assertEqual(resp.status_code, 404, (method, suffix))
+
+
+class TransitionTests(EventSetup):
+    def action(self, name, user=None, event=None):
+        return self.as_user(user or self.member).post(self.url(event, f"{name}/"), format="json")
+
+    def test_publish_requires_quota_and_future_start(self):
+        self.event.status = Event.Status.DRAFT
+        self.event.save()
+        self.quota.delete()
+        past = now() - timedelta(days=1)
+        Event.objects.filter(pk=self.event.pk).update(
+            starts_at=past, ends_at=past + timedelta(hours=1)
+        )
+        resp = self.action("publish")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(
+            resp.json(),
+            {"code": "not_publishable", "fields": {"quotas": ["required"], "starts_at": ["in_past"]}},
+        )
+        make_quota(self.event)
+        resp = self.action("publish")
+        self.assertEqual(resp.json(), {"code": "not_publishable", "fields": {"starts_at": ["in_past"]}})
+        future = now() + timedelta(days=1)
+        Event.objects.filter(pk=self.event.pk).update(
+            starts_at=future, ends_at=future + timedelta(hours=1)
+        )
+        resp = self.action("publish")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["status"], "published")
+
+    def test_transitions_matrix(self):
+        allowed = {
+            ("draft", "publish"): "published",
+            ("published", "pause"): "paused",
+            ("paused", "resume"): "published",
+            ("published", "end"): "ended",
+            ("paused", "end"): "ended",
+        }
+        for start in ("draft", "published", "paused", "ended", "cancelled"):
+            for action in ("publish", "pause", "resume", "end"):
+                Event.objects.filter(pk=self.event.pk).update(status=start)
+                resp = self.action(action)
+                expected = allowed.get((start, action))
+                self.event.refresh_from_db()
+                if expected:
+                    self.assertEqual(resp.status_code, 200, (start, action, resp.content))
+                    self.assertEqual(self.event.status, expected)
+                else:
+                    self.assertEqual(resp.status_code, 409, (start, action))
+                    self.assertEqual(resp.json(), {"code": "invalid_transition"})
+                    self.assertEqual(self.event.status, start)
+
+    def test_cancel(self):
+        registration = add_registration(self.event, self.quota, "confirmed")
+        resp = self.action("cancel")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["status"], "cancelled")
+        registration.refresh_from_db()
+        self.assertEqual(registration.status, "cancelled")
+        resp = self.action("cancel")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "not_cancellable"})
+
+    def test_lock_only_admin(self):
+        resp = self.action("lock", self.member)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {"code": "forbidden"})
+        resp = self.action("lock", self.hoi_admin)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()["locked_by_admin"])
+        self.event.refresh_from_db()
+        self.assertTrue(self.event.locked_by_admin)
+        self.assertEqual(self.action("unlock", self.member).status_code, 403)
+        resp = self.action("unlock", self.sysadmin)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.json()["locked_by_admin"])
+        # Not visible stays 404, never 403.
+        self.assertEqual(self.action("lock", self.km_admin).status_code, 404)
+
+    def test_get_does_not_change_state(self):
+        resp = self.as_user(self.member).get(self.url(suffix="pause/"))
+        self.assertEqual(resp.status_code, 405)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.status, "published")
+
+
+class DeleteTests(EventSetup):
+    def test_delete_without_registrations(self):
+        self.assertEqual(self.as_user(self.member).delete(self.url()).status_code, 403)
+        resp = self.as_user(self.hoi_admin).delete(self.url())
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+
+    def test_delete_with_registrations_requires_title(self):
+        add_registration(self.event, self.quota, "confirmed")
+        add_registration(self.event, self.quota, "cancelled")
+        self.as_user(self.hoi_admin)
+        resp = self.client.delete(self.url())
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "confirmation_required"})
+        resp = self.client.delete(self.url(), {"confirm_title": "Summer party"}, format="json")
+        self.assertEqual(resp.status_code, 409)
+        resp = self.client.delete(
+            self.url(), {"confirm_title": "Summer party"}, format="json",
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
+        resp = self.as_user(self.sysadmin).delete(
+            self.url(), {"confirm_title": "Sommerfest"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 204, resp.content)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+        self.assertFalse(Registration.objects.filter(event_id=self.event.pk).exists())
+        self.assertFalse(Quota.objects.filter(event_id=self.event.pk).exists())
+
+
+class QuotaTests(EventSetup):
+    def quota_url(self, quota=None):
+        return self.url(suffix=f"quotas/{(quota or self.quota).pk}/")
+
+    def test_list_and_create(self):
+        add_registration(self.event, self.quota, "confirmed", companions=1)
+        self.as_user(self.member)
+        resp = self.client.get(self.url(suffix="quotas/"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(len(body), 1)
+        self.assertEqual(body[0]["held"], 2)
+        self.assertEqual(body[0]["confirmed"], 2)
+        resp = self.client.post(
+            self.url(suffix="quotas/"),
+            {"name": "Einladung", "seats": 5, "access": "code", "acceptance": "auto_until",
+             "auto_limit": 3, "position": 2},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["held"], 0)
+        self.assertEqual(self.event.quotas.count(), 2)
+        resp = self.client.post(
+            self.url(suffix="quotas/"),
+            {"name": "X", "seats": 5, "acceptance": "auto_until", "auto_limit": 6},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"auto_limit": ["auto_limit_range"]})
+
+    def test_release_to_must_be_same_event(self):
+        foreign = self.km_event.quotas.get()
+        resp = self.as_user(self.member).post(
+            self.url(suffix="quotas/"),
+            {"name": "X", "seats": 5, "release_to": foreign.pk, "release_at": iso(now())},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("release_to", resp.json()["fields"])
+        resp = self.client.post(
+            self.url(suffix="quotas/"),
+            {"name": "X", "seats": 5, "release_to": self.quota.pk, "release_at": iso(now())},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["release_to"], self.quota.pk)
+
+    def test_seats_below_held_409(self):
+        add_registration(self.event, self.quota, "confirmed", companions=2)
+        add_registration(self.event, self.quota, "pending", companions=1)
+        add_registration(self.event, self.quota, "waitlisted", companions=4)
+        self.as_user(self.member)
+        resp = self.client.patch(self.quota_url(), {"seats": 4}, format="json")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "seats_below_held"})
+        self.quota.refresh_from_db()
+        self.assertEqual(self.quota.seats, 10)
+        resp = self.client.patch(self.quota_url(), {"seats": 5, "name": "Neu"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["seats"], 5)
+        self.assertEqual(resp.json()["name"], "Neu")
+
+    def test_quota_in_use_409(self):
+        q2 = make_quota(self.event, name="Leer")
+        add_registration(self.event, self.quota, "cancelled")
+        self.as_user(self.member)
+        resp = self.client.delete(self.quota_url())
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "quota_in_use"})
+        resp = self.client.delete(self.quota_url(q2))
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(Quota.objects.filter(pk=q2.pk).exists())
+
+    def test_quota_growth_promotes_waiting(self):
+        self.quota.seats = 1
+        self.quota.save()
+        add_registration(self.event, self.quota, "confirmed")
+        waiter = add_registration(self.event, self.quota, "waitlisted", verified=True)
+        unverified = add_registration(self.event, self.quota, "waitlisted", verified=False)
+        resp = self.as_user(self.member).patch(self.quota_url(), {"seats": 2}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        waiter.refresh_from_db()
+        unverified.refresh_from_db()
+        self.assertEqual(waiter.status, "confirmed")
+        self.assertEqual(unverified.status, "waitlisted")
+        self.assertEqual(resp.json()["held"], 2)
+        self.assertEqual(resp.json()["waitlisted"], 1)
+
+    def test_released_quota_with_zero_seats_can_be_edited(self):
+        q = make_quota(
+            self.event, name="Frei", seats=0, acceptance="auto_until", auto_limit=0
+        )
+        resp = self.as_user(self.member).patch(
+            self.quota_url(q), {"name": "Freigegeben"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+
+class QuestionTests(EventSetup):
+    def test_crud(self):
+        self.as_user(self.member)
+        url = self.url(suffix="questions/")
+        resp = self.client.post(
+            url,
+            {"label_de": "Essen?", "label_en": "Food?", "kind": "choice",
+             "options": ["Vegan", "Alles"], "required": True},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        qid = resp.json()["id"]
+        self.assertEqual(resp.json()["label_en"], "Food?")
+        resp = self.client.post(url, {"label_de": "Wahl", "kind": "choice", "options": ["a"]},
+                                format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"options": ["options_required"]})
+        resp = self.client.post(url, {"kind": "bool"}, format="json")
+        self.assertEqual(resp.json()["fields"], {"label_de": ["required"]})
+        self.assertEqual([q["id"] for q in self.client.get(url).json()], [qid])
+        resp = self.client.patch(f"{url}{qid}/", {"label_de": "Verpflegung?"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(Question.objects.get(pk=qid).label_de, "Verpflegung?")
+        resp = self.client.delete(f"{url}{qid}/")
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(Question.objects.filter(pk=qid).exists())
+
+
+class CopyTests(EventSetup):
+    def test_copy_event(self):
+        self.event.summary_en = "Short"
+        self.event.description_de = "<p>Beschreibung</p>"
+        self.event.max_companions = 2
+        self.event.venue = self.aula
+        self.event.save()
+        target = make_quota(self.event, name="Rest", seats=3)
+        Quota.objects.filter(pk=self.quota.pk).update(
+            release_to=target, release_at=now(), released_at=now()
+        )
+        InviteCode.objects.create(quota=self.quota, code="ABCDEFGH", kind="shared", max_uses=5)
+        Question.objects.create(
+            event=self.event, label_de="Essen?", label_en="Food?", kind="choice",
+            options=["a", "b"], required=True, position=3,
+        )
+        add_registration(self.event, self.quota, "confirmed")
+        resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 404)  # creator is not in this event's team
+
+        resp = self.as_user(self.member).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        copy = Event.objects.get(pk=resp.json()["id"])
+        self.assertNotEqual(copy.pk, self.event.pk)
+        self.assertEqual(copy.status, "draft")
+        self.assertEqual(copy.slug, "sommerfest")
+        self.assertEqual(copy.title_de, "Sommerfest")
+        self.assertEqual(copy.title_en, "Summer party")
+        self.assertEqual(copy.summary_en, "Short")
+        self.assertEqual(copy.description_de, "<p>Beschreibung</p>")
+        self.assertEqual(copy.starts_at, self.event.starts_at)
+        self.assertEqual(copy.venue, self.aula)
+        self.assertEqual(copy.max_companions, 2)
+        self.assertEqual(copy.ics_sequence, 0)
+        self.assertFalse(copy.locked_by_admin)
+        quotas = list(copy.quotas.order_by("position"))
+        self.assertEqual([q.name for q in quotas], ["Allgemein", "Rest"])
+        self.assertEqual(quotas[0].release_to, quotas[1])
+        self.assertIsNone(quotas[0].released_at)
+        self.assertIsNotNone(quotas[0].release_at)
+        self.assertFalse(InviteCode.objects.filter(quota__event=copy).exists())
+        self.assertFalse(Registration.objects.filter(event=copy).exists())
+        question = copy.questions.get()
+        self.assertEqual(
+            (question.label_de, question.label_en, question.options, question.required, question.position),
+            ("Essen?", "Food?", ["a", "b"], True, 3),
+        )
+        self.assertEqual(
+            set(copy.team.values_list("user_id", flat=True)), {self.member.pk}
+        )
+        resp = self.as_user(self.hoi_admin).post(self.url(suffix="copy/"), format="json")
+        copy2 = Event.objects.get(pk=resp.json()["id"])
+        self.assertEqual(copy2.slug, "sommerfest-2")
+        self.assertEqual(
+            set(copy2.team.values_list("user_id", flat=True)), {self.member.pk, self.hoi_admin.pk}
+        )

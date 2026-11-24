@@ -1,0 +1,219 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+"""Events, their quotas and registration questions.
+
+Events the user cannot manage answer 404 everywhere; organizer-admin-only
+actions (delete, lock, unlock) on a managed event answer 403.
+"""
+from django.db import transaction
+from django.db.models import Prefetch, Q
+from rest_framework import status as http
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.response import Response
+
+from accounts.roles import creatable_organizers, managed_events
+from events.models import Event, Question, Quota
+from manage.errors import ApiError
+from manage.permissions import check_event_admin, get_managed_event, get_visible_organizer
+from manage.serializers.events import (
+    EventCreateSerializer,
+    EventSerializer,
+    QuestionSerializer,
+    QuotaSerializer,
+)
+from manage.views.base import ManageAPIView
+from registrations import services
+from registrations.queries import quota_usage
+
+QUOTAS_IN_ORDER = Prefetch("quotas", queryset=Quota.objects.order_by("position", "id"))
+
+
+def _event_response(event, status=http.HTTP_200_OK):
+    event = (
+        Event.objects.select_related("organizer")
+        .prefetch_related(QUOTAS_IN_ORDER)
+        .get(pk=event.pk)
+    )
+    context = {"usage": quota_usage([event.pk])}
+    return Response(EventSerializer(event, context=context).data, status=status)
+
+
+def _validated(serializer_class, data, *, partial=False, **context):
+    serializer = serializer_class(data=data, partial=partial, context=context)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+class EventListView(ManageAPIView):
+    def get(self, request):
+        events = managed_events(request.user)
+        params = request.query_params
+        if params.get("status"):
+            events = events.filter(status=params["status"])
+        if params.get("organizer"):
+            events = events.filter(organizer__slug=params["organizer"])
+        if params.get("q"):
+            term = params["q"]
+            events = events.filter(
+                Q(title_de__icontains=term) | Q(title_en__icontains=term) | Q(slug__icontains=term)
+            )
+        events = list(
+            events.select_related("organizer")
+            .prefetch_related(QUOTAS_IN_ORDER)
+            .order_by("starts_at", "pk")
+        )
+        context = {"usage": quota_usage(e.pk for e in events)}
+        return Response(EventSerializer(events, many=True, context=context).data)
+
+    def post(self, request):
+        slug = _validated(EventCreateSerializer, {"organizer": request.data.get("organizer")})
+        organizer = get_visible_organizer(request.user, slug["organizer"])
+        if not creatable_organizers(request.user).filter(pk=organizer.pk).exists():
+            raise PermissionDenied
+        data = _validated(EventSerializer, request.data, organizer=organizer)
+        event = services.create_event(organizer, data, actor=request.user)
+        return _event_response(event, http.HTTP_201_CREATED)
+
+
+class EventDetailView(ManageAPIView):
+    def get(self, request, pk):
+        return _event_response(get_managed_event(request.user, pk))
+
+    def patch(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        data = _validated(EventSerializer, request.data, partial=True, organizer=event.organizer)
+        event = services.update_event(event, dict(data), actor=request.user)
+        return _event_response(event)
+
+    def delete(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        check_event_admin(request.user, event)
+        if event.registrations.exists():
+            confirm = request.data.get("confirm_title") if hasattr(request.data, "get") else None
+            if confirm != event.title_de:
+                raise ApiError("confirmation_required", status=http.HTTP_409_CONFLICT)
+        services.delete_event(event, actor=request.user)
+        return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class EventStatusView(ManageAPIView):
+    """POST ``publish``/``pause``/``resume``/``end``."""
+
+    transition = None
+
+    def post(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        event = services.change_event_status(event, self.transition, actor=request.user)
+        return _event_response(event)
+
+
+class EventCancelView(ManageAPIView):
+    def post(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        services.cancel_event(event, actor=request.user)
+        return _event_response(event)
+
+
+class EventLockView(ManageAPIView):
+    locked = True
+
+    def post(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        check_event_admin(request.user, event)
+        event = services.set_admin_lock(event, self.locked, actor=request.user)
+        return _event_response(event)
+
+
+class EventCopyView(ManageAPIView):
+    def post(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        copy = services.copy_event(event, actor=request.user)
+        return _event_response(copy, http.HTTP_201_CREATED)
+
+
+# --- Quotas -------------------------------------------------------------------
+
+
+def _quota_response(event, quotas, *, many=False, status=http.HTTP_200_OK):
+    context = {"event": event, "usage": quota_usage([event.pk])}
+    return Response(QuotaSerializer(quotas, many=many, context=context).data, status=status)
+
+
+def _get_quota(event, qid):
+    quota = Quota.objects.filter(event=event, pk=qid).first()
+    if quota is None:
+        raise NotFound
+    return quota
+
+
+class QuotaListView(ManageAPIView):
+    def get(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        return _quota_response(event, event.quotas.order_by("position", "id"), many=True)
+
+    def post(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        data = _validated(QuotaSerializer, request.data, event=event)
+        quota = services.create_quota(event, dict(data), actor=request.user)
+        return _quota_response(event, quota, status=http.HTTP_201_CREATED)
+
+
+class QuotaDetailView(ManageAPIView):
+    def patch(self, request, pk, qid):
+        event = get_managed_event(request.user, pk)
+        quota = _get_quota(event, qid)
+        data = _validated(QuotaSerializer, request.data, partial=True, event=event)
+        quota = services.update_quota(quota, dict(data), actor=request.user)
+        return _quota_response(event, quota)
+
+    def delete(self, request, pk, qid):
+        event = get_managed_event(request.user, pk)
+        services.delete_quota(_get_quota(event, qid), actor=request.user)
+        return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+# --- Questions ----------------------------------------------------------------
+
+
+def _get_question(event, qid):
+    question = Question.objects.filter(event=event, pk=qid).first()
+    if question is None:
+        raise NotFound
+    return question
+
+
+def _save_question(question, data):
+    for name, value in data.items():
+        setattr(question, name, value)
+    question.full_clean()
+    with transaction.atomic():
+        question.save()
+    return question
+
+
+class QuestionListView(ManageAPIView):
+    def get(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        return Response(QuestionSerializer(event.questions.order_by("position", "id"), many=True).data)
+
+    def post(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        data = _validated(QuestionSerializer, request.data)
+        # Allowed on published events too; later it becomes a follow-up question.
+        question = _save_question(Question(event=event), data)
+        return Response(QuestionSerializer(question).data, status=http.HTTP_201_CREATED)
+
+
+class QuestionDetailView(ManageAPIView):
+    def patch(self, request, pk, qid):
+        event = get_managed_event(request.user, pk)
+        question = _get_question(event, qid)
+        data = _validated(QuestionSerializer, request.data, partial=True)
+        return Response(QuestionSerializer(_save_question(question, data)).data)
+
+    def delete(self, request, pk, qid):
+        event = get_managed_event(request.user, pk)
+        # Stored answers keep the key; exports ignore unknown question ids.
+        _get_question(event, qid).delete()
+        return Response(status=http.HTTP_204_NO_CONTENT)

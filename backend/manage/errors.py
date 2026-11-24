@@ -24,6 +24,7 @@ from registrations.services import RegistrationError
 CONFLICT_CODES = frozenset(
     _PUBLIC_CONFLICT_CODES
     | {"expired", "not_verifiable", "not_cancellable", "not_pending", "unverified"}
+    | {"invalid_transition", "not_publishable", "seats_below_held", "quota_in_use"}
 )
 NON_FIELD_KEY = api_settings.NON_FIELD_ERRORS_KEY
 
@@ -81,7 +82,7 @@ def handle(exc):
         return error(exc.code, exc.status)
     if isinstance(exc, RegistrationError):
         status = http.HTTP_409_CONFLICT if exc.code in CONFLICT_CODES else http.HTTP_400_BAD_REQUEST
-        return error(exc.code, status)
+        return error(exc.code, status, getattr(exc, "fields", None))
     if isinstance(exc, CodeError):
         return error(f"code_{exc.reason}", http.HTTP_400_BAD_REQUEST)
     if isinstance(exc, DjangoValidationError):

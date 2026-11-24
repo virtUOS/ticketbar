@@ -37,6 +37,19 @@ class QuotaValidationTests(TestCase):
         q.auto_limit = 10
         q.full_clean()
 
+    def test_auto_limit_zero_only_with_zero_seats(self):
+        # A released AUTO_UNTIL quota ends at seats=0, auto_limit=0.
+        q = Quota(event=self.ev, name="A", seats=0, acceptance="auto_until", auto_limit=0)
+        q.full_clean()
+        q.seats = 5
+        with self.assertRaises(ValidationError) as cm:
+            q.full_clean()
+        self.assertEqual(codes(cm.exception, "auto_limit"), ["auto_limit_range"])
+        q.seats, q.auto_limit = 0, 1
+        with self.assertRaises(ValidationError) as cm:
+            q.full_clean()
+        self.assertEqual(codes(cm.exception, "auto_limit"), ["auto_limit_range"])
+
     def test_release_target_must_be_same_event(self):
         other = make_event()
         target = Quota.objects.create(event=other, name="X", seats=1)

@@ -6,6 +6,13 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
 
 
+def _auto_limit_in_range(limit, seats):
+    # 0 < limit <= seats; a released quota may sit at seats=0 with limit=0.
+    if seats == 0:
+        return limit == 0
+    return 0 < limit <= seats
+
+
 def validate_quota(quota):
     """Raise ValidationError (with per-field error codes) for an invalid quota."""
     errors = {}
@@ -16,7 +23,7 @@ def validate_quota(quota):
                 _("A limit is required for automatic acceptance up to a limit."),
                 code="auto_limit_required",
             )
-        elif not 0 < quota.auto_limit <= (quota.seats or 0):
+        elif not _auto_limit_in_range(quota.auto_limit, quota.seats or 0):
             errors["auto_limit"] = ValidationError(
                 _("The limit must be greater than 0 and at most the number of seats."),
                 code="auto_limit_range",

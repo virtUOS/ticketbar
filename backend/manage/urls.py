@@ -4,6 +4,18 @@
 """Management API (``/api/manage/``)."""
 from django.urls import path
 
+from manage.views.events import (
+    EventCancelView,
+    EventCopyView,
+    EventDetailView,
+    EventListView,
+    EventLockView,
+    EventStatusView,
+    QuestionDetailView,
+    QuestionListView,
+    QuotaDetailView,
+    QuotaListView,
+)
 from manage.views.organizers import (
     GroupGrantDetailView,
     GroupGrantListView,
@@ -26,4 +38,18 @@ urlpatterns = [
     path("venues/", VenueListView.as_view()),
     path("venues/<int:pk>/", VenueDetailView.as_view()),
     path("users/", UserSearchView.as_view()),
+    path("events/", EventListView.as_view()),
+    path("events/<int:pk>/", EventDetailView.as_view()),
+    *[
+        path(f"events/<int:pk>/{name}/", EventStatusView.as_view(transition=name))
+        for name in ("publish", "pause", "resume", "end")
+    ],
+    path("events/<int:pk>/cancel/", EventCancelView.as_view()),
+    path("events/<int:pk>/lock/", EventLockView.as_view(locked=True)),
+    path("events/<int:pk>/unlock/", EventLockView.as_view(locked=False)),
+    path("events/<int:pk>/copy/", EventCopyView.as_view()),
+    path("events/<int:pk>/quotas/", QuotaListView.as_view()),
+    path("events/<int:pk>/quotas/<int:qid>/", QuotaDetailView.as_view()),
+    path("events/<int:pk>/questions/", QuestionListView.as_view()),
+    path("events/<int:pk>/questions/<int:qid>/", QuestionDetailView.as_view()),
 ]

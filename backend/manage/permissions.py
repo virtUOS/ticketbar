@@ -13,11 +13,13 @@ from rest_framework.permissions import BasePermission
 
 from accounts.roles import (
     admin_organizers,
+    can_manage_event,
     creatable_organizers,
     is_organizer_admin,
     is_system_admin,
     managed_events,
 )
+from events.models import Event
 from organizers.models import Organizer
 
 
@@ -94,3 +96,20 @@ def has_any_management_role(user) -> bool:
         or creatable_organizers(user).exists()
         or managed_events(user).exists()
     )
+
+
+def get_managed_event(user, event_id):
+    """The event, or NotFound when it is missing or the user cannot manage it.
+
+    Never 403 for events: an unmanaged event looks like a missing one.
+    """
+    event = Event.objects.select_related("organizer").filter(pk=event_id).first()
+    if event is None or not can_manage_event(user, event):
+        raise NotFound
+    return event
+
+
+def check_event_admin(user, event):
+    """403 unless the user administers the event's organizer (or is system admin)."""
+    if not is_admin_of(user, event.organizer):
+        raise PermissionDenied
