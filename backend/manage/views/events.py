@@ -15,7 +15,13 @@ from rest_framework.response import Response
 from accounts.roles import creatable_organizers, managed_events
 from events.models import Event, Question, Quota
 from manage.errors import ApiError
-from manage.permissions import check_event_admin, get_managed_event, get_visible_organizer
+from manage.permissions import (
+    check_event_admin,
+    check_may_create_for,
+    get_managed_event,
+    get_visible_organizer,
+    get_writable_event,
+)
 from manage.serializers.events import (
     EventCreateSerializer,
     EventSerializer,
@@ -24,6 +30,7 @@ from manage.serializers.events import (
 )
 from manage.views.base import ManageAPIView
 from registrations import services
+from registrations.models import Registration
 from registrations.queries import quota_usage
 
 QUOTAS_IN_ORDER = Prefetch("quotas", queryset=Quota.objects.order_by("position", "id"))
@@ -81,7 +88,7 @@ class EventDetailView(ManageAPIView):
         return _event_response(get_managed_event(request.user, pk))
 
     def patch(self, request, pk):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         data = _validated(EventSerializer, request.data, partial=True, organizer=event.organizer)
         event = services.update_event(event, dict(data), actor=request.user)
         return _event_response(event)
@@ -89,11 +96,9 @@ class EventDetailView(ManageAPIView):
     def delete(self, request, pk):
         event = get_managed_event(request.user, pk)
         check_event_admin(request.user, event)
-        if event.registrations.exists():
-            confirm = request.data.get("confirm_title") if hasattr(request.data, "get") else None
-            if confirm != event.title_de:
-                raise ApiError("confirmation_required", status=http.HTTP_409_CONFLICT)
-        services.delete_event(event, actor=request.user)
+        services.delete_event(
+            event, actor=request.user, confirm_title=request.data.get("confirm_title")
+        )
         return Response(status=http.HTTP_204_NO_CONTENT)
 
 
@@ -103,14 +108,14 @@ class EventStatusView(ManageAPIView):
     transition = None
 
     def post(self, request, pk):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         event = services.change_event_status(event, self.transition, actor=request.user)
         return _event_response(event)
 
 
 class EventCancelView(ManageAPIView):
     def post(self, request, pk):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         services.cancel_event(event, actor=request.user)
         return _event_response(event)
 
@@ -127,7 +132,8 @@ class EventLockView(ManageAPIView):
 
 class EventCopyView(ManageAPIView):
     def post(self, request, pk):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk, cancelled_ok=True)
+        check_may_create_for(request.user, event)
         copy = services.copy_event(event, actor=request.user)
         return _event_response(copy, http.HTTP_201_CREATED)
 
@@ -153,7 +159,7 @@ class QuotaListView(ManageAPIView):
         return _quota_response(event, event.quotas.order_by("position", "id"), many=True)
 
     def post(self, request, pk):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         data = _validated(QuotaSerializer, request.data, event=event)
         quota = services.create_quota(event, dict(data), actor=request.user)
         return _quota_response(event, quota, status=http.HTTP_201_CREATED)
@@ -161,14 +167,14 @@ class QuotaListView(ManageAPIView):
 
 class QuotaDetailView(ManageAPIView):
     def patch(self, request, pk, qid):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         quota = _get_quota(event, qid)
         data = _validated(QuotaSerializer, request.data, partial=True, event=event)
         quota = services.update_quota(quota, dict(data), actor=request.user)
         return _quota_response(event, quota)
 
     def delete(self, request, pk, qid):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         services.delete_quota(_get_quota(event, qid), actor=request.user)
         return Response(status=http.HTTP_204_NO_CONTENT)
 
@@ -181,6 +187,10 @@ def _get_question(event, qid):
     if question is None:
         raise NotFound
     return question
+
+
+def _has_answers(event, question):
+    return Registration.objects.filter(event=event, answers__has_key=str(question.pk)).exists()
 
 
 def _save_question(question, data):
@@ -198,7 +208,7 @@ class QuestionListView(ManageAPIView):
         return Response(QuestionSerializer(event.questions.order_by("position", "id"), many=True).data)
 
     def post(self, request, pk):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         data = _validated(QuestionSerializer, request.data)
         # Allowed on published events too; later it becomes a follow-up question.
         question = _save_question(Question(event=event), data)
@@ -207,13 +217,16 @@ class QuestionListView(ManageAPIView):
 
 class QuestionDetailView(ManageAPIView):
     def patch(self, request, pk, qid):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         question = _get_question(event, qid)
         data = _validated(QuestionSerializer, request.data, partial=True)
+        if data.get("kind", question.kind) != question.kind and _has_answers(event, question):
+            # Stored answers would no longer fit the new kind.
+            raise ApiError("question_in_use", status=http.HTTP_409_CONFLICT)
         return Response(QuestionSerializer(_save_question(question, data)).data)
 
     def delete(self, request, pk, qid):
-        event = get_managed_event(request.user, pk)
+        event = get_writable_event(request.user, pk)
         # Stored answers keep the key; exports ignore unknown question ids.
         _get_question(event, qid).delete()
         return Response(status=http.HTTP_204_NO_CONTENT)

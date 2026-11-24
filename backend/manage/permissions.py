@@ -8,6 +8,7 @@ for it (system admins see all). Not visible -> 404; visible but the user may
 not do this -> 403. Inactive users are treated as anonymous throughout.
 """
 from django.db.models import Q
+from rest_framework import status as http
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import BasePermission
 
@@ -20,6 +21,7 @@ from accounts.roles import (
     managed_events,
 )
 from events.models import Event
+from manage.errors import ApiError
 from organizers.models import Organizer
 
 
@@ -107,6 +109,32 @@ def get_managed_event(user, event_id):
     if event is None or not can_manage_event(user, event):
         raise NotFound
     return event
+
+
+def check_event_writable(user, event, *, cancelled_ok=False):
+    """Locked events are read-only except for admins (403 ``event_locked``);
+    cancelled events for everyone (409 ``event_cancelled``) unless ``cancelled_ok``.
+    """
+    if event.locked_by_admin and not is_admin_of(user, event.organizer):
+        raise ApiError("event_locked", status=http.HTTP_403_FORBIDDEN)
+    if event.status == Event.Status.CANCELLED and not cancelled_ok:
+        raise ApiError("event_cancelled", status=http.HTTP_409_CONFLICT)
+
+
+def get_writable_event(user, event_id, *, cancelled_ok=False):
+    """``get_managed_event`` plus ``check_event_writable``."""
+    event = get_managed_event(user, event_id)
+    check_event_writable(user, event, cancelled_ok=cancelled_ok)
+    return event
+
+
+def check_may_create_for(user, event):
+    """403 unless the user may create events for the event's organizer."""
+    if not (
+        is_admin_of(user, event.organizer)
+        or creatable_organizers(user).filter(pk=event.organizer_id).exists()
+    ):
+        raise PermissionDenied
 
 
 def check_event_admin(user, event):

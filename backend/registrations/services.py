@@ -660,10 +660,19 @@ def set_admin_lock(event, locked_by_admin, *, actor):
     return locked
 
 
-def delete_event(event, *, actor):
-    """Delete ``event`` with everything attached, registrations included."""
+def delete_event(event, *, actor, confirm_title=None):
+    """Delete ``event`` with everything attached, registrations included.
+
+    With registrations, ``confirm_title`` must equal the German title
+    (checked under the lock, so a registration arriving meanwhile counts).
+    """
     with transaction.atomic():
         locked = _lock_event(event.pk)
+        if (
+            Registration.objects.filter(event=locked).exists()
+            and confirm_title != locked.title_de
+        ):
+            raise RegistrationError("confirmation_required")
         # Registration.quota is PROTECT: remove registrations before quotas.
         Registration.objects.filter(event=locked).delete()
         locked.delete()
@@ -680,6 +689,8 @@ def copy_event(event, *, actor):
             status=Event.Status.DRAFT,
             **{name: getattr(event, name) for name in EVENT_COPY_FIELDS},
         )
+        if copy.venue_id is not None and not event.venue.is_active:
+            copy.venue = None  # location_text stays; the organizer picks a venue
         _save_new_event(copy)
         originals = list(event.quotas.order_by("position", "id"))
         mapping = {}
@@ -720,7 +731,7 @@ def create_quota(event, data, *, actor, now=None):
 
 
 def update_quota(quota, data, *, actor, now=None):
-    """Change a quota; refuses seats below the held seats, promotes on growth."""
+    """Change a quota; refuses seats below the held seats, then promotes."""
     now = now or timezone.now()
     with transaction.atomic():
         locked = _lock_event(quota.event_id)
@@ -732,8 +743,8 @@ def update_quota(quota, data, *, actor, now=None):
             raise RegistrationError("seats_below_held")
         quota.full_clean()
         quota.save()
-        if quota.seats > old_seats:
-            _promote_locked(locked, now)
+        # Any change (seats, acceptance, times ...) may free a place; idempotent.
+        _promote_locked(locked, now)
     return quota
 
 

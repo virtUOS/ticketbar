@@ -362,7 +362,8 @@ class TransitionTests(EventSetup):
                     self.assertEqual(self.event.status, expected)
                 else:
                     self.assertEqual(resp.status_code, 409, (start, action))
-                    self.assertEqual(resp.json(), {"code": "invalid_transition"})
+                    code = "event_cancelled" if start == "cancelled" else "invalid_transition"
+                    self.assertEqual(resp.json(), {"code": code})
                     self.assertEqual(self.event.status, start)
 
     def test_cancel(self):
@@ -374,7 +375,7 @@ class TransitionTests(EventSetup):
         self.assertEqual(registration.status, "cancelled")
         resp = self.action("cancel")
         self.assertEqual(resp.status_code, 409)
-        self.assertEqual(resp.json(), {"code": "not_cancellable"})
+        self.assertEqual(resp.json(), {"code": "event_cancelled"})
 
     def test_lock_only_admin(self):
         resp = self.action("lock", self.member)
@@ -576,7 +577,12 @@ class CopyTests(EventSetup):
         resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
         self.assertEqual(resp.status_code, 404)  # creator is not in this event's team
 
+        # Team membership alone is not enough: copying creates an event.
         resp = self.as_user(self.member).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {"code": "forbidden"})
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
         self.assertEqual(resp.status_code, 201, resp.content)
         copy = Event.objects.get(pk=resp.json()["id"])
         self.assertNotEqual(copy.pk, self.event.pk)
@@ -604,11 +610,161 @@ class CopyTests(EventSetup):
             ("Essen?", "Food?", ["a", "b"], True, 3),
         )
         self.assertEqual(
-            set(copy.team.values_list("user_id", flat=True)), {self.member.pk}
+            set(copy.team.values_list("user_id", flat=True)), {self.member.pk, self.creator.pk}
         )
         resp = self.as_user(self.hoi_admin).post(self.url(suffix="copy/"), format="json")
         copy2 = Event.objects.get(pk=resp.json()["id"])
         self.assertEqual(copy2.slug, "sommerfest-2")
         self.assertEqual(
-            set(copy2.team.values_list("user_id", flat=True)), {self.member.pk, self.hoi_admin.pk}
+            set(copy2.team.values_list("user_id", flat=True)), {self.member.pk, self.creator.pk, self.hoi_admin.pk}
         )
+
+    def test_copy_drops_inactive_venue(self):
+        self.event.venue = self.aula
+        self.event.location_text = "Hinterhof"
+        self.event.save()
+        self.aula.is_active = False
+        self.aula.save()
+        resp = self.as_user(self.hoi_admin).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        copy = Event.objects.get(pk=resp.json()["id"])
+        self.assertIsNone(copy.venue)
+        self.assertEqual(copy.location_text, "Hinterhof")
+
+
+class LockedAndCancelledTests(EventSetup):
+    def setUp(self):
+        super().setUp()
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        self.question = Question.objects.create(event=self.event, label_de="F", kind="bool")
+
+    def writes(self):
+        quota = f"quotas/{self.quota.pk}/"
+        question = f"questions/{self.question.pk}/"
+        return [
+            ("patch", "", {"summary_de": "x"}),
+            ("post", "quotas/", {"name": "Neu", "seats": 1}),
+            ("patch", quota, {"name": "Neu"}),
+            ("delete", quota, None),
+            ("post", "questions/", {"label_de": "Neu", "kind": "bool"}),
+            ("patch", question, {"label_de": "Neu"}),
+            ("delete", question, None),
+            ("post", "publish/", None),
+            ("post", "pause/", None),
+            ("post", "resume/", None),
+            ("post", "end/", None),
+            ("post", "cancel/", None),
+            ("post", "copy/", None),
+        ]
+
+    def test_locked_event_is_read_only_for_non_admins(self):
+        Event.objects.filter(pk=self.event.pk).update(locked_by_admin=True)
+        for user in (self.member, self.creator):
+            self.as_user(user)
+            self.assertEqual(self.client.get(self.url()).status_code, 200)
+            self.assertEqual(self.client.get(self.url(suffix="quotas/")).status_code, 200)
+            for method, suffix, body in self.writes():
+                resp = getattr(self.client, method)(self.url(suffix=suffix), body, format="json")
+                self.assertEqual(resp.status_code, 403, (user, method, suffix))
+                self.assertEqual(resp.json(), {"code": "event_locked"}, (method, suffix))
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.status, "published")
+        # Admins still write.
+        self.as_user(self.hoi_admin)
+        resp = self.client.patch(self.url(), {"summary_de": "Admin"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.patch(self.url(suffix=f"quotas/{self.quota.pk}/"), {"seats": 12},
+                                 format="json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.client.post(self.url(suffix="copy/")).status_code, 201)
+        self.assertEqual(self.as_user(self.sysadmin).post(self.url(suffix="pause/")).status_code, 200)
+
+    def test_cancelled_event_is_read_only(self):
+        Event.objects.filter(pk=self.event.pk).update(status="cancelled")
+        for user in (self.member, self.hoi_admin, self.sysadmin):
+            self.as_user(user)
+            for method, suffix, body in self.writes():
+                if suffix == "copy/":
+                    continue
+                resp = getattr(self.client, method)(self.url(suffix=suffix), body, format="json")
+                self.assertEqual(resp.status_code, 409, (user, method, suffix))
+                self.assertEqual(resp.json(), {"code": "event_cancelled"}, (method, suffix))
+        self.assertEqual(self.as_user(self.creator).post(self.url(suffix="copy/")).status_code, 201)
+        self.assertEqual(self.as_user(self.hoi_admin).delete(self.url()).status_code, 204)
+
+    def test_ended_event_stays_editable(self):
+        Event.objects.filter(pk=self.event.pk).update(status="ended")
+        resp = self.as_user(self.member).patch(self.url(), {"summary_de": "Nachlese"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+
+
+class DeleteServiceTests(EventSetup):
+    def test_confirmation_is_checked_inside_the_service(self):
+        from registrations import services
+
+        add_registration(self.event, self.quota, "confirmed")
+        for title in (None, "Summer party"):
+            with self.assertRaises(services.RegistrationError) as cm:
+                services.delete_event(self.event, actor=self.hoi_admin, confirm_title=title)
+            self.assertEqual(cm.exception.code, "confirmation_required")
+        services.delete_event(self.event, actor=self.hoi_admin, confirm_title="Sommerfest")
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+
+
+class QuestionKindTests(EventSetup):
+    def test_kind_change_with_answers_409(self):
+        question = Question.objects.create(
+            event=self.event, label_de="Essen?", kind="choice", options=["a", "b"]
+        )
+        other = Question.objects.create(event=self.event, label_de="Frei", kind="text")
+        registration = add_registration(self.event, self.quota, "cancelled")
+        registration.answers = {str(question.pk): "a"}
+        registration.save()
+        self.as_user(self.member)
+        url = self.url(suffix=f"questions/{question.pk}/")
+        resp = self.client.patch(url, {"kind": "multi"}, format="json")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "question_in_use"})
+        resp = self.client.patch(
+            url, {"kind": "choice", "options": ["a", "b", "c"], "label_de": "Verpflegung?"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        resp = self.client.patch(
+            self.url(suffix=f"questions/{other.pk}/"), {"kind": "bool"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+
+class QuotaPromotionTests(EventSetup):
+    def test_any_quota_update_promotes(self):
+        # Waiter stuck although a seat is free (e.g. after a manual fix).
+        self.quota.seats = 1
+        self.quota.save()
+        waiter = add_registration(self.event, self.quota, "waitlisted")
+        resp = self.as_user(self.member).patch(
+            self.url(suffix=f"quotas/{self.quota.pk}/"), {"name": "Umbenannt"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        waiter.refresh_from_db()
+        self.assertEqual(waiter.status, "confirmed")
+
+
+class NonObjectBodyTests(EventSetup):
+    def test_non_object_json_body_is_invalid_json(self):
+        self.as_user(self.hoi_admin)
+        cases = [
+            ("post", BASE),
+            ("patch", self.url()),
+            ("delete", self.url()),
+            ("post", self.url(suffix="quotas/")),
+            ("patch", self.url(suffix=f"quotas/{self.quota.pk}/")),
+            ("post", self.url(suffix="questions/")),
+            ("post", "/api/manage/venues/"),
+        ]
+        for body in ("[1, 2]", "3", '"x"', "null"):
+            for method, url in cases:
+                resp = getattr(self.client, method)(url, body, content_type="application/json")
+                self.assertEqual(resp.status_code, 400, (method, url, body))
+                self.assertEqual(resp.json(), {"code": "invalid_json"})
+        self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
