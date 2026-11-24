@@ -207,3 +207,24 @@ class TeamMember(models.Model):
 
     def __str__(self):
         return f"{self.user} @ {self.event}"
+
+
+class InviteCode(models.Model):
+    class Kind(models.TextChoices):
+        PERSONAL = "personal", gettext_lazy("Personal")
+        SHARED = "shared", gettext_lazy("Shared")
+
+    quota = models.ForeignKey(
+        Quota, on_delete=models.CASCADE, related_name="invite_codes"
+    )
+    code = models.CharField(max_length=10, unique=True)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    # Personal codes with an email can only be redeemed with that address.
+    email = models.EmailField(blank=True)
+    max_uses = models.PositiveIntegerField(default=1)
+    uses = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.code
