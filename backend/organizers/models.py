@@ -13,6 +13,9 @@ class Organizer(models.Model):
     # Name used in consent texts, e.g. "HOI".
     consent_label = models.CharField(max_length=200)
 
+    class Meta:
+        ordering = ["name"]
+
     def __str__(self):
         return self.name
 
@@ -58,3 +61,8 @@ class GroupGrant(models.Model):
 
     def __str__(self):
         return f"{self.group} -> {self.organizer}"
+
+    def save(self, *args, **kwargs):
+        # Same normalisation as accounts.roles.groups_of applies to claims.
+        self.group = (self.group or "").strip().strip("/")
+        super().save(*args, **kwargs)

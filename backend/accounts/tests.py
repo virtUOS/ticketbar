@@ -6,6 +6,9 @@ covered by basicbar-auth's package CI."""
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from accounts.testing import make_user
+from organizers.models import GroupGrant, Organizer, OrganizerAdmin
+
 User = get_user_model()
 
 
@@ -17,6 +20,10 @@ class WhoamiTests(TestCase):
         # requests reliably (esp. cross-origin in dev).
         self.assertTrue(payload["csrf_token"])
         self.assertIn("content_default_language", payload)
+        self.assertFalse(payload["can_create_events"])
+        self.assertFalse(payload["is_system_admin"])
+        self.assertEqual(payload["admin_organizers"], [])
+        self.assertEqual(payload["creatable_organizers"], [])
 
     def test_authenticated(self):
         user = User.objects.create_user(username="frank", subject="abc-123")
@@ -26,6 +33,40 @@ class WhoamiTests(TestCase):
         self.assertEqual(payload["username"], "frank")
         self.assertEqual(payload["subject"], "abc-123")
         self.assertFalse(payload["is_staff"])
+
+    def test_whoami_flags(self):
+        hoi = Organizer.objects.create(
+            name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
+        )
+        km = Organizer.objects.create(
+            name="KM", slug="km", contact_email="k@x.de", consent_label="KM"
+        )
+        GroupGrant.objects.create(organizer=hoi, group="hoi/orga")
+        user = make_user(claims={"groups": ["/hoi/orga"]})
+        OrganizerAdmin.objects.create(organizer=km, user=user)
+        self.client.force_login(user)
+        payload = self.client.get("/api/whoami/").json()
+        self.assertTrue(payload["can_create_events"])
+        self.assertFalse(payload["is_system_admin"])
+        self.assertEqual(payload["admin_organizers"], [{"slug": "km", "name": "KM"}])
+        self.assertEqual(
+            payload["creatable_organizers"],
+            [{"slug": "hoi", "name": "HOI"}, {"slug": "km", "name": "KM"}],
+        )
+
+    def test_whoami_flags_participant_and_sysadmin(self):
+        Organizer.objects.create(
+            name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
+        )
+        self.client.force_login(make_user(claims={"groups": ["students"]}))
+        payload = self.client.get("/api/whoami/").json()
+        self.assertFalse(payload["can_create_events"])
+        self.assertEqual(payload["creatable_organizers"], [])
+        self.client.force_login(make_user(is_staff=True))
+        payload = self.client.get("/api/whoami/").json()
+        self.assertTrue(payload["can_create_events"])
+        self.assertTrue(payload["is_system_admin"])
+        self.assertEqual(payload["admin_organizers"], [{"slug": "hoi", "name": "HOI"}])
 
 
 class SetLanguageTests(TestCase):

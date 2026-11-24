@@ -12,6 +12,30 @@ from basicbar_integrations import ai, translation_service
 from django.conf import settings
 from django.http import JsonResponse
 
+from accounts.roles import admin_organizers, creatable_organizers, is_system_admin
+
+
+def _organizer_list(qs):
+    return [{"slug": o.slug, "name": o.name} for o in qs.order_by("name", "pk")]
+
+
+def role_payload(user):
+    """Management flags for the SPA; anonymous users get all-false/empty."""
+    if not getattr(user, "is_authenticated", False):
+        return {
+            "can_create_events": False,
+            "is_system_admin": False,
+            "admin_organizers": [],
+            "creatable_organizers": [],
+        }
+    creatable = _organizer_list(creatable_organizers(user))
+    return {
+        "can_create_events": bool(creatable),
+        "is_system_admin": is_system_admin(user),
+        "admin_organizers": _organizer_list(admin_organizers(user)),
+        "creatable_organizers": creatable,
+    }
+
 
 def whoami(request):
     """Return the current session user (for the SPA to check login state),
@@ -19,6 +43,7 @@ def whoami(request):
     return JsonResponse(
         {
             **whoami_payload(request),
+            **role_payload(request.user),
             "ai_enabled": ai.is_enabled(),
             # Content-i18n config: the default/canonical authoring language and
             # whether machine-translation drafts are available, so the SPA can

@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils.timezone import now
 
+from events.codes import generate
 from events.models import Event, Quota
 from events.testing import make_event, make_quota
 from registrations import services
@@ -342,4 +343,86 @@ class CancelEventTests(Base):
             self.assertEqual(entry.actor, user)
         c.refresh_from_db()
         self.assertEqual(kinds(c), ["registered", "cancelled_by_participant"])
-        self.assertEqual(services.cancel_event(ev, actor=user), 0)
+        with self.assertCode("not_cancellable"):
+            services.cancel_event(ev, actor=user)
+
+    def test_cancel_event_on_ended_not_allowed(self):
+        for status in ("ended", "cancelled"):
+            ev = make_event(status=status)
+            with self.subTest(status=status), self.assertCode("not_cancellable"):
+                services.cancel_event(ev, actor=None)
+            ev.refresh_from_db()
+            self.assertEqual(ev.status, status)
+        for status in ("draft", "published", "paused"):
+            ev = make_event(status=status)
+            with self.subTest(status=status):
+                self.assertEqual(services.cancel_event(ev, actor=None), 0)
+
+    def test_cancel_event_does_not_return_personal_code(self):
+        ev = make_event(require_email_verification=False)
+        vip = make_quota(ev, access="code", seats=2)
+        (code,) = generate(vip, kind="personal")
+        reg(ev, "v@x.de", code=code.code)
+        services.cancel_event(ev, actor=None)
+        code.refresh_from_db()
+        self.assertEqual(code.uses, 1)
+
+
+class CodeReturnTests(Base):
+    def setUp(self):
+        self.ev = make_event(require_email_verification=False)
+        self.vip = make_quota(self.ev, access="code", seats=5)
+
+    def test_cancel_returns_personal_code(self):
+        (personal,) = generate(self.vip, kind="personal")
+        r = reg(self.ev, "v@x.de", code=personal.code)
+        services.cancel(r)
+        personal.refresh_from_db()
+        self.assertEqual(personal.uses, 0)
+        entry = r.timeline.last()
+        self.assertEqual(
+            entry.data, {"from": CONFIRMED, "code_returned": True}
+        )
+        again = reg(self.ev, "v@x.de", code=personal.code)
+        self.assertEqual(again.invite_code, personal)
+
+        (shared,) = generate(self.vip, kind="shared", max_uses=1)
+        r = reg(self.ev, "s@x.de", code=shared.code)
+        services.cancel(r)
+        shared.refresh_from_db()
+        self.assertEqual(shared.uses, 1)
+        self.assertNotIn("code_returned", r.timeline.last().data)
+        with self.assertCode("code_used_up"):
+            reg(self.ev, "s@x.de", code=shared.code)
+
+    def test_team_cancel_returns_personal_code(self):
+        (personal,) = generate(self.vip, kind="personal")
+        r = reg(self.ev, "v@x.de", code=personal.code)
+        services.cancel(r, by_participant=False)
+        personal.refresh_from_db()
+        self.assertEqual(personal.uses, 0)
+        self.assertEqual(
+            r.timeline.last().data,
+            {"from": CONFIRMED, "to": CANCELLED, "code_returned": True},
+        )
+
+    def test_return_never_below_zero(self):
+        (personal,) = generate(self.vip, kind="personal")
+        r = reg(self.ev, "v@x.de", code=personal.code)
+        type(personal).objects.filter(pk=personal.pk).update(uses=0)
+        services.cancel(r)
+        personal.refresh_from_db()
+        self.assertEqual(personal.uses, 0)
+
+    def test_expiry_returns_personal_code(self):
+        ev = make_event()
+        vip = make_quota(ev, access="code", seats=5)
+        (personal,) = generate(vip, kind="personal")
+        t0 = now()
+        r = reg(ev, "v@x.de", code=personal.code, now=t0)
+        self.assertEqual(services.expire_unverified(now=t0 + timedelta(hours=25)), 1)
+        personal.refresh_from_db()
+        self.assertEqual(personal.uses, 0)
+        self.assertEqual(
+            r.timeline.last().data, {"from": CONFIRMED, "code_returned": True}
+        )

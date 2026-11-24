@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 13:05+0100\n"
+"POT-Creation-Date: 2026-11-24 19:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,79 +17,83 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: events/models.py:21
+#: events/models.py:22
 msgid "Draft"
 msgstr "Entwurf"
 
-#: events/models.py:22
+#: events/models.py:23
 msgid "Published"
 msgstr "Veröffentlicht"
 
-#: events/models.py:23
+#: events/models.py:24
 msgid "Paused"
 msgstr "Pausiert"
 
-#: events/models.py:24
+#: events/models.py:25
 msgid "Ended"
 msgstr "Beendet"
 
-#: events/models.py:25 registrations/models.py:28
+#: events/models.py:26 registrations/models.py:28
 msgid "Cancelled"
 msgstr "Abgesagt"
 
-#: events/models.py:105
+#: events/models.py:82
+msgid "The end must be after the start."
+msgstr "Das Ende muss nach dem Beginn liegen."
+
+#: events/models.py:131
 msgid "Public"
 msgstr "Öffentlich"
 
-#: events/models.py:106
+#: events/models.py:132
 msgid "Code required"
 msgstr "Code erforderlich"
 
-#: events/models.py:109
+#: events/models.py:135
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: events/models.py:110
+#: events/models.py:136
 msgid "Manual review"
 msgstr "Manuelle Prüfung"
 
-#: events/models.py:111
+#: events/models.py:137
 msgid "Automatic up to a limit"
 msgstr "Automatisch bis zu einer Grenze"
 
-#: events/models.py:114
+#: events/models.py:140
 msgid "Waitlist"
 msgstr "Warteliste"
 
-#: events/models.py:115
+#: events/models.py:141
 msgid "Closed"
 msgstr "Geschlossen"
 
-#: events/models.py:155
+#: events/models.py:187
 msgid "Single choice"
 msgstr "Einfachauswahl"
 
-#: events/models.py:156
+#: events/models.py:188
 msgid "Multiple choice"
 msgstr "Mehrfachauswahl"
 
-#: events/models.py:157
+#: events/models.py:189
 msgid "Yes/No"
 msgstr "Ja/Nein"
 
-#: events/models.py:158
+#: events/models.py:190
 msgid "Free text"
 msgstr "Freitext"
 
-#: events/models.py:186
+#: events/models.py:218
 msgid "At least two options are required."
 msgstr "Mindestens zwei Optionen sind erforderlich."
 
-#: events/models.py:214
+#: events/models.py:246
 msgid "Personal"
 msgstr "Persönlich"
 
-#: events/models.py:215
+#: events/models.py:247
 msgid "Shared"
 msgstr "Gemeinsam"
 
@@ -119,68 +123,68 @@ msgstr ""
 msgid "My registration"
 msgstr "Meine Anmeldung"
 
-#: mailing/notify.py:57
+#: mailing/notify.py:70
 #, python-format
 msgid "Please confirm your registration: %(title)s"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
-#: mailing/notify.py:58
+#: mailing/notify.py:71
 #, python-format
 msgid "Registration confirmed: %(title)s"
 msgstr "Anmeldung bestätigt: %(title)s"
 
-#: mailing/notify.py:59
+#: mailing/notify.py:72
 #, python-format
 msgid "Registration received: %(title)s"
 msgstr "Anmeldung eingegangen: %(title)s"
 
-#: mailing/notify.py:60
+#: mailing/notify.py:73
 #, python-format
 msgid "Waiting list: %(title)s"
 msgstr "Nachrückerliste: %(title)s"
 
-#: mailing/notify.py:61
+#: mailing/notify.py:74
 #, python-format
 msgid "Registration declined: %(title)s"
 msgstr "Anmeldung abgelehnt: %(title)s"
 
-#: mailing/notify.py:62
+#: mailing/notify.py:75
 #, python-format
 msgid "Registration cancelled: %(title)s"
 msgstr "Anmeldung abgesagt: %(title)s"
 
-#: mailing/notify.py:63
+#: mailing/notify.py:76
 #, python-format
 msgid "Event cancelled: %(title)s"
 msgstr "Veranstaltung abgesagt: %(title)s"
 
-#: mailing/notify.py:84
+#: mailing/notify.py:97
 msgctxt "participant status"
 msgid "Email not confirmed"
 msgstr "Mail unbestätigt"
 
-#: mailing/notify.py:86
+#: mailing/notify.py:99
 msgctxt "participant status"
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: mailing/notify.py:88
+#: mailing/notify.py:101
 msgctxt "participant status"
 msgid "Provisional – under review by the team"
 msgstr "Vorläufig – wird vom Team geprüft"
 
-#: mailing/notify.py:90
+#: mailing/notify.py:103
 #, python-format
 msgctxt "participant status"
 msgid "Waiting list (position %(n)s)"
 msgstr "Nachrückerliste (Platz %(n)s)"
 
-#: mailing/notify.py:94
+#: mailing/notify.py:107
 msgctxt "participant status"
 msgid "Declined"
 msgstr "Abgelehnt"
 
-#: mailing/notify.py:95
+#: mailing/notify.py:108
 msgctxt "participant status"
 msgid "Cancelled"
 msgstr "Abgesagt"

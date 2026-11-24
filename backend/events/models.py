@@ -8,6 +8,7 @@ from basicbar_integrations.html_sanitize import clean_html
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import F, Q
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -69,6 +70,21 @@ class Event(models.Model):
             return False
         return now < self.starts_at
 
+    def clean(self):
+        if (
+            self.starts_at is not None
+            and self.ends_at is not None
+            and self.ends_at <= self.starts_at
+        ):
+            raise ValidationError(
+                {
+                    "ends_at": ValidationError(
+                        _("The end must be after the start."),
+                        code="ends_before_start",
+                    )
+                }
+            )
+
     def effective_contact_email(self):
         return self.contact_email or self.organizer.contact_email
 
@@ -85,19 +101,29 @@ class Event(models.Model):
     def save(self, *args, **kwargs):
         for name in self._description_fields():
             setattr(self, name, clean_html(getattr(self, name)))
+        bump = False
         if self.pk is not None and not self._state.adding:
+            if kwargs.get("update_fields") is None:
+                # Never write the in-memory ics_sequence back: it may be stale.
+                kwargs["update_fields"] = [
+                    f.attname
+                    for f in self._meta.concrete_fields
+                    if not f.primary_key and f.name != "ics_sequence"
+                ]
             old = (
                 type(self)
                 .objects.filter(pk=self.pk)
                 .values(*self.ICS_FIELDS)
                 .first()
             )
-            if old and any(old[f] != getattr(self, f) for f in self.ICS_FIELDS):
-                self.ics_sequence += 1
-                update_fields = kwargs.get("update_fields")
-                if update_fields is not None:
-                    kwargs["update_fields"] = {*update_fields, "ics_sequence"}
+            bump = bool(old) and any(old[f] != getattr(self, f) for f in self.ICS_FIELDS)
         super().save(*args, **kwargs)
+        if bump:
+            # Increment in the database so concurrent saves cannot lose a bump.
+            type(self).objects.filter(pk=self.pk).update(
+                ics_sequence=F("ics_sequence") + 1
+            )
+            self.refresh_from_db(fields=["ics_sequence"])
 
 
 class Quota(models.Model):
@@ -142,6 +168,12 @@ class Quota(models.Model):
 
     class Meta:
         ordering = ["position", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(auto_limit__isnull=True) | Q(auto_limit__lte=F("seats")),
+                name="events_quota_auto_limit_lte_seats",
+            )
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.event})"

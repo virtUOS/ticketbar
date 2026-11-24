@@ -15,7 +15,7 @@ from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from events import codes
-from events.models import Event, Question, Quota
+from events.models import Event, InviteCode, Question, Quota
 from mailing import notify
 from registrations.engine.allocation import (
     QuotaState,
@@ -224,6 +224,11 @@ def register(
 # event are serialised. Every status change writes exactly one TimelineEntry.
 
 PROMOTABLE_EVENT_STATUSES = {Event.Status.PUBLISHED, Event.Status.PAUSED}
+CANCELLABLE_EVENT_STATUSES = {
+    Event.Status.DRAFT,
+    Event.Status.PUBLISHED,
+    Event.Status.PAUSED,
+}
 Kind = TimelineEntry.Kind
 
 
@@ -250,6 +255,23 @@ def _set_status(registration, new, now, kind, data, actor=None):
     registration.status_changed_at = now
     registration.save(update_fields=["status", "quota", "status_changed_at"])
     _add_timeline(registration, kind, data, now, actor)
+
+
+def _return_personal_code(registration, data):
+    """Give a personal code's use back (never below 0); shared codes keep it.
+
+    Call only inside the locked transaction of the status change. Marks
+    ``data`` with ``code_returned`` when a use was returned.
+    """
+    if registration.invite_code_id is None:
+        return
+    returned = InviteCode.objects.filter(
+        pk=registration.invite_code_id,
+        kind=InviteCode.Kind.PERSONAL,
+        uses__gt=0,
+    ).update(uses=F("uses") - 1)
+    if returned:
+        data["code_returned"] = True
 
 
 def _promotion_allowed(event, now):
@@ -337,6 +359,7 @@ def cancel(registration, *, by_participant=True, actor=None, now=None):
             kind, data = Kind.CANCELLED_BY_PARTICIPANT, {"from": old}
         else:
             kind, data = Kind.STATUS_CHANGED, {"from": old, "to": CANCELLED}
+        _return_personal_code(registration, data)
         _set_status(registration, CANCELLED, now, kind, data, actor)
         _promote_locked(event, now)
     return registration
@@ -440,8 +463,9 @@ def expire_unverified(now=None):
                 .order_by("created_at", "id")
             )
             for registration in expired:
-                old = registration.status
-                _set_status(registration, CANCELLED, now, Kind.EXPIRED, {"from": old})
+                data = {"from": registration.status}
+                _return_personal_code(registration, data)
+                _set_status(registration, CANCELLED, now, Kind.EXPIRED, data)
             count += len(expired)
             if expired:
                 _promote_locked(event, now)
@@ -449,10 +473,16 @@ def expire_unverified(now=None):
 
 
 def cancel_event(event, *, actor, now=None):
-    """Cancel ``event`` and all its active registrations; return their count."""
+    """Cancel ``event`` and all its active registrations; return their count.
+
+    Only draft, published or paused events can be cancelled. Invite codes
+    are not returned: the event is gone for everyone.
+    """
     now = now or timezone.now()
     with transaction.atomic():
         locked = _lock_event(event.pk)
+        if locked.status not in CANCELLABLE_EVENT_STATUSES:
+            raise RegistrationError("not_cancellable")
         locked.status = Event.Status.CANCELLED
         locked.save(update_fields=["status"])
         active = list(
