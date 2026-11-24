@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+/** The signed-in user as loaded by `App` (whoami), for every route below it. */
+import { createContext, useContext } from "react";
+import type { Whoami } from "./api/types";
+
+export type Session =
+  | { state: "loading" }
+  | { state: "guest"; whoami: Whoami | null }
+  | { state: "user"; whoami: Whoami };
+
+export const SessionContext = createContext<Session>({ state: "loading" });
+
+export function useSession(): Session {
+  return useContext(SessionContext);
+}
+
+/** Management roles derived from whoami. "organizer" cannot know about team
+ *  memberships cheaply; those users still reach the events list via "login". */
+export type Role = "login" | "organizer" | "orgAdmin" | "systemAdmin";
+
+export function hasRole(whoami: Whoami, role: Role, org?: string): boolean {
+  switch (role) {
+    case "login":
+      return true;
+    case "organizer":
+      return whoami.can_create_events || whoami.admin_organizers.length > 0 || whoami.is_system_admin;
+    case "orgAdmin":
+      // admin_organizers already lists every organizer for system admins.
+      return org === undefined
+        ? whoami.admin_organizers.length > 0
+        : whoami.admin_organizers.some((o) => o.slug === org);
+    case "systemAdmin":
+      return whoami.is_system_admin;
+  }
+}

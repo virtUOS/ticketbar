@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+/** Main navigation: Events for every signed-in user (team members included),
+ *  Setup for organizer admins, Admin for system admins. */
+import { useTranslation } from "react-i18next";
+import { NavLink } from "react-router-dom";
+import type { Whoami } from "../api/types";
+
+const link = ({ isActive }: { isActive: boolean }) =>
+  `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${
+    isActive
+      ? "bg-brand-100 text-brand-900 dark:bg-brand-900 dark:text-brand-100"
+      : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+  }`;
+
+export function Nav({ whoami }: { whoami: Whoami }) {
+  const { t } = useTranslation();
+  const setupOrg = whoami.admin_organizers[0]?.slug;
+  return (
+    <nav aria-label={t("Main navigation")} className="flex flex-wrap items-center gap-1">
+      <NavLink to="/veranstaltungen" className={link}>
+        {t("Events")}
+      </NavLink>
+      {setupOrg && (
+        <NavLink to={`/einrichtung/${encodeURIComponent(setupOrg)}/orte`} className={link}>
+          {t("Setup")}
+        </NavLink>
+      )}
+      {whoami.is_system_admin && (
+        <NavLink to="/admin/veranstalter" className={link}>
+          {t("Admin")}
+        </NavLink>
+      )}
+    </nav>
+  );
+}
