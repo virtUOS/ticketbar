@@ -18,6 +18,7 @@ import {
   AddLabel, Badge, Button, Card, EmptyState, ErrorNote, Field, Table, TextInput,
 } from "../../components/ui";
 import { errorFields, fieldError } from "../../lib/errors";
+import { localized } from "../../lib/i18nFields";
 import { useApi } from "../../lib/useApi";
 import { SetupShell } from "./SetupShell";
 
@@ -31,7 +32,7 @@ const errorClass = "mt-1 block text-xs text-red-700 dark:text-red-400";
 
 /** Venue name in the UI language, German as fallback. */
 function venueName(v: Pick<Venue, "name_de" | "name_en">, lang: string) {
-  return (lang.startsWith("en") && v.name_en) || v.name_de;
+  return localized(v.name_de, v.name_en, lang);
 }
 
 export function Venues() {

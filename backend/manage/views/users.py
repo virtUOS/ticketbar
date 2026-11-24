@@ -4,9 +4,9 @@
 """User search for picking organizer admins and team members.
 
 Privacy: for everyone but system admins, e-mail addresses are only searched
-when the query contains "@" (as a prefix of the full address, so only someone
-who already knows the address finds it), and are otherwise shown masked
-(``a***@domain``).
+when the query contains "@" (as a prefix of the full address), and are shown
+masked (``a***@domain``) unless the query is the complete address, so only
+someone who already knows the address sees it.
 """
 from django.db.models import Q
 from rest_framework import status as http
@@ -41,6 +41,10 @@ class UserSearchView(ManageAPIView):
             match = names
         users = oidc_users().filter(match)
         users = users.order_by("last_name", "first_name", "username", "pk")[:MAX_RESULTS]
-        entry = user_entry if sysadmin or by_email else masked_user_entry
-        return Response([entry(u) for u in users])
+        if sysadmin:
+            return Response([user_entry(u) for u in users])
+        exact = q.lower() if by_email else None
+        return Response(
+            [user_entry(u) if u.email.lower() == exact else masked_user_entry(u) for u in users]
+        )
 

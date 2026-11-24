@@ -4,10 +4,11 @@
 /** Event editor (`/veranstaltungen/:id/…`): header with status and lifecycle
  *  actions, lock banner, tabs as nested routes; the tabs get the event through
  *  the outlet context. The "Übersicht" tab (`EventOverview`) lives here too. */
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useOutletContext, useParams } from "react-router-dom";
 import { TranslatableField } from "@basicbar/ui";
+import { RichTextEditor } from "@basicbar/ui/rich-text-editor";
 import { ApiError } from "../../api/client";
 import { getEvent, listVenues, patchEvent } from "../../api/manage";
 import type { Event, Venue, Whoami } from "../../api/types";
@@ -20,12 +21,13 @@ import { errorFields, fieldError } from "../../lib/errors";
 import { formatDateRange } from "../../lib/format";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
+import { localized } from "../../lib/i18nFields";
 import { useApi } from "../../lib/useApi";
 import { hasRole, useSession } from "../../session";
 
-// TipTap is large: load the editor only when the overview tab renders it (own chunk).
-const RichTextEditor = lazy(() =>
-  import("@basicbar/ui/rich-text-editor").then((m) => ({ default: m.RichTextEditor })));
+// RichTextEditor is imported statically, never via React.lazy/Suspense: tiptap's
+// useEditor destroys the editor before the effects of a Suspense retry render run,
+// and the package's sync effect then crashes in Editor.getHTML.
 
 export interface EventContext {
   event: Event;
@@ -160,7 +162,7 @@ export function SavedNote({ show }: { show: boolean }) {
 // --- Übersicht ----------------------------------------------------------------------
 
 function venueName(v: Venue, lang: string) {
-  return (lang.startsWith("en") && v.name_en) || v.name_de;
+  return localized(v.name_de, v.name_en, lang);
 }
 
 export function EventOverview() {
@@ -235,10 +237,8 @@ export function EventOverview() {
           <TranslatableField
             label={t("Description")} labelClassName={labelClass} format="html" {...translated("description")}
             renderInput={({ value, onChange, id, lang, labelId }) => (
-              <Suspense fallback={<p className="text-sm text-slate-500">{t("Loading…")}</p>}>
-                <RichTextEditor key={lang} id={id} labelledBy={labelId} value={value} onChange={onChange}
-                                editable={!readOnly} />
-              </Suspense>
+              <RichTextEditor key={lang} id={id} labelledBy={labelId} value={value} onChange={onChange}
+                              editable={!readOnly} />
             )}
           />
           {translatedError("description")}

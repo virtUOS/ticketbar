@@ -203,7 +203,7 @@ export interface InviteCodeInput {
   expires_at?: string | null;
 }
 
-export type CodeSendResult = "sent" | "not_found" | "no_email" | "already_sent";
+export type CodeSendResult = "sent" | "not_found" | "no_email" | "already_sent" | "expired";
 
 // --- Team ----------------------------------------------------------------------
 

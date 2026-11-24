@@ -118,6 +118,17 @@ class CodeTests(ManageTestCase):
         self.assertEqual(invite.sent_count, 3)
         self.assertIsNotNone(invite.sent_at)
 
+    def test_send_skips_expired_code(self):
+        a = self.create_personal("anna@example.org")[0]
+        InviteCode.objects.filter(pk=a["id"]).update(expires_at=now())
+        res = self.post({"ids": [a["id"]], "resend": True}, f"{self.url}send/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["results"], {str(a["id"]): "expired"})
+        self.assertEqual(mail.outbox, [])
+        invite = InviteCode.objects.get(pk=a["id"])
+        self.assertIsNone(invite.sent_at)
+        self.assertEqual(invite.sent_count, 0)
+
     def test_send_english_for_english_sender(self):
         self.user.language = "en"
         self.user.save()

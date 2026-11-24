@@ -44,9 +44,14 @@ class UserSearchTests(ManageTestCase):
         # Without "@" the e-mail address is not searched ...
         self.assertEqual(client.get(URL, {"q": "mueller"}).json(), [])
         self.assertEqual(client.get(URL, {"q": "uos.de"}).json(), [])
-        # ... with "@" only as a case-insensitive prefix of the full address,
-        # and then shown unmasked.
+        # ... with "@" only as a case-insensitive prefix of the full address;
+        # a prefix match stays masked ...
         resp = client.get(URL, {"q": "Bernd.Mueller@"})
+        self.assertEqual(
+            resp.json(), [{"id": self.bernd.pk, "name": "bschmidt", "email": "b***@uos.de"}]
+        )
+        # ... and only the complete address (any case) is shown unmasked.
+        resp = client.get(URL, {"q": " Bernd.Mueller@UOS.de "})
         self.assertEqual(
             resp.json(), [{"id": self.bernd.pk, "name": "bschmidt", "email": "bernd.mueller@uos.de"}]
         )

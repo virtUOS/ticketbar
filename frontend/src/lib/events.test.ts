@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import de from "../locales/de/translation.json";
 import {
-  changedFields, eventStatusLabel, eventStatusTone, eventTitle, lifecycleActions, publishProblems,
+  changedFields, deleteConfirmation, eventStatusLabel, eventStatusTone, eventTitle, lifecycleActions,
+  mayCopyEvent, publishProblems,
 } from "./events";
 
 const tDe = (key: string) => (de as Record<string, string>)[key] ?? key;
@@ -60,5 +61,32 @@ describe("eventTitle", () => {
     expect(eventTitle({ title_de: "Tag", title_en: "Day" }, "en")).toBe("Day");
     expect(eventTitle({ title_de: "Tag", title_en: "" }, "en")).toBe("Tag");
     expect(eventTitle({ title_de: "Tag", title_en: "Day" }, "de")).toBe("Tag");
+  });
+
+  it("falls back to English when the German title is empty", () => {
+    expect(eventTitle({ title_de: "", title_en: "Day" }, "de")).toBe("Day");
+  });
+});
+
+describe("deleteConfirmation", () => {
+  it("is the German title, else the English one, else the slug", () => {
+    expect(deleteConfirmation({ title_de: "Tag", title_en: "Day", slug: "tag" })).toBe("Tag");
+    expect(deleteConfirmation({ title_de: "", title_en: "Day", slug: "tag" })).toBe("Day");
+    expect(deleteConfirmation({ title_de: "", title_en: "", slug: "tag" })).toBe("tag");
+  });
+});
+
+describe("mayCopyEvent", () => {
+  const event = { locked_by_admin: false, status: "cancelled" as const, organizer: { slug: "hoi" } };
+  it("allows copying cancelled events for creators and admins", () => {
+    expect(mayCopyEvent(event, false, ["hoi"])).toBe(true);
+    expect(mayCopyEvent(event, true, [])).toBe(true);
+    expect(mayCopyEvent(event, false, ["km"])).toBe(false);
+  });
+
+  it("blocks copying a locked event for non-admins only", () => {
+    const locked = { ...event, locked_by_admin: true };
+    expect(mayCopyEvent(locked, false, ["hoi"])).toBe(false);
+    expect(mayCopyEvent(locked, true, [])).toBe(true);
   });
 });

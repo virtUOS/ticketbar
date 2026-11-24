@@ -126,6 +126,49 @@ class SeedDemoTests(TestCase):
         self.assertEqual(event.team.count(), 0)
         self.assertEqual(event.registrations.count(), 3)
 
+    @override_settings(DEBUG=True)
+    def test_seed_demo_fills_both_languages_under_english(self):
+        from django.utils import translation
+
+        from events.models import Question
+        from venues.models import Venue
+
+        for _ in range(2):
+            with translation.override("en"):
+                call_command("seed_demo", stdout=StringIO())
+        event = Event.objects.get(slug="design-thinking-basics")
+        self.assertEqual(event.title_de, "Design Thinking Basics")
+        self.assertEqual(event.title_en, "Design Thinking Basics")
+        self.assertEqual(event.summary_de, "Einführung in Design Thinking.")
+        self.assertEqual(event.summary_en, "Introduction to design thinking.")
+        venue = Venue.objects.get()
+        self.assertEqual((venue.name_de, venue.name_en), ("House of Innovation",) * 2)
+        question = Question.objects.get()
+        self.assertEqual((question.label_de, question.label_en), ("Ernährung", "Dietary requirements"))
+        self.assertEqual(Event.objects.count(), 1)
+        self.assertEqual(Quota.objects.count(), 3)
+
+    @override_settings(DEBUG=True)
+    def test_seed_demo_repairs_rows_seeded_only_in_english(self):
+        from events.models import Question
+        from venues.models import Venue
+
+        call_command("seed_demo", stdout=StringIO())
+        # The state the old seed left behind: German texts in the *_en columns.
+        Event.objects.update(
+            title_de="", summary_de="", summary_en="Einführung in Design Thinking."
+        )
+        Venue.objects.update(name_de="")
+        call_command("seed_demo", stdout=StringIO())
+        event = Event.objects.get()
+        self.assertEqual(event.title_de, "Design Thinking Basics")
+        self.assertEqual(event.summary_de, "Einführung in Design Thinking.")
+        self.assertEqual(Venue.objects.get().name_de, "House of Innovation")
+        self.assertEqual(Question.objects.get().label_de, "Ernährung")
+        self.assertEqual(
+            (Venue.objects.count(), Event.objects.count(), Question.objects.count()), (1, 1, 1)
+        )
+
     @override_settings(DEBUG=False)
     def test_seed_demo_refuses_without_debug(self):
         with self.assertRaises(CommandError):

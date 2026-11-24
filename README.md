@@ -19,6 +19,9 @@ docker compose exec backend python manage.py test
 - Keycloak-Admin: http://localhost:8088 (`admin`/`admin`).
 - Django-Admin: http://localhost:8009/admin/ (Break-glass-Konto
   per `docker compose exec backend python manage.py createsuperuser`).
+- Mails werden in der Entwicklung nicht versendet, sondern ins Log des Backends
+  geschrieben (`EMAIL_BACKEND` ist auf das Console-Backend gesetzt):
+  `docker compose logs -f backend`.
 
 ## Rollen
 

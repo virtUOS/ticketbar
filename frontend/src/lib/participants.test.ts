@@ -69,14 +69,15 @@ describe("bulkResultRows", () => {
 
 describe("codeSendRows", () => {
   it("names each result in German", () => {
-    const rows = codeSendRows([1, 2, 3, 4], {
-      results: { "1": "sent", "2": "already_sent", "3": "no_email", "4": "not_found" },
+    const rows = codeSendRows([1, 2, 3, 4, 5], {
+      results: { "1": "sent", "2": "already_sent", "3": "no_email", "4": "not_found", "5": "expired" },
     }, new Map([[1, "a@uos.de"], [2, "b@uos.de"], [3, "ABC"]]), tDe);
     expect(rows.map((r) => [r.name, r.ok, r.text])).toEqual([
       ["a@uos.de", true, "Gesendet"],
       ["b@uos.de", false, "Wurde schon gesendet (zum erneuten Senden „Erneut senden“ wählen)"],
       ["ABC", false, "Keine E-Mail-Adresse hinterlegt"],
       ["#4", false, "Nicht gefunden"],
+      ["#5", false, "Code abgelaufen, nicht gesendet"],
     ]);
   });
 });

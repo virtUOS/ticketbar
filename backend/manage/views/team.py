@@ -193,6 +193,10 @@ class InvitationAcceptView(ManageAPIView):
                 return Response({"event_id": invitation.event_id})
             if invitation.is_expired():
                 raise ApiError("invitation_expired", status=http.HTTP_410_GONE)
+            # A cancelled event takes no new team members; a locked one does
+            # (the lock only stops changes by the team).
+            if invitation.event.status == Event.Status.CANCELLED:
+                raise ApiError("event_cancelled", status=http.HTTP_409_CONFLICT)
             try:
                 with transaction.atomic():
                     TeamMember.objects.get_or_create(event_id=invitation.event_id, user=user)

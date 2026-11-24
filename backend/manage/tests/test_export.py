@@ -85,7 +85,7 @@ class ExportTests(ManageTestCase):
         self.assertEqual(rows_en[1][7], "Yes")
 
     def test_safe_cell(self):
-        for raw in ("=1+1", "+49 541", "-x", "@SUM(A1)"):
+        for raw in ("=1+1", "+49 541", "-x", "@SUM(A1)", "\t=1+1", "\r=1+1", "|cmd"):
             self.assertEqual(exports.safe_cell(raw), "'" + raw)
         self.assertEqual(exports.safe_cell("Anna"), "Anna")
         self.assertEqual(exports.safe_cell(3), "3")

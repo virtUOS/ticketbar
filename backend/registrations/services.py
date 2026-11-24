@@ -740,17 +740,22 @@ def set_admin_lock(event, locked_by_admin, *, actor):
     return locked
 
 
+def delete_confirmation(event):
+    """Text to type before deleting: German title, else English title, else slug."""
+    return event.title_de or event.title_en or event.slug
+
+
 def delete_event(event, *, actor, confirm_title=None):
     """Delete ``event`` with everything attached, registrations included.
 
-    With registrations, ``confirm_title`` must equal the German title
+    With registrations, ``confirm_title`` must equal ``delete_confirmation``
     (checked under the lock, so a registration arriving meanwhile counts).
     """
     with transaction.atomic():
         locked = _lock_event(event.pk)
         if (
             Registration.objects.filter(event=locked).exists()
-            and confirm_title != locked.title_de
+            and confirm_title != delete_confirmation(locked)
         ):
             raise RegistrationError("confirmation_required")
         # Registration.quota is PROTECT: remove registrations before quotas.

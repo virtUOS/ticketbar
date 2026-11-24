@@ -4,7 +4,7 @@
 /** Status actions in the event header: only the changes the current status
  *  allows, copy, and — for admins of the organizer — lock/unlock and delete
  *  in the ⋮ menu. Irreversible steps ask first (useConfirm); delete asks to
- *  type the German title. */
+ *  type the German title (else the English title, else the slug). */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -14,7 +14,7 @@ import {
 } from "../api/manage";
 import type { Event, Whoami } from "../api/types";
 import { activeTotal } from "../lib/usage";
-import { eventTitle, lifecycleActions, type EventAction } from "../lib/events";
+import { deleteConfirmation, eventTitle, lifecycleActions, mayCopyEvent, type EventAction } from "../lib/events";
 import { useConfirm } from "./ConfirmProvider";
 import { Dialog } from "./Dialog";
 import { KebabMenu, type KebabItem } from "./KebabMenu";
@@ -24,7 +24,7 @@ export function LifecycleActions({ event, whoami, isAdmin, readOnly, onChanged, 
   event: Event;
   whoami: Whoami;
   isAdmin: boolean;
-  /** Locked for this user: neither status changes nor copying are offered. */
+  /** Locked for this user: no status changes (copying is gated in `mayCopyEvent`). */
   readOnly: boolean;
   onChanged: (event: Event) => void;
   onError: (error: unknown) => void;
@@ -73,7 +73,7 @@ export function LifecycleActions({ event, whoami, isAdmin, readOnly, onChanged, 
       const ok = await confirm({
         title: t("Cancel \"{{title}}\"?", { title }),
         body: affected
-          ? t("All {{n}} registered people (companions included) are cancelled and notified by e-mail. This cannot be undone.", { n: affected })
+          ? t("All registrations ({{n}} seats, companions included) are cancelled; the people who registered are notified by e-mail. This cannot be undone.", { n: affected })
           : t("Nobody is registered yet. This cannot be undone."),
         confirmLabel: t("Cancel event"),
         cancelLabel: t("Keep event"),
@@ -97,10 +97,9 @@ export function LifecycleActions({ event, whoami, isAdmin, readOnly, onChanged, 
     end: t("End event"),
     cancel: t("Cancel event"),
   };
-  // Copying creates an event of the same organizer (backend: check_may_create_for);
-  // a locked event is not writable for the team, copying included.
-  const mayCopy = !readOnly
-    && (isAdmin || whoami.creatable_organizers.some((o) => o.slug === event.organizer.slug));
+  // Copying creates an event of the same organizer (backend: check_may_create_for),
+  // also from a cancelled event; a lock blocks it for non-admins.
+  const mayCopy = mayCopyEvent(event, isAdmin, whoami.creatable_organizers.map((o) => o.slug));
   const actions = readOnly ? [] : lifecycleActions(event.status);
 
   const menu: KebabItem[] = [];
@@ -149,7 +148,8 @@ function DeleteEventDialog({ event, affected, onClose, onDeleted }: {
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const matches = typed === event.title_de;
+  const expected = deleteConfirmation(event);
+  const matches = typed === expected;
 
   async function remove(e: React.FormEvent) {
     e.preventDefault();
@@ -172,7 +172,7 @@ function DeleteEventDialog({ event, affected, onClose, onDeleted }: {
             ? t("The event is deleted with all its registrations: {{n}} registered people (companions included) lose their registration without notice. This cannot be undone.", { n: affected })
             : t("The event is deleted with its quotas, questions and codes. This cannot be undone.")}
         </p>
-        <Field label={t("To confirm, type the German title: {{title}}", { title: event.title_de })}>
+        <Field label={t("To confirm, type: {{title}}", { title: expected })}>
           <TextInput value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
         </Field>
         <ErrorNote error={error} />

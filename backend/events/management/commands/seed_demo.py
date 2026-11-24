@@ -7,7 +7,8 @@ from datetime import datetime, time, timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.utils import timezone
+from django.db.models import Q
+from django.utils import timezone, translation
 
 from events import codes
 from events.models import Event, InviteCode, Question, Quota, TeamMember
@@ -22,6 +23,12 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("seed_demo only runs with DJANGO_DEBUG=1.")
+        # Translated fields are written per column (``*_de``/``*_en``), so the
+        # active language never decides where a text lands.
+        with translation.override("de"):
+            self._seed()
+
+    def _seed(self):
         now = timezone.now()
 
         organizer, _ = Organizer.objects.get_or_create(
@@ -33,16 +40,23 @@ class Command(BaseCommand):
             },
         )
         GroupGrant.objects.get_or_create(organizer=organizer, group="*")
-        venue, _ = Venue.objects.get_or_create(
-            organizer=organizer,
-            name="House of Innovation",
-            defaults={
-                "street": "Musterstraße 1",
-                "postal_code": "49074",
-                "city": "Osnabrück",
-                "room": "Raum 1",
-            },
+        venue = (
+            Venue.objects.filter(organizer=organizer)
+            .filter(Q(name_de="House of Innovation") | Q(name_en="House of Innovation"))
+            .order_by("pk")
+            .first()
         )
+        if venue is None:
+            venue = Venue.objects.create(
+                organizer=organizer,
+                name_de="House of Innovation",
+                name_en="House of Innovation",
+                street="Musterstraße 1",
+                postal_code="49074",
+                city="Osnabrück",
+                room="Raum 1",
+            )
+        _repair_german(venue, "name")
 
         day = timezone.localdate() + timedelta(days=21)
         starts = timezone.make_aware(datetime.combine(day, time(14, 0)))
@@ -50,14 +64,17 @@ class Command(BaseCommand):
             slug="design-thinking-basics",
             defaults={
                 "organizer": organizer,
-                "title": "Design Thinking Basics",
-                "summary": "Einführung in Design Thinking.",
+                "title_de": "Design Thinking Basics",
+                "title_en": "Design Thinking Basics",
+                "summary_de": "Einführung in Design Thinking.",
+                "summary_en": "Introduction to design thinking.",
                 "starts_at": starts,
                 "ends_at": starts + timedelta(hours=3),
                 "venue": venue,
                 "status": Event.Status.PUBLISHED,
             },
         )
+        _repair_german(event, "title", "summary")
 
         general, _ = Quota.objects.get_or_create(
             event=event,
@@ -93,21 +110,22 @@ class Command(BaseCommand):
             },
         )
 
-        question, created = Question.objects.get_or_create(
-            event=event,
-            label_de="Ernährung",
-            defaults={
-                "label_en": "Dietary requirements",
-                "kind": Question.Kind.CHOICE,
-                "options": [
-                    "keine Einschränkung",
-                    "vegetarisch",
-                    "vegan",
-                    "Sonstiges",
-                ],
-                "required": True,
-            },
+        question = (
+            Question.objects.filter(event=event)
+            .filter(Q(label_de="Ernährung") | Q(label_en="Dietary requirements"))
+            .order_by("pk")
+            .first()
         )
+        if question is None:
+            question = Question.objects.create(
+                event=event,
+                label_de="Ernährung",
+                label_en="Dietary requirements",
+                kind=Question.Kind.CHOICE,
+                options=["keine Einschränkung", "vegetarisch", "vegan", "Sonstiges"],
+                required=True,
+            )
+        _repair_german(question, "label")
 
         if not vip.invite_codes.exists():
             codes.generate(vip, kind=InviteCode.Kind.SHARED, count=2, max_uses=3)
@@ -159,3 +177,17 @@ class Command(BaseCommand):
             )
             services.verify(registration)
             self.stdout.write(f"Demo registration: {email} ({registration.status})")
+
+
+def _repair_german(obj, *fields):
+    """Fill empty ``*_de`` columns from ``*_en`` (rows an earlier seed wrote
+    in English only). Column-wise update: no ``save()`` side effects."""
+    updates = {
+        f"{field}_de": getattr(obj, f"{field}_en")
+        for field in fields
+        if not getattr(obj, f"{field}_de") and getattr(obj, f"{field}_en")
+    }
+    if updates:
+        type(obj).objects.filter(pk=obj.pk).update(**updates)
+        for name, value in updates.items():
+            setattr(obj, name, value)

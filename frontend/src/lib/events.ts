@@ -4,6 +4,7 @@
 /** Event status names, the lifecycle actions per status and form helpers. */
 import type { EventStatus } from "../api/types";
 import { fieldError, type Translate } from "./errors";
+import { localized } from "./i18nFields";
 
 export type EventAction = "publish" | "pause" | "resume" | "end" | "cancel";
 export type EventTone = "neutral" | "ok" | "warn" | "muted" | "danger";
@@ -75,7 +76,24 @@ export function changedFields<T extends object>(initial: T, current: T): Partial
   return out;
 }
 
-/** Event title in the UI language, German as fallback. */
-export function eventTitle(e: { title_de: string; title_en: string }, lang: string): string {
-  return (lang.startsWith("en") && e.title_en) || e.title_de;
+/** Event title in the UI language, the other language as fallback. */
+export function eventTitle(e: { title_de: string | null; title_en: string | null }, lang: string): string {
+  return localized(e.title_de, e.title_en, lang);
+}
+
+/** Text to type before deleting (same rule as the backend's `delete_confirmation`):
+ *  German title, else English title, else the slug. */
+export function deleteConfirmation(e: { title_de: string | null; title_en: string | null; slug: string }): string {
+  return e.title_de || e.title_en || e.slug;
+}
+
+/** Copy is offered on any event, cancelled ones included, except to non-admins
+ *  on a locked event; the user must be allowed to create events for the organizer. */
+export function mayCopyEvent(
+  e: { locked_by_admin: boolean; organizer: { slug: string } },
+  isAdmin: boolean,
+  creatableSlugs: readonly string[],
+): boolean {
+  if (e.locked_by_admin && !isAdmin) return false;
+  return isAdmin || creatableSlugs.includes(e.organizer.slug);
 }

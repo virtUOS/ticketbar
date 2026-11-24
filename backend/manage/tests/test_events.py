@@ -710,6 +710,25 @@ class DeleteServiceTests(EventSetup):
         services.delete_event(self.event, actor=self.hoi_admin, confirm_title="Sommerfest")
         self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
 
+    def test_confirmation_falls_back_to_english_title_then_slug(self):
+        from registrations import services
+
+        add_registration(self.event, self.quota, "confirmed")
+        Event.objects.filter(pk=self.event.pk).update(title_de="", title_en="Summer party")
+        for title in ("", None, self.event.slug):
+            with self.assertRaises(services.RegistrationError):
+                services.delete_event(self.event, actor=self.hoi_admin, confirm_title=title)
+        other = make_event(self.event.organizer, slug="ohne-titel")
+        add_registration(other, other.quotas.get(), "confirmed")
+        Event.objects.filter(pk=other.pk).update(title_de="", title_en="")
+        for title in ("", None):
+            with self.assertRaises(services.RegistrationError):
+                services.delete_event(other, actor=self.hoi_admin, confirm_title=title)
+        services.delete_event(other, actor=self.hoi_admin, confirm_title="ohne-titel")
+        self.assertFalse(Event.objects.filter(pk=other.pk).exists())
+        services.delete_event(self.event, actor=self.hoi_admin, confirm_title="Summer party")
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+
 
 class QuestionKindTests(EventSetup):
     def test_kind_change_with_answers_409(self):

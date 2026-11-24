@@ -375,14 +375,22 @@ class AcceptTests(TeamSetup):
         resp = self.as_user(self.other).post(f"{INV}unbekannt/accept/", {}, format="json")
         self.assertEqual(resp.status_code, 404)
 
-    def test_accept_into_locked_or_cancelled_event(self):
-        Event.objects.filter(pk=self.event.pk).update(
-            locked_by_admin=True, status=Event.Status.CANCELLED
-        )
+    def test_accept_into_locked_event(self):
+        Event.objects.filter(pk=self.event.pk).update(locked_by_admin=True)
         invitation = self.make_invitation()
         resp = self.as_user(self.other).post(self.accept_url(invitation), {}, format="json")
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(TeamMember.objects.filter(user=self.other).exists())
+
+    def test_accept_into_cancelled_event_409(self):
+        Event.objects.filter(pk=self.event.pk).update(status=Event.Status.CANCELLED)
+        invitation = self.make_invitation()
+        resp = self.as_user(self.other).post(self.accept_url(invitation), {}, format="json")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "event_cancelled"})
+        self.assertFalse(TeamMember.objects.filter(user=self.other).exists())
+        invitation.refresh_from_db()
+        self.assertIsNone(invitation.accepted_at)
 
     def test_accept_when_already_member(self):
         invitation = self.make_invitation()

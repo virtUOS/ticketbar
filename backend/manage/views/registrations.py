@@ -110,7 +110,9 @@ class RegistrationActionView(ManageAPIView):
 
 class RegistrationNoteView(ManageAPIView):
     def post(self, request, pk, rid):
-        event = get_writable_event(request.user, pk)
+        # Notes stay possible after a cancellation (follow-ups); a lock still
+        # makes the event read-only for the team.
+        event = get_writable_event(request.user, pk, cancelled_ok=True)
         registration = _get_registration(event, rid)
         entry = services.add_note(registration, text=request.data.get("text"), actor=request.user)
         return Response(timeline_entry(entry), status=http.HTTP_201_CREATED)

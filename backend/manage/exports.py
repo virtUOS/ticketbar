@@ -22,7 +22,8 @@ from manage.serializers.registrations import email_unverified
 from registrations.engine.status import CONFIRMED, PENDING, WAITLISTED
 from registrations.queries import waitlist_positions
 
-FORMULA_PREFIXES = ("=", "+", "-", "@")
+# Leading tab/CR also count: some programs strip them and evaluate the rest.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "|")
 STATUS_ORDER = {CONFIRMED: 0, PENDING: 1, WAITLISTED: 2}
 DATETIME_FORMAT = "%Y-%m-%d %H:%M"
 MAX_COLUMN_WIDTH = 60

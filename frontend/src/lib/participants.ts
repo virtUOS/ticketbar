@@ -77,11 +77,13 @@ export function bulkResultRows(ids: number[], response: BulkResults, names: Map<
 }
 
 // t("Sent") t("Already sent (choose \"Send again\" to resend)") t("No e-mail address stored") t("Not found")
+// t("Code expired, not sent")
 const SEND_TEXTS: Record<CodeSendResult, string> = {
   sent: "Sent",
   already_sent: "Already sent (choose \"Send again\" to resend)",
   no_email: "No e-mail address stored",
   not_found: "Not found",
+  expired: "Code expired, not sent",
 };
 
 export function codeSendRows(ids: number[], response: BulkResults<CodeSendResult>, names: Map<number, string>, t: Translate): ResultRow[] {

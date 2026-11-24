@@ -239,6 +239,22 @@ class ActionTests(RegistrationSetup):
             res = self.post(f"{self.url}{r.pk}/notes/", body)
             self.assertEqual((res.status_code, res.json()), (400, {"code": "invalid_note"}))
 
+    def test_note_allowed_on_cancelled_event(self):
+        r = add_registration(self.event, self.quota, CANCELLED)
+        Event.objects.filter(pk=self.event.pk).update(status=Event.Status.CANCELLED)
+        res = self.post(f"{self.url}{r.pk}/notes/", {"text": "Nachgefragt"})
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual(r.timeline.get().kind, "note")
+
+    def test_note_blocked_on_locked_event_for_team(self):
+        r = add_registration(self.event, self.quota, CONFIRMED)
+        Event.objects.filter(pk=self.event.pk).update(
+            locked_by_admin=True, status=Event.Status.CANCELLED
+        )
+        res = self.post(f"{self.url}{r.pk}/notes/", {"text": "Nachgefragt"})
+        self.assertEqual((res.status_code, res.json()), (403, {"code": "event_locked"}))
+        self.assertFalse(r.timeline.exists())
+
     def test_bulk_mixed_results(self):
         Quota.objects.filter(pk=self.quota.pk).update(acceptance=Quota.Acceptance.REVIEW)
         a = add_registration(self.event, self.quota, PENDING)

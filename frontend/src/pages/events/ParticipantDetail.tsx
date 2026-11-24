@@ -37,7 +37,9 @@ const ACTIONS: Record<RegistrationStatus, RegistrationAction[]> = {
 
 export function ParticipantDetail() {
   const { t, i18n } = useTranslation();
-  const { event, readOnly, reload: reloadEvent } = useEventContext();
+  const { event, readOnly, isAdmin, reload: reloadEvent } = useEventContext();
+  // Notes stay possible on cancelled events; only a lock stops them (for non-admins).
+  const mayNote = !(event.locked_by_admin && !isAdmin);
   const rid = Number(useParams().rid);
   const { search } = useLocation();
   const { data, error, loading, reload } = useApi(() => getRegistration(event.id, rid), [event.id, rid]);
@@ -54,15 +56,15 @@ export function ParticipantDetail() {
       <ErrorNote error={error} />
       {loading && !data && <p className="text-sm text-slate-500">{t("Loading…")}</p>}
       {data && data.id === rid && (
-        <Registration registration={data} readOnly={readOnly} eventId={event.id} lang={i18n.language}
+        <Registration registration={data} readOnly={readOnly} mayNote={mayNote} eventId={event.id} lang={i18n.language}
                       onChanged={reload} onStatusChanged={() => { reload(); reloadEvent(); }} />
       )}
     </div>
   );
 }
 
-function Registration({ registration: r, readOnly, eventId, lang, onChanged, onStatusChanged }: {
-  registration: RegistrationDetail; readOnly: boolean; eventId: number; lang: string;
+function Registration({ registration: r, readOnly, mayNote, eventId, lang, onChanged, onStatusChanged }: {
+  registration: RegistrationDetail; readOnly: boolean; mayNote: boolean; eventId: number; lang: string;
   onChanged: () => void; onStatusChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -149,7 +151,7 @@ function Registration({ registration: r, readOnly, eventId, lang, onChanged, onS
       <Card>
         <h3 className="mb-3 text-base font-semibold">{t("History")}</h3>
         <Timeline entries={r.timeline} lang={lang} />
-        {!readOnly && <NoteForm eventId={eventId} registrationId={r.id} onAdded={onChanged} />}
+        {mayNote && <NoteForm eventId={eventId} registrationId={r.id} onAdded={onChanged} />}
       </Card>
     </>
   );

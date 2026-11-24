@@ -16,6 +16,7 @@ import {
   AddLabel, Badge, Button, Card, EmptyState, ErrorNote, Field, PageIntro, Select, Table, TextInput,
 } from "../../components/ui";
 import { errorFields, fieldError } from "../../lib/errors";
+import { localized } from "../../lib/i18nFields";
 import { useApi } from "../../lib/useApi";
 import { errorClass, labelClass, useEventContext } from "./EventEditor";
 
@@ -29,7 +30,7 @@ const KINDS: Record<QuestionKind, string> = {
 const hasOptions = (kind: QuestionKind) => kind === "choice" || kind === "multi";
 
 function label(q: Pick<Question, "label_de" | "label_en">, lang: string) {
-  return (lang.startsWith("en") && q.label_en) || q.label_de;
+  return localized(q.label_de, q.label_en, lang);
 }
 
 export function EventQuestions() {

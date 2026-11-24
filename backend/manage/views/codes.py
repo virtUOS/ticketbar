@@ -134,6 +134,8 @@ class CodeSendView(ManageAPIView):
                 return "not_found"
             if invite.kind != InviteCode.Kind.PERSONAL or not invite.email:
                 return "no_email"
+            if invite.expires_at is not None and invite.expires_at <= timezone.now():
+                return "expired"
             if invite.sent_at is not None and not resend:
                 return "already_sent"
             InviteCode.objects.filter(pk=invite.pk).update(
