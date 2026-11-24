@@ -2,12 +2,16 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 """Events with their quotas, registration questions and team."""
+import secrets
 import uuid
+from datetime import timedelta
 
 from basicbar_integrations.html_sanitize import clean_html
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
+from django.db.models import F, Q
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -69,6 +73,21 @@ class Event(models.Model):
             return False
         return now < self.starts_at
 
+    def clean(self):
+        if (
+            self.starts_at is not None
+            and self.ends_at is not None
+            and self.ends_at <= self.starts_at
+        ):
+            raise ValidationError(
+                {
+                    "ends_at": ValidationError(
+                        _("The end must be after the start."),
+                        code="ends_before_start",
+                    )
+                }
+            )
+
     def effective_contact_email(self):
         return self.contact_email or self.organizer.contact_email
 
@@ -85,19 +104,34 @@ class Event(models.Model):
     def save(self, *args, **kwargs):
         for name in self._description_fields():
             setattr(self, name, clean_html(getattr(self, name)))
+        bump = False
         if self.pk is not None and not self._state.adding:
+            if kwargs.get("update_fields") is None:
+                # Never write the in-memory ics_sequence back: it may be stale.
+                deferred = self.get_deferred_fields()
+                kwargs["update_fields"] = [
+                    f.attname
+                    for f in self._meta.concrete_fields
+                    if not f.primary_key
+                    and f.name != "ics_sequence"
+                    and f.attname not in deferred
+                ]
             old = (
                 type(self)
                 .objects.filter(pk=self.pk)
                 .values(*self.ICS_FIELDS)
                 .first()
             )
-            if old and any(old[f] != getattr(self, f) for f in self.ICS_FIELDS):
-                self.ics_sequence += 1
-                update_fields = kwargs.get("update_fields")
-                if update_fields is not None:
-                    kwargs["update_fields"] = {*update_fields, "ics_sequence"}
-        super().save(*args, **kwargs)
+            bump = bool(old) and any(old[f] != getattr(self, f) for f in self.ICS_FIELDS)
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if bump:
+                # Increment in the database so concurrent saves cannot lose a bump.
+                type(self).objects.filter(pk=self.pk).update(
+                    ics_sequence=F("ics_sequence") + 1
+                )
+        if bump:
+            self.refresh_from_db(fields=["ics_sequence"])
 
 
 class Quota(models.Model):
@@ -142,6 +176,12 @@ class Quota(models.Model):
 
     class Meta:
         ordering = ["position", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(auto_limit__isnull=True) | Q(auto_limit__lte=F("seats")),
+                name="events_quota_auto_limit_lte_seats",
+            )
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.event})"
@@ -209,6 +249,56 @@ class TeamMember(models.Model):
         return f"{self.user} @ {self.event}"
 
 
+def _invitation_token():
+    return secrets.token_urlsafe(32)
+
+
+class TeamInvitation(models.Model):
+    """Invitation by mail to join an event's team; accepted via
+    ``<PUBLIC_BASE_URL>/einladung/<token>`` after an OIDC login."""
+
+    VALID_DAYS = 14
+
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="team_invitations"
+    )
+    # Normalised (stripped, lower case).
+    email = models.EmailField()
+    token = models.CharField(max_length=64, unique=True, default=_invitation_token)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    # How often the mail was sent again for this open invitation.
+    resent_count = models.PositiveIntegerField(default=0)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    # The accepting account's address, which may differ from ``email``.
+    accepted_email = models.EmailField(blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.expires_at is None:
+            self.expires_at = self.created_at + timedelta(days=self.VALID_DAYS)
+        super().save(*args, **kwargs)
+
+    def is_expired(self, at=None):
+        return self.expires_at <= (at or timezone.now())
+
+    def __str__(self):
+        return f"{self.email} @ {self.event}"
+
+
 class InviteCode(models.Model):
     class Kind(models.TextChoices):
         PERSONAL = "personal", gettext_lazy("Personal")
@@ -225,6 +315,9 @@ class InviteCode(models.Model):
     uses = models.PositiveIntegerField(default=0)
     expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Last time the code was mailed to ``email`` and how often so far.
+    sent_at = models.DateTimeField(null=True, blank=True)
+    sent_count = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return self.code

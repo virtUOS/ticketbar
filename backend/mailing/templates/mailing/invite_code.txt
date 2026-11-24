@@ -1,0 +1,17 @@
+{# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% blocktranslate %}you are invited to the event "{{ title }}".{% endblocktranslate %}
+
+{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" %}When: {{ start }}{% endblocktranslate %}{% if location %}
+{% blocktranslate %}Where: {{ location }}{% endblocktranslate %}{% endif %}
+
+{% blocktranslate %}Your invitation code: {{ code }}{% endblocktranslate %}
+
+{% translate "Register with this link:" %}
+
+{{ url }}
+{% if expires %}
+{% blocktranslate %}The code is valid until {{ expires }}.{% endblocktranslate %}
+{% endif %}
+{% blocktranslate %}Questions? Simply reply to this mail.{% endblocktranslate %}
+{% endautoescape %}

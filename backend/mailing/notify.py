@@ -34,13 +34,21 @@ from registrations.engine.status import (
 from registrations.models import TimelineEntry
 from registrations.queries import waitlist_position
 
-__all__ = ["catch_up", "manage_url", "on_timeline", "on_timeline_id", "status_line"]
+__all__ = [
+    "catch_up",
+    "manage_url",
+    "on_timeline",
+    "on_timeline_id",
+    "status_label",
+    "status_line",
+]
 
 logger = logging.getLogger(__name__)
 Kind = TimelineEntry.Kind
 
 VERIFY = "verify"
 EVENT_CANCELLED = "event_cancelled"
+EVENT_CHANGED = "event_changed"
 
 # Mail for a registration's current status (after "registered"/"verified").
 STATUS_TEMPLATES = {CONFIRMED: CONFIRMED, PENDING: PENDING, WAITLISTED: WAITLISTED}
@@ -62,6 +70,8 @@ def _with_ics(template, entry):
     only to participants who had received one (were confirmed)."""
     if template == EVENT_CANCELLED:
         return entry.data.get("from") == CONFIRMED
+    if template == EVENT_CHANGED:
+        return entry.registration.status == CONFIRMED
     return template == CONFIRMED
 
 
@@ -74,6 +84,7 @@ def _subject(template, title):
         REJECTED: _("Registration declined: %(title)s"),
         CANCELLED: _("Registration cancelled: %(title)s"),
         EVENT_CANCELLED: _("Event cancelled: %(title)s"),
+        EVENT_CHANGED: _("Change: %(title)s"),
     }
     return subjects[template] % {"title": title}
 
@@ -90,10 +101,13 @@ def _needs_verification(registration):
     )
 
 
-def status_line(registration):
-    """Status name as shown to participants (spec §6.3), in the active language."""
-    status = registration.status
-    if status in ACTIVE and _needs_verification(registration):
+def status_label(status, *, unverified=False, position=None):
+    """Status name of spec §6.3 in the active language.
+
+    ``unverified``: active, but the required e-mail confirmation is missing;
+    ``position``: place on the waiting list (for ``waitlisted``).
+    """
+    if status in ACTIVE and unverified:
         return pgettext("participant status", "Email not confirmed")
     if status == CONFIRMED:
         return pgettext("participant status", "Confirmed")
@@ -101,11 +115,23 @@ def status_line(registration):
         return pgettext("participant status", "Provisional – under review by the team")
     if status == WAITLISTED:
         return pgettext("participant status", "Waiting list (position %(n)s)") % {
-            "n": waitlist_position(registration)
+            "n": position
         }
     if status == REJECTED:
         return pgettext("participant status", "Declined")
     return pgettext("participant status", "Cancelled")
+
+
+def status_line(registration):
+    """Status name as shown to participants (spec §6.3), in the active language."""
+    status = registration.status
+    unverified = _needs_verification(registration)
+    position = (
+        waitlist_position(registration)
+        if status == WAITLISTED and not unverified
+        else None
+    )
+    return status_label(status, unverified=unverified, position=position)
 
 
 def _status_template(entry):
@@ -146,7 +172,15 @@ def choose_template(entry):
         return CANCELLED
     if entry.kind == Kind.EVENT_CANCELLED:
         return EVENT_CANCELLED
+    if entry.kind == Kind.EVENT_CHANGED:
+        # Waitlisted/cancelled/rejected at send time: the change is moot.
+        return EVENT_CHANGED if registration.status in (CONFIRMED, PENDING) else None
     return None  # expired, note
+
+
+def _change_labels(entry):
+    labels = {"time": _("time"), "place": _("place")}
+    return [labels[c] for c in entry.data.get("changes", []) if c in labels]
 
 
 def on_timeline(entry):
@@ -170,6 +204,7 @@ def on_timeline(entry):
             "manage_url": manage_url(registration),
             "verify_url": verify_url(registration),
             "contact_email": contact,
+            "changes": _change_labels(entry),
         }
         body = _tidy(render_to_string(f"mailing/{template}.txt", context))
         subject = _subject(template, event.title)

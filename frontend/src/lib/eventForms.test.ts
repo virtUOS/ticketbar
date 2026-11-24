@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+import { describe, expect, it } from "vitest";
+import type { Event } from "../api/types";
+import { isEmptyRichText, overviewForm, overviewPatch, settingsForm, settingsPatch } from "./eventForms";
+
+const event = {
+  title_de: "Tag", title_en: "", summary_de: "", summary_en: "",
+  description_de: "<p>Hallo</p>", description_en: "",
+  // Seconds and an offset: an untouched form must not send them back.
+  starts_at: "2027-02-12T14:00:30+01:00", ends_at: "2027-02-12T16:00:00Z",
+  venue: 3, location_text: "", online_url: "",
+  registration_opens_at: null, registration_closes_at: "2027-02-10T12:00:00Z",
+  require_email_verification: true, verification_hours: 24, max_companions: 0,
+  promote_until_hours_before: null, contact_email: "",
+} as unknown as Event;
+
+describe("overviewPatch", () => {
+  it("is empty for an untouched form", () => {
+    const f = overviewForm(event);
+    expect(overviewPatch(f, { ...f })).toEqual({});
+  });
+  it("sends changed times as UTC instants (Berlin wall time)", () => {
+    const f = overviewForm(event);
+    expect(overviewPatch(f, { ...f, starts_at: "2027-02-12T15:00" })).toEqual({ starts_at: "2027-02-12T14:00:00.000Z" });
+  });
+  it("treats an emptied rich text as unchanged when it was empty", () => {
+    const f = overviewForm(event);
+    expect(overviewPatch(f, { ...f, description_en: "<p></p>" })).toEqual({});
+    expect(overviewPatch(f, { ...f, description_de: "<p></p>" })).toEqual({ description_de: "<p></p>" });
+  });
+  it("sends other changed fields as they are", () => {
+    const f = overviewForm(event);
+    expect(overviewPatch(f, { ...f, venue: null, location_text: "Aula" })).toEqual({ venue: null, location_text: "Aula" });
+  });
+});
+
+describe("settingsPatch", () => {
+  it("is empty for an untouched form", () => {
+    const f = settingsForm(event);
+    expect(settingsPatch(f, { ...f })).toEqual({});
+  });
+  it("converts numbers, empty promotion limit and dates", () => {
+    const f = settingsForm(event);
+    expect(settingsPatch(f, {
+      ...f, max_companions: "2", promote_until_hours_before: "", registration_closes_at: "", registration_opens_at: "2027-01-01T09:00",
+    })).toEqual({ max_companions: 2, registration_closes_at: null, registration_opens_at: "2027-01-01T08:00:00.000Z" });
+    expect(settingsPatch(f, { ...f, promote_until_hours_before: "6", contact_email: " a@b.de " }))
+      .toEqual({ promote_until_hours_before: 6, contact_email: "a@b.de" });
+  });
+});
+
+describe("isEmptyRichText", () => {
+  it.each([
+    ["", true], ["<p></p>", true], ["<p> &nbsp; </p><p><br></p>", true],
+    ["<p>x</p>", false], ['<p><img src="/media/a.png"></p>', false],
+  ])("%s → %s", (html, empty) => {
+    expect(isEmptyRichText(html)).toBe(empty);
+  });
+});

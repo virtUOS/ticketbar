@@ -1,15 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
+from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase, override_settings
 
 from accounts.roles import (
+    admin_organizers,
+    can_manage_event,
     creatable_organizers,
     groups_of,
     is_organizer_admin,
     is_system_admin,
+    managed_events,
 )
 from accounts.testing import make_user
+from events.models import TeamMember
+from events.testing import make_event
 from organizers.models import GroupGrant, Organizer, OrganizerAdmin
 
 
@@ -84,3 +90,96 @@ class RolesTests(TestCase):
         self.assertTrue(is_organizer_admin(u, self.hoi))
         self.assertFalse(is_organizer_admin(u, self.km))
         self.assertTrue(is_organizer_admin(make_user(is_staff=True), self.km))
+
+    def test_groups_of_ignores_unusable_claim_types(self):
+        for raw in ({"a": 1}, 5, True):
+            with self.subTest(raw=raw):
+                self.assertEqual(groups_of(make_user(claims={"groups": raw})), frozenset())
+        self.assertEqual(
+            groups_of(make_user(claims={"groups": ("/a/", "b")})), frozenset({"a", "b"})
+        )
+
+    def test_group_grant_normalized(self):
+        grant = GroupGrant.objects.create(organizer=self.hoi, group="  /hoi/orga/ ")
+        grant.refresh_from_db()
+        self.assertEqual(grant.group, "hoi/orga")
+        u = make_user(claims={"groups": ["hoi/orga"]})
+        self.assertEqual(list(creatable_organizers(u)), [self.hoi])
+
+    def test_organizers_ordered_by_name(self):
+        Organizer.objects.create(
+            name="ABC", slug="abc", contact_email="a@x.de", consent_label="ABC"
+        )
+        self.assertEqual(
+            list(Organizer.objects.values_list("name", flat=True)), ["ABC", "HOI", "KM"]
+        )
+
+
+class ManageEventTests(TestCase):
+    def setUp(self):
+        self.hoi = Organizer.objects.create(
+            name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
+        )
+        self.km = Organizer.objects.create(
+            name="KM", slug="km", contact_email="k@x.de", consent_label="KM"
+        )
+        self.ev = make_event(organizer=self.hoi)
+        self.other = make_event(organizer=self.km)
+
+    def test_can_manage_event_matrix(self):
+        team = make_user()
+        TeamMember.objects.create(event=self.ev, user=team)
+        hoi_admin = make_user()
+        OrganizerAdmin.objects.create(organizer=self.hoi, user=hoi_admin)
+        km_admin = make_user()
+        OrganizerAdmin.objects.create(organizer=self.km, user=km_admin)
+        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        participant = make_user(claims={"groups": ["students"]})
+        sysadmin = make_user(is_staff=True)
+        cases = [
+            (team, True),
+            (hoi_admin, True),
+            (km_admin, False),
+            (participant, False),
+            (sysadmin, True),
+            (AnonymousUser(), False),
+        ]
+        for user, expected in cases:
+            with self.subTest(user=str(user)):
+                self.assertIs(can_manage_event(user, self.ev), expected)
+        self.assertFalse(can_manage_event(team, self.other))
+        self.assertTrue(can_manage_event(km_admin, self.other))
+
+    def test_inactive_user_cannot_manage(self):
+        u = make_user(is_staff=True, is_active=False)
+        with self.assertNumQueries(0):
+            self.assertFalse(can_manage_event(u, self.ev))
+        with self.assertNumQueries(0):
+            self.assertFalse(can_manage_event(AnonymousUser(), self.ev))
+
+    def test_managed_events_distinct(self):
+        u = make_user()
+        OrganizerAdmin.objects.create(organizer=self.hoi, user=u)
+        TeamMember.objects.create(event=self.ev, user=u)
+        second = make_event(organizer=self.hoi)
+        TeamMember.objects.create(event=self.other, user=u)
+        TeamMember.objects.create(event=self.other, user=make_user())
+        with self.assertNumQueries(1):
+            ids = list(managed_events(u).values_list("pk", flat=True))
+        self.assertEqual(sorted(ids), sorted([self.ev.pk, second.pk, self.other.pk]))
+        self.assertEqual(
+            set(managed_events(make_user(is_staff=True))),
+            {self.ev, second, self.other},
+        )
+        self.assertEqual(list(managed_events(make_user())), [])
+        self.assertEqual(list(managed_events(AnonymousUser())), [])
+
+    def test_admin_organizers(self):
+        u = make_user()
+        OrganizerAdmin.objects.create(organizer=self.km, user=u)
+        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        self.assertEqual(list(admin_organizers(u)), [self.km])
+        self.assertEqual(
+            list(admin_organizers(make_user(is_staff=True))), [self.hoi, self.km]
+        )
+        self.assertEqual(list(admin_organizers(AnonymousUser())), [])

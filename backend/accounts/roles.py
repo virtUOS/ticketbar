@@ -5,6 +5,7 @@
 from basicbar_auth import conf as auth_conf
 from django.db.models import Q
 
+from events.models import Event
 from organizers.models import Organizer
 
 
@@ -14,9 +15,17 @@ def groups_of(user) -> frozenset[str]:
     raw = claims.get(auth_conf.get("OIDC_GROUPS_CLAIM")) or []
     if isinstance(raw, str):
         raw = [raw]
+    elif not isinstance(raw, list | tuple):
+        return frozenset()
     groups = {str(g).strip("/") for g in raw}
     groups.discard("")
     return frozenset(groups)
+
+
+def _is_active(user) -> bool:
+    return bool(
+        getattr(user, "is_authenticated", False) and getattr(user, "is_active", False)
+    )
 
 
 def is_system_admin(user) -> bool:
@@ -45,4 +54,35 @@ def creatable_organizers(user):
     return Organizer.objects.filter(
         Q(admins__user=user)
         | Q(group_grants__group__in=groups_of(user) | {"*"})
+    ).distinct()
+
+
+def admin_organizers(user):
+    """Organizers the user administers (system admin: all)."""
+    if not getattr(user, "is_authenticated", False):
+        return Organizer.objects.none()
+    if is_system_admin(user):
+        return Organizer.objects.all()
+    return Organizer.objects.filter(admins__user=user).distinct()
+
+
+def can_manage_event(user, event) -> bool:
+    """System admin, admin of the event's organizer, or team member."""
+    if not _is_active(user):
+        return False
+    if is_system_admin(user):
+        return True
+    return Event.objects.filter(
+        Q(team__user=user) | Q(organizer__admins__user=user), pk=event.pk
+    ).exists()
+
+
+def managed_events(user):
+    """All events ``can_manage_event`` allows (one query, no duplicates)."""
+    if not _is_active(user):
+        return Event.objects.none()
+    if is_system_admin(user):
+        return Event.objects.all()
+    return Event.objects.filter(
+        Q(team__user=user) | Q(organizer__admins__user=user)
     ).distinct()

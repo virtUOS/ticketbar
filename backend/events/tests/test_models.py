@@ -37,6 +37,19 @@ class QuotaValidationTests(TestCase):
         q.auto_limit = 10
         q.full_clean()
 
+    def test_auto_limit_zero_only_with_zero_seats(self):
+        # A released AUTO_UNTIL quota ends at seats=0, auto_limit=0.
+        q = Quota(event=self.ev, name="A", seats=0, acceptance="auto_until", auto_limit=0)
+        q.full_clean()
+        q.seats = 5
+        with self.assertRaises(ValidationError) as cm:
+            q.full_clean()
+        self.assertEqual(codes(cm.exception, "auto_limit"), ["auto_limit_range"])
+        q.seats, q.auto_limit = 0, 1
+        with self.assertRaises(ValidationError) as cm:
+            q.full_clean()
+        self.assertEqual(codes(cm.exception, "auto_limit"), ["auto_limit_range"])
+
     def test_release_target_must_be_same_event(self):
         other = make_event()
         target = Quota.objects.create(event=other, name="X", seats=1)
@@ -61,6 +74,15 @@ class QuotaValidationTests(TestCase):
         self.assertEqual(codes(cm.exception, "release_at"), ["release_at_required"])
         q.release_at = now()
         q.full_clean()
+
+
+class QuotaConstraintTests(TestCase):
+    def test_auto_limit_check_constraint(self):
+        ev = make_event()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Quota.objects.create(event=ev, name="X", seats=10, auto_limit=11)
+        Quota.objects.create(event=ev, name="Y", seats=10, auto_limit=10)
+        Quota.objects.create(event=ev, name="Z", seats=10, auto_limit=None)
 
 
 class EventTests(TestCase):
@@ -118,6 +140,31 @@ class EventTests(TestCase):
         ev.location_text = "Raum 2"
         ev.save()
         self.assertEqual(ev.ics_sequence, 2)
+
+    def test_ics_sequence_reloaded_from_db(self):
+        ev = self.ev
+        Event.objects.filter(pk=ev.pk).update(ics_sequence=5)
+        ev.starts_at += timedelta(hours=1)
+        ev.save(update_fields=["starts_at"])
+        self.assertEqual(ev.ics_sequence, 6)
+        ev.refresh_from_db()
+        self.assertEqual(ev.ics_sequence, 6)
+        stale = Event.objects.get(pk=ev.pk)
+        Event.objects.filter(pk=ev.pk).update(ics_sequence=9)
+        stale.location_text = "Raum 3"
+        stale.save()
+        self.assertEqual(stale.ics_sequence, 10)
+        self.assertEqual(Event.objects.get(pk=ev.pk).ics_sequence, 10)
+
+    def test_ends_before_start(self):
+        ev = self.ev
+        for ends in (ev.starts_at, ev.starts_at - timedelta(minutes=1)):
+            ev.ends_at = ends
+            with self.assertRaises(ValidationError) as cm:
+                ev.full_clean()
+            self.assertEqual(codes(cm.exception, "ends_at"), ["ends_before_start"])
+        ev.ends_at = ev.starts_at + timedelta(minutes=1)
+        ev.full_clean()
 
     def test_description_is_sanitised(self):
         ev = self.ev

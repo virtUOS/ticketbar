@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+/** Shapes of the session and management API (`backend/accounts/views.py`,
+ *  `backend/manage/`). Datetimes are ISO strings. */
+
+export interface OrganizerRef {
+  slug: string;
+  name: string;
+}
+
+export interface Whoami {
+  authenticated: boolean;
+  username?: string;
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  subject?: string;
+  is_staff?: boolean;
+  language?: string;
+  csrf_token: string;
+  ai_enabled: boolean;
+  content_default_language: string;
+  content_translation_enabled: boolean;
+  // Management roles (all false/empty for guests).
+  can_create_events: boolean;
+  is_system_admin: boolean;
+  admin_organizers: OrganizerRef[];
+  creatable_organizers: OrganizerRef[];
+}
+
+// --- Organizers, admins, grants, users ---------------------------------------
+
+export interface Organizer {
+  id: number;
+  slug: string;
+  name: string;
+  contact_email: string;
+  consent_label: string;
+  is_admin: boolean;
+}
+export type OrganizerInput = Pick<Organizer, "slug" | "name"> &
+  Partial<Pick<Organizer, "contact_email" | "consent_label">>;
+export type OrganizerPatch = Partial<Pick<Organizer, "name" | "contact_email" | "consent_label">>;
+
+export interface OrganizerAdmin {
+  user_id: number;
+  name: string;
+  email: string;
+}
+
+export interface GroupGrant {
+  id: number;
+  group: string;
+}
+
+/** User search hit; `email` is masked (`a***@domain`) unless the searcher may see it. */
+export interface UserHit {
+  id: number;
+  name: string;
+  email: string;
+}
+
+// --- Venues ------------------------------------------------------------------
+
+export interface Venue {
+  id: number;
+  organizer: string;
+  name_de: string;
+  name_en: string;
+  directions_de: string;
+  directions_en: string;
+  accessibility_de: string;
+  accessibility_en: string;
+  street: string;
+  postal_code: string;
+  city: string;
+  room: string;
+  map_url: string;
+  is_active: boolean;
+}
+export type VenueInput = Partial<Omit<Venue, "id" | "organizer">> & { name_de: string };
+
+// --- Events, quotas, questions -----------------------------------------------
+
+export type EventStatus = "draft" | "published" | "paused" | "ended" | "cancelled";
+export type EventTransition = "publish" | "pause" | "resume" | "end";
+
+export interface QuotaUsage {
+  held: number;
+  confirmed: number;
+  pending: number;
+  waitlisted: number;
+}
+
+/** Quota as embedded in an event (list/detail). */
+export interface QuotaSummary extends QuotaUsage {
+  id: number;
+  name: string;
+  seats: number;
+}
+
+export interface Event {
+  id: number;
+  uuid: string;
+  slug: string;
+  organizer: OrganizerRef;
+  status: EventStatus;
+  locked_by_admin: boolean;
+  ics_sequence: number;
+  title_de: string;
+  title_en: string;
+  summary_de: string;
+  summary_en: string;
+  description_de: string;
+  description_en: string;
+  venue: number | null;
+  location_text: string;
+  online_url: string;
+  starts_at: string;
+  ends_at: string;
+  registration_opens_at: string | null;
+  registration_closes_at: string | null;
+  require_email_verification: boolean;
+  verification_hours: number;
+  max_companions: number;
+  promote_until_hours_before: number | null;
+  contact_email: string;
+  quotas: QuotaSummary[];
+}
+type EventReadOnly = "id" | "uuid" | "slug" | "organizer" | "status" | "locked_by_admin" | "ics_sequence" | "quotas";
+export type EventPatch = Partial<Omit<Event, EventReadOnly>>;
+export type EventInput = EventPatch & {
+  organizer: string;
+  title_de: string;
+  starts_at: string;
+  ends_at: string;
+};
+
+export interface EventFilter {
+  status?: EventStatus;
+  organizer?: string;
+  q?: string;
+}
+
+export type QuotaAccess = "public" | "code";
+export type QuotaAcceptance = "auto" | "review" | "auto_until";
+export type QuotaWhenFull = "waitlist" | "closed";
+
+export interface Quota extends QuotaUsage {
+  id: number;
+  name: string;
+  position: number;
+  seats: number;
+  access: QuotaAccess;
+  opens_at: string | null;
+  closes_at: string | null;
+  acceptance: QuotaAcceptance;
+  auto_limit: number | null;
+  when_full: QuotaWhenFull;
+  release_to: number | null;
+  release_at: string | null;
+  released_at: string | null;
+}
+export type QuotaInput = Partial<Omit<Quota, "id" | "released_at" | keyof QuotaUsage>>;
+
+export type QuestionKind = "choice" | "multi" | "bool" | "text";
+
+export interface Question {
+  id: number;
+  position: number;
+  label_de: string;
+  label_en: string;
+  kind: QuestionKind;
+  options: string[];
+  required: boolean;
+}
+export type QuestionInput = Partial<Omit<Question, "id">>;
+
+// --- Invite codes --------------------------------------------------------------
+
+export type InviteKind = "personal" | "shared";
+
+export interface InviteCode {
+  id: number;
+  quota_id: number;
+  code: string;
+  kind: InviteKind;
+  email: string;
+  uses: number;
+  max_uses: number;
+  expires_at: string | null;
+  link: string;
+  sent_at: string | null;
+}
+
+export interface InviteCodeInput {
+  quota_id: number;
+  kind: InviteKind;
+  count?: number;
+  max_uses?: number;
+  emails?: string[];
+  expires_at?: string | null;
+}
+
+export type CodeSendResult = "sent" | "not_found" | "no_email" | "already_sent" | "expired";
+
+// --- Team ----------------------------------------------------------------------
+
+export interface TeamMember {
+  user_id: number;
+  name: string;
+  /** Masked unless the viewer is an organizer admin or it is the viewer's own entry. */
+  email: string;
+}
+
+export interface TeamInvitation {
+  id: number;
+  email: string;
+  expires_at: string;
+}
+
+export interface Team {
+  members: TeamMember[];
+  invitations: TeamInvitation[];
+}
+
+export interface InvitationInfo {
+  event_title: string;
+  organizer: string;
+  expired: boolean;
+  accepted: boolean;
+}
+
+// --- Registrations ---------------------------------------------------------------
+
+export type RegistrationStatus = "pending" | "confirmed" | "waitlisted" | "rejected" | "cancelled";
+export type RegistrationAction = "accept" | "reject" | "cancel" | "offer";
+export type BulkAction = "accept" | "reject" | "cancel";
+
+export interface RegistrationListEntry {
+  id: number;
+  name: string;
+  email: string;
+  status: RegistrationStatus;
+  email_unverified: boolean;
+  quota: { id: number; name: string };
+  companions: number;
+  created_at: string;
+  waitlist_position: number | null;
+}
+
+export interface TimelineEntry {
+  kind: string;
+  data: Record<string, unknown>;
+  actor_name: string | null;
+  created_at: string;
+}
+
+export interface RegistrationDetail extends RegistrationListEntry {
+  companion_names: string;
+  language: string;
+  status_changed_at: string | null;
+  email_verified_at: string | null;
+  answers: { question_id: number; label: string; value: unknown }[];
+  timeline: TimelineEntry[];
+}
+
+export interface RegistrationFilter {
+  status?: RegistrationStatus;
+  quota?: number;
+  q?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface Page<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+/** Per-id outcome of a bulk request: "ok", "not_found" or an error code. */
+export interface BulkResults<R extends string = string> {
+  results: Record<string, R>;
+}

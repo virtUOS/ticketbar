@@ -50,6 +50,8 @@ services:
       # Members of this IdP group are granted Django admin on login.
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-ticketbar-admins}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5181}
+      # Mails go to the container log (docker compose logs backend), not to SMTP.
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
       # virtiofs (colima) swallows inotify events — poll for code changes.
       WATCHFILES_FORCE_POLLING: "true"
       OIDC_LOGIN_REDIRECT_URL: ${OIDC_LOGIN_REDIRECT_URL:-http://localhost:5181/}

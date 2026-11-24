@@ -15,6 +15,7 @@ urlpatterns = [
     path("", include("basicbar_auth.urls")),
     path("api/whoami/", whoami),
     path("api/public/", include("registrations.urls")),
+    path("api/manage/", include("manage.urls")),
 ]
 
 # Serve uploaded media and static files during local development. (Static

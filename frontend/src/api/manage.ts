@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+/** Typed functions for the management API (`/api/manage/`, backend/manage/urls.py).
+ *  Names: resource + verb. All writes are POST/PATCH/DELETE with CSRF. */
+import { downloadFile, json, request } from "./client";
+import type {
+  BulkAction,
+  BulkResults,
+  CodeSendResult,
+  Event,
+  EventFilter,
+  EventInput,
+  EventPatch,
+  EventTransition,
+  GroupGrant,
+  InvitationInfo,
+  InviteCode,
+  InviteCodeInput,
+  Organizer,
+  OrganizerAdmin,
+  OrganizerInput,
+  OrganizerPatch,
+  Page,
+  Question,
+  QuestionInput,
+  Quota,
+  QuotaInput,
+  RegistrationAction,
+  RegistrationDetail,
+  RegistrationFilter,
+  RegistrationListEntry,
+  Team,
+  TeamInvitation,
+  TeamMember,
+  TimelineEntry,
+  UserHit,
+  Venue,
+  VenueInput,
+} from "./types";
+
+const BASE = "/api/manage";
+const enc = encodeURIComponent;
+
+/** `?a=1&b=x` from the defined, non-empty values (or ""). */
+function query(params: object): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") search.set(key, String(value));
+  }
+  const s = search.toString();
+  return s ? `?${s}` : "";
+}
+
+// --- Organizers -------------------------------------------------------------------
+
+export const listOrganizers = () => request<Organizer[]>(`${BASE}/organizers/`);
+export const getOrganizer = (slug: string) => request<Organizer>(`${BASE}/organizers/${enc(slug)}/`);
+export const createOrganizer = (data: OrganizerInput) =>
+  request<Organizer>(`${BASE}/organizers/`, json("POST", data));
+export const patchOrganizer = (slug: string, data: OrganizerPatch) =>
+  request<Organizer>(`${BASE}/organizers/${enc(slug)}/`, json("PATCH", data));
+export const deleteOrganizer = (slug: string) =>
+  request<void>(`${BASE}/organizers/${enc(slug)}/`, json("DELETE"));
+
+export const listOrganizerAdmins = (slug: string) =>
+  request<OrganizerAdmin[]>(`${BASE}/organizers/${enc(slug)}/admins/`);
+export const addOrganizerAdmin = (slug: string, userId: number) =>
+  request<OrganizerAdmin>(`${BASE}/organizers/${enc(slug)}/admins/`, json("POST", { user_id: userId }));
+export const removeOrganizerAdmin = (slug: string, userId: number) =>
+  request<void>(`${BASE}/organizers/${enc(slug)}/admins/${userId}/`, json("DELETE"));
+
+export const listGroupGrants = (slug: string) =>
+  request<GroupGrant[]>(`${BASE}/organizers/${enc(slug)}/grants/`);
+export const createGroupGrant = (slug: string, group: string) =>
+  request<GroupGrant>(`${BASE}/organizers/${enc(slug)}/grants/`, json("POST", { group }));
+export const deleteGroupGrant = (slug: string, id: number) =>
+  request<void>(`${BASE}/organizers/${enc(slug)}/grants/${id}/`, json("DELETE"));
+
+// --- Users ------------------------------------------------------------------------
+
+/** At least 3 characters, else 400 `query_too_short`. */
+export const searchUsers = (q: string) => request<UserHit[]>(`${BASE}/users/${query({ q })}`);
+
+// --- Venues -----------------------------------------------------------------------
+
+export const listVenues = (organizer: string) =>
+  request<Venue[]>(`${BASE}/venues/${query({ organizer })}`);
+export const getVenue = (id: number) => request<Venue>(`${BASE}/venues/${id}/`);
+export const createVenue = (organizer: string, data: VenueInput) =>
+  request<Venue>(`${BASE}/venues/`, json("POST", { ...data, organizer }));
+export const patchVenue = (id: number, data: Partial<VenueInput>) =>
+  request<Venue>(`${BASE}/venues/${id}/`, json("PATCH", data));
+/** 409 `venue_in_use` when an event uses it (deactivate instead). */
+export const deleteVenue = (id: number) => request<void>(`${BASE}/venues/${id}/`, json("DELETE"));
+
+// --- Events -----------------------------------------------------------------------
+
+export const listEvents = (filter: EventFilter = {}) =>
+  request<Event[]>(`${BASE}/events/${query(filter)}`);
+export const getEvent = (id: number) => request<Event>(`${BASE}/events/${id}/`);
+export const createEvent = (data: EventInput) => request<Event>(`${BASE}/events/`, json("POST", data));
+export const patchEvent = (id: number, data: EventPatch) =>
+  request<Event>(`${BASE}/events/${id}/`, json("PATCH", data));
+/** Organizer admins only; `confirmTitle` must repeat the title when the event has registrations. */
+export const deleteEvent = (id: number, confirmTitle?: string) =>
+  request<void>(
+    `${BASE}/events/${id}/`,
+    json("DELETE", confirmTitle === undefined ? {} : { confirm_title: confirmTitle }),
+  );
+export const transitionEvent = (id: number, transition: EventTransition) =>
+  request<Event>(`${BASE}/events/${id}/${transition}/`, json("POST", {}));
+export const cancelEvent = (id: number) => request<Event>(`${BASE}/events/${id}/cancel/`, json("POST", {}));
+export const lockEvent = (id: number) => request<Event>(`${BASE}/events/${id}/lock/`, json("POST", {}));
+export const unlockEvent = (id: number) => request<Event>(`${BASE}/events/${id}/unlock/`, json("POST", {}));
+export const copyEvent = (id: number) => request<Event>(`${BASE}/events/${id}/copy/`, json("POST", {}));
+
+// --- Quotas -----------------------------------------------------------------------
+
+export const listQuotas = (eventId: number) => request<Quota[]>(`${BASE}/events/${eventId}/quotas/`);
+export const createQuota = (eventId: number, data: QuotaInput) =>
+  request<Quota>(`${BASE}/events/${eventId}/quotas/`, json("POST", data));
+export const patchQuota = (eventId: number, quotaId: number, data: QuotaInput) =>
+  request<Quota>(`${BASE}/events/${eventId}/quotas/${quotaId}/`, json("PATCH", data));
+export const deleteQuota = (eventId: number, quotaId: number) =>
+  request<void>(`${BASE}/events/${eventId}/quotas/${quotaId}/`, json("DELETE"));
+
+// --- Questions --------------------------------------------------------------------
+
+export const listQuestions = (eventId: number) =>
+  request<Question[]>(`${BASE}/events/${eventId}/questions/`);
+export const createQuestion = (eventId: number, data: QuestionInput) =>
+  request<Question>(`${BASE}/events/${eventId}/questions/`, json("POST", data));
+export const patchQuestion = (eventId: number, questionId: number, data: QuestionInput) =>
+  request<Question>(`${BASE}/events/${eventId}/questions/${questionId}/`, json("PATCH", data));
+export const deleteQuestion = (eventId: number, questionId: number) =>
+  request<void>(`${BASE}/events/${eventId}/questions/${questionId}/`, json("DELETE"));
+
+// --- Invite codes -----------------------------------------------------------------
+
+export const listCodes = (eventId: number, quotaId?: number) =>
+  request<InviteCode[]>(`${BASE}/events/${eventId}/codes/${query({ quota: quotaId })}`);
+export const createCodes = (eventId: number, data: InviteCodeInput) =>
+  request<InviteCode[]>(`${BASE}/events/${eventId}/codes/`, json("POST", data));
+export const sendCodes = (eventId: number, ids: number[], resend = false) =>
+  request<BulkResults<CodeSendResult>>(`${BASE}/events/${eventId}/codes/send/`, json("POST", { ids, resend }));
+/** Unused codes are deleted (`undefined`); used ones only expire and come back. */
+export const deleteCode = (eventId: number, codeId: number) =>
+  request<InviteCode | undefined>(`${BASE}/events/${eventId}/codes/${codeId}/`, json("DELETE"));
+
+// --- Team -------------------------------------------------------------------------
+
+export const getTeam = (eventId: number) => request<Team>(`${BASE}/events/${eventId}/team/`);
+export const addTeamMember = (eventId: number, userId: number) =>
+  request<TeamMember>(`${BASE}/events/${eventId}/team/`, json("POST", { user_id: userId }));
+/** New invitation (201) or the renewed open one for this address (200). */
+export const inviteTeamMember = (eventId: number, email: string) =>
+  request<TeamInvitation>(`${BASE}/events/${eventId}/team/`, json("POST", { email }));
+export const removeTeamMember = (eventId: number, userId: number) =>
+  request<void>(`${BASE}/events/${eventId}/team/${userId}/`, json("DELETE"));
+export const deleteTeamInvitation = (eventId: number, invitationId: number) =>
+  request<void>(`${BASE}/events/${eventId}/team/invitations/${invitationId}/`, json("DELETE"));
+
+/** Public (no login). */
+export const getInvitation = (token: string) =>
+  request<InvitationInfo>(`${BASE}/invitations/${enc(token)}/`);
+export const acceptInvitation = (token: string) =>
+  request<{ event_id: number }>(`${BASE}/invitations/${enc(token)}/accept/`, json("POST", {}));
+
+// --- Registrations ----------------------------------------------------------------
+
+export const listRegistrations = (eventId: number, filter: RegistrationFilter = {}) =>
+  request<Page<RegistrationListEntry>>(`${BASE}/events/${eventId}/registrations/${query(filter)}`);
+export const getRegistration = (eventId: number, registrationId: number) =>
+  request<RegistrationDetail>(`${BASE}/events/${eventId}/registrations/${registrationId}/`);
+export const actOnRegistration = (eventId: number, registrationId: number, action: RegistrationAction) =>
+  request<RegistrationDetail>(
+    `${BASE}/events/${eventId}/registrations/${registrationId}/${action}/`,
+    json("POST", {}),
+  );
+export const addRegistrationNote = (eventId: number, registrationId: number, text: string) =>
+  request<TimelineEntry>(
+    `${BASE}/events/${eventId}/registrations/${registrationId}/notes/`,
+    json("POST", { text }),
+  );
+export const bulkRegistrations = (eventId: number, action: BulkAction, ids: number[]) =>
+  request<BulkResults>(`${BASE}/events/${eventId}/registrations/bulk/`, json("POST", { action, ids }));
+/** The file and its Content-Disposition header (for the file name). */
+export const exportRegistrations = (eventId: number, format: "csv" | "xlsx", lang?: string) =>
+  downloadFile(`${BASE}/events/${eventId}/export.${format}${query({ lang })}`);

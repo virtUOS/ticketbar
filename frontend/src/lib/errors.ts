@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+/** Readable texts for the error codes of the management API
+ *  (`backend/manage/errors.py`: `{"code": ..., "fields"?: {field: [code, ...]}}`)
+ *  and of the API client (`network`, `http_<status>`). English is the i18n key. */
+import { ApiError } from "../api/client";
+
+export type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** Top-level `code` → English text (the i18n key). */
+export const ERROR_TEXTS: Readonly<Record<string, string>> = {
+  // Client and transport
+  network: "The server could not be reached. Please try again later.",
+  invalid_json: "The request could not be read. Please reload the page and try again.",
+  method_not_allowed: "This action is not possible here.",
+  unsupported_media_type: "The request could not be read. Please reload the page and try again.",
+  throttled: "Too many requests. Please wait a moment and try again.",
+  // Access
+  forbidden: "You do not have permission for this action.",
+  not_found: "The entry was not found. It may have been deleted in the meantime.",
+  // Validation
+  invalid: "Please check your entries.",
+  duplicate: "This entry already exists.",
+  blank: "Please fill in the required fields.",
+  query_too_short: "Please enter at least 3 characters.",
+  // Organizers, venues, admins, team
+  organizer_in_use: "The organizer still has events (or venues used by events) and cannot be deleted.",
+  venue_in_use: "The venue is still used by events and cannot be deleted. You can deactivate it instead.",
+  last_admin: "The last admin of an organizer cannot be removed. Please add another admin first.",
+  last_member: "The last team member cannot be removed.",
+  invitation_expired: "This invitation has expired. Please ask for a new one.",
+  invitation_used: "This invitation has already been used.",
+  // Events, quotas, questions, codes
+  event_locked: "The event has been locked by an admin and cannot be changed.",
+  event_cancelled: "The event has been cancelled and cannot be changed.",
+  event_started: "The event has already started.",
+  invalid_transition: "This status change is not possible in the event's current status.",
+  not_publishable: "The event cannot be published yet. Please check its quotas and dates.",
+  confirmation_required: "Please confirm by typing the event's title.",
+  seats_below_held: "There cannot be fewer seats than are already taken.",
+  quota_in_use: "The quota still has registrations and cannot be deleted.",
+  question_in_use: "The question has already been answered and cannot be deleted.",
+  quota_not_code: "Invitation codes are only possible for quotas with access by code.",
+  slug_conflict: "No unique web address could be created for the event. Please try again.",
+  code_unknown: "This invitation code is not valid.",
+  code_expired: "This invitation code has expired.",
+  code_used_up: "This invitation code has already been used up.",
+  code_email_mismatch: "This invitation code belongs to a different e-mail address.",
+  // Registrations
+  unverified: "The participant has not confirmed their e-mail address yet.",
+  no_seat: "There is no free seat.",
+  not_pending: "Only provisional registrations can be accepted or declined.",
+  not_waitlisted: "Only registrations on the waiting list can be offered a seat.",
+  not_cancellable: "This registration can no longer be cancelled.",
+  invalid_note: "Please enter a note (at most 2000 characters).",
+  expired: "The confirmation period has expired.",
+  not_verifiable: "This registration cannot be confirmed.",
+  already_registered: "This e-mail address is already registered for the event.",
+  closed: "Registration is closed.",
+  no_open_quota: "There is currently no open quota.",
+  full_closed: "The event is fully booked.",
+  too_many_companions: "Too many companions.",
+  invalid_answers: "Please check the answers to the questions.",
+  // Field-level codes that may also arrive as non-field errors
+  ends_before_start: "The end must be after the start.",
+  past: "The date must be in the future.",
+};
+
+/** Field-level codes (DRF/Django and our own) whose wording differs at a field. */
+export const FIELD_ERROR_TEXTS: Readonly<Record<string, string>> = {
+  required: "This field is required.",
+  blank: "This field is required.",
+  null: "This field is required.",
+  invalid: "Please enter a valid value.",
+  unique: "This value is already taken.",
+  duplicate: "This entry already exists.",
+  max_length: "The text is too long.",
+  min_length: "The text is too short.",
+  max_value: "The value is too large.",
+  min_value: "The value is too small.",
+  invalid_choice: "Please choose a valid option.",
+  does_not_exist: "The selected entry does not exist (any more).",
+  incorrect_type: "Please enter a valid value.",
+  max_digits: "The number is too long.",
+  max_decimal_places: "Too many decimal places.",
+  date: "Please enter a valid date.",
+  datetime: "Please enter a valid date and time.",
+  options_required: "Please add at least two options.",
+  auto_limit_required: "Please enter a limit for automatic acceptance.",
+  auto_limit_range: "The limit must be between 1 and the number of seats.",
+  release_target_invalid: "Please choose another quota of this event.",
+  release_at_required: "Please enter when the seats are released.",
+};
+
+const own = (table: Readonly<Record<string, string>>, code: string) =>
+  Object.prototype.hasOwnProperty.call(table, code) ? table[code] : undefined;
+
+/** German/English text for a top-level error code, with a generic fallback that keeps the code. */
+export function errorText(code: string, t: Translate): string {
+  const known = own(ERROR_TEXTS, code);
+  if (known) return t(known);
+  const http = /^http_(\d{3})$/.exec(code);
+  if (http) {
+    const status = Number(http[1]);
+    if (status === 403 || status === 401) return t(ERROR_TEXTS.forbidden);
+    if (status === 404) return t(ERROR_TEXTS.not_found);
+    if (status >= 500) return t("The server reported an error. Please try again later.");
+    return t("The request failed (HTTP {{status}}).", { status });
+  }
+  return t("Something went wrong ({{code}}).", { code });
+}
+
+function fieldCodeText(code: string, t: Translate): string {
+  const known = own(FIELD_ERROR_TEXTS, code);
+  return known ? t(known) : errorText(code, t);
+}
+
+/** Errors of one form field as one text, or undefined (for `<Field error=…>`). */
+export function fieldError(
+  fields: Record<string, string[]> | undefined,
+  name: string,
+  t: Translate,
+): string | undefined {
+  const codes = fields?.[name];
+  if (!codes?.length) return undefined;
+  return codes.map((c) => fieldCodeText(c, t)).join(" ");
+}
+
+/** `fields` of an `invalid` ApiError, else undefined. */
+export function errorFields(error: unknown): Record<string, string[]> | undefined {
+  return error instanceof ApiError ? error.fields : undefined;
+}
+
+const NON_FIELD = "non_field_errors";
+
+/** Text for any error: ApiErrors by code, plus non-field errors and errors of fields
+ *  the form does not show next to an input (`shownFields`). Strings stay as they are. */
+export function errorMessage(error: unknown, t: Translate, shownFields: readonly string[] = []): string {
+  if (typeof error === "string") return error;
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : String(error);
+  const parts = [errorText(error.code, t)];
+  for (const [name, codes] of Object.entries(error.fields ?? {})) {
+    if (shownFields.includes(name) || !codes?.length) continue;
+    const text = codes.map((c) => fieldCodeText(c, t)).join(" ");
+    parts.push(name === NON_FIELD ? text : `${name}: ${text}`);
+  }
+  return parts.join(" ");
+}

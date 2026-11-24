@@ -10,12 +10,14 @@ the same event are serialised and overbooking is impossible.
 from datetime import timedelta
 from functools import partial
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
 from django.utils import timezone
+from django.utils.text import slugify
 
 from events import codes
-from events.models import Event, Question, Quota
+from events.models import Event, InviteCode, Question, Quota, TeamMember
 from mailing import notify
 from registrations.engine.allocation import (
     QuotaState,
@@ -36,15 +38,18 @@ from registrations.engine.status import (
 from registrations.models import Registration, TimelineEntry
 
 TEXT_MAX_LENGTH = 2000
+NOTE_MAX_LENGTH = 2000
 UNIQUE_EMAIL_CONSTRAINT = "registrations_one_active_per_email"
 
 
 class RegistrationError(Exception):
     """A registration was refused; ``code`` is a stable machine-readable reason."""
 
-    def __init__(self, code):
+    def __init__(self, code, fields=None):
         super().__init__(code)
         self.code = code
+        # Optional per-field reasons, e.g. {"quotas": ["required"]}.
+        self.fields = fields
 
 
 def normalize_email(email):
@@ -224,6 +229,11 @@ def register(
 # event are serialised. Every status change writes exactly one TimelineEntry.
 
 PROMOTABLE_EVENT_STATUSES = {Event.Status.PUBLISHED, Event.Status.PAUSED}
+CANCELLABLE_EVENT_STATUSES = {
+    Event.Status.DRAFT,
+    Event.Status.PUBLISHED,
+    Event.Status.PAUSED,
+}
 Kind = TimelineEntry.Kind
 
 
@@ -240,6 +250,11 @@ def _lock_event(pk):
     return Event.objects.select_for_update().get(pk=pk)
 
 
+def lock_event(pk):
+    """Lock and return the event row; call inside ``transaction.atomic()``."""
+    return _lock_event(pk)
+
+
 def _lock_registration(pk):
     # No select_related: FOR UPDATE cannot lock the nullable invite_code join.
     return Registration.objects.select_for_update().get(pk=pk)
@@ -250,6 +265,23 @@ def _set_status(registration, new, now, kind, data, actor=None):
     registration.status_changed_at = now
     registration.save(update_fields=["status", "quota", "status_changed_at"])
     _add_timeline(registration, kind, data, now, actor)
+
+
+def _return_personal_code(registration, data):
+    """Give a personal code's use back (never below 0); shared codes keep it.
+
+    Call only inside the locked transaction of the status change. Marks
+    ``data`` with ``code_returned`` when a use was returned.
+    """
+    if registration.invite_code_id is None:
+        return
+    returned = InviteCode.objects.filter(
+        pk=registration.invite_code_id,
+        kind=InviteCode.Kind.PERSONAL,
+        uses__gt=0,
+    ).update(uses=F("uses") - 1)
+    if returned:
+        data["code_returned"] = True
 
 
 def _promotion_allowed(event, now):
@@ -295,6 +327,11 @@ def _promote_locked(event, now):
     return promoted
 
 
+def promote_locked(event, now=None):
+    """Move waiters up; the caller must hold the lock (see ``lock_event``)."""
+    return _promote_locked(event, now or timezone.now())
+
+
 def promote(event, now=None):
     """Move eligible waiters of ``event`` up into free seats."""
     now = now or timezone.now()
@@ -337,6 +374,7 @@ def cancel(registration, *, by_participant=True, actor=None, now=None):
             kind, data = Kind.CANCELLED_BY_PARTICIPANT, {"from": old}
         else:
             kind, data = Kind.STATUS_CHANGED, {"from": old, "to": CANCELLED}
+        _return_personal_code(registration, data)
         _set_status(registration, CANCELLED, now, kind, data, actor)
         _promote_locked(event, now)
     return registration
@@ -371,6 +409,45 @@ def decide_pending(registration, *, accept, actor, now=None):
     return registration
 
 
+def promote_manually(registration, *, actor, now=None):
+    """Offer a waiting registration a seat on the team's decision.
+
+    Ignores ``promote_until_hours_before`` and the waiting order, but not the
+    seats: the registration must fit into its own quota, whose acceptance
+    rule decides the new status (confirmed or pending).
+    """
+    now = now or timezone.now()
+    with transaction.atomic():
+        event = _lock_event(registration.event_id)
+        registration = _lock_registration(registration.pk)
+        if registration.status != WAITLISTED:
+            raise RegistrationError("not_waitlisted")
+        if now >= event.starts_at:
+            raise RegistrationError("event_started")
+        if event.require_email_verification and registration.email_verified_at is None:
+            raise RegistrationError("unverified")
+        state = next(
+            s for s in quota_states(event, lock=False) if s.id == registration.quota_id
+        )
+        decision = decide(state, registration.size)
+        if decision.status not in (CONFIRMED, PENDING):
+            raise RegistrationError("no_seat")
+        _set_status(
+            registration, decision.status, now, Kind.STATUS_CHANGED,
+            {"from": WAITLISTED, "to": decision.status, "manual": True}, actor,
+        )
+    return registration
+
+
+def add_note(registration, *, text, actor, now=None):
+    """Add a team note to the registration's timeline (no mail)."""
+    text = text.strip() if isinstance(text, str) else ""
+    if not 1 <= len(text) <= NOTE_MAX_LENGTH:
+        raise RegistrationError("invalid_note")
+    with transaction.atomic():
+        return _add_timeline(registration, Kind.NOTE, {"text": text}, now or timezone.now(), actor)
+
+
 def release_quotas(now=None):
     """Move unused seats of due quotas to their ``release_to`` quota.
 
@@ -398,10 +475,20 @@ def release_quotas(now=None):
             )
             for quota in quotas:
                 held = {s.id: s.held for s in quota_states(event, lock=False)}
-                quota.refresh_from_db(fields=["seats"])
+                quota.refresh_from_db(fields=["seats", "auto_limit"])
                 free = max(quota.seats - held.get(quota.id, 0), 0)
                 if free:
-                    Quota.objects.filter(pk=quota.pk).update(seats=F("seats") - free)
+                    remaining = quota.seats - free
+                    # Keep events_quota_auto_limit_lte_seats: the limit
+                    # shrinks with the seats (the row is locked).
+                    auto_limit = (
+                        None
+                        if quota.auto_limit is None
+                        else min(quota.auto_limit, remaining)
+                    )
+                    Quota.objects.filter(pk=quota.pk).update(
+                        seats=remaining, auto_limit=auto_limit
+                    )
                     Quota.objects.filter(pk=quota.release_to_id).update(
                         seats=F("seats") + free
                     )
@@ -440,8 +527,9 @@ def expire_unverified(now=None):
                 .order_by("created_at", "id")
             )
             for registration in expired:
-                old = registration.status
-                _set_status(registration, CANCELLED, now, Kind.EXPIRED, {"from": old})
+                data = {"from": registration.status}
+                _return_personal_code(registration, data)
+                _set_status(registration, CANCELLED, now, Kind.EXPIRED, data)
             count += len(expired)
             if expired:
                 _promote_locked(event, now)
@@ -449,10 +537,16 @@ def expire_unverified(now=None):
 
 
 def cancel_event(event, *, actor, now=None):
-    """Cancel ``event`` and all its active registrations; return their count."""
+    """Cancel ``event`` and all its active registrations; return their count.
+
+    Only draft, published or paused events can be cancelled. Invite codes
+    are not returned: the event is gone for everyone.
+    """
     now = now or timezone.now()
     with transaction.atomic():
         locked = _lock_event(event.pk)
+        if locked.status not in CANCELLABLE_EVENT_STATUSES:
+            raise RegistrationError("not_cancellable")
         locked.status = Event.Status.CANCELLED
         locked.save(update_fields=["status"])
         active = list(
@@ -467,3 +561,281 @@ def cancel_event(event, *, actor, now=None):
             )
     event.status = locked.status
     return len(active)
+
+
+# --- Event management --------------------------------------------------------
+#
+# Writes from the management API. Status changes and seat changes lock the
+# event row like the registration path above.
+
+EVENT_TRANSITIONS = {
+    "publish": ({Event.Status.DRAFT}, Event.Status.PUBLISHED),
+    "pause": ({Event.Status.PUBLISHED}, Event.Status.PAUSED),
+    "resume": ({Event.Status.PAUSED}, Event.Status.PUBLISHED),
+    "end": ({Event.Status.PUBLISHED, Event.Status.PAUSED}, Event.Status.ENDED),
+}
+SLUG_MAX_LENGTH = Event._meta.get_field("slug").max_length
+SLUG_FALLBACK = "event"
+
+
+def _translated(*fields):
+    langs = settings.MODELTRANSLATION_LANGUAGES
+    return tuple(f"{field}_{lang}" for field in fields for lang in langs)
+
+
+# What copy_event carries over (status, lock, ics_sequence, slug are fresh).
+EVENT_COPY_FIELDS = (
+    *_translated("title", "summary", "description"),
+    "organizer_id",
+    "starts_at",
+    "ends_at",
+    "venue_id",
+    "location_text",
+    "online_url",
+    "registration_opens_at",
+    "registration_closes_at",
+    "require_email_verification",
+    "verification_hours",
+    "max_companions",
+    "promote_until_hours_before",
+    "contact_email",
+)
+QUOTA_COPY_FIELDS = (
+    "name", "position", "seats", "access", "opens_at", "closes_at",
+    "acceptance", "auto_limit", "when_full", "release_at",
+)
+QUESTION_COPY_FIELDS = (*_translated("label"), "position", "kind", "options", "required")
+
+
+def _slug_candidates(title):
+    base = slugify(title or "")[:SLUG_MAX_LENGTH].strip("-") or SLUG_FALLBACK
+    yield base
+    n = 2
+    while True:
+        suffix = f"-{n}"
+        yield base[: SLUG_MAX_LENGTH - len(suffix)].rstrip("-") + suffix
+        n += 1
+
+
+def _unique_slug(title):
+    for candidate in _slug_candidates(title):
+        if not Event.objects.filter(slug=candidate).exists():
+            return candidate
+    raise AssertionError("unreachable")
+
+
+def _save_new_event(event):
+    """Insert ``event`` with a unique slug from its German title.
+
+    Retries when a concurrent insert took the same slug.
+    """
+    title = getattr(event, f"title_{settings.MODELTRANSLATION_DEFAULT_LANGUAGE}", None)
+    for _attempt in range(5):
+        event.slug = _unique_slug(title or event.title)
+        try:
+            with transaction.atomic():
+                event.save()
+            return event
+        except IntegrityError as exc:
+            if "slug" not in str(exc):
+                raise
+            event.pk = None
+            event._state.adding = True
+    raise RegistrationError("slug_conflict")
+
+
+def create_event(organizer, data, *, actor):
+    """Create a draft event of ``organizer``; ``actor`` joins its team."""
+    with transaction.atomic():
+        event = Event(organizer=organizer, status=Event.Status.DRAFT, **data)
+        event.full_clean(exclude=["slug"])
+        _save_new_event(event)
+        TeamMember.objects.create(event=event, user=actor)
+    return event
+
+
+def update_event(event, data, *, actor):
+    """Apply validated field changes to ``event`` (the one PATCH path).
+
+    ``status``, ``slug`` and the admin lock never change here.
+    """
+    forbidden = {"status", "slug", "locked_by_admin", "organizer", "ics_sequence"}
+    if forbidden & set(data):
+        raise ValueError(f"not editable: {sorted(forbidden & set(data))}")
+    with transaction.atomic():
+        locked = _lock_event(event.pk)
+        old_sequence = locked.ics_sequence
+        old = {f: getattr(locked, f) for f in Event.ICS_FIELDS}
+        for name, value in data.items():
+            setattr(locked, name, value)
+        locked.full_clean()
+        locked.save()
+        if locked.ics_sequence > old_sequence and locked.status in (
+            Event.Status.PUBLISHED,
+            Event.Status.PAUSED,
+        ):
+            changes = []
+            if any(old[f] != getattr(locked, f) for f in ("starts_at", "ends_at")):
+                changes.append("time")
+            if any(old[f] != getattr(locked, f) for f in ("venue_id", "location_text")):
+                changes.append("place")
+            if changes:
+                notify_event_changed(locked, actor=actor, changes=changes)
+    return locked
+
+
+def notify_event_changed(event, *, actor, changes):
+    """Tell confirmed and provisional participants that time/place changed.
+
+    One ``event_changed`` timeline entry (and mail) per registration; waiting
+    list, cancelled and e-mail-unverified registrations (who never received
+    details) are skipped. Returns the number of entries. Call inside the
+    event lock's transaction.
+    """
+    now = timezone.now()
+    count = 0
+    registrations = Registration.objects.filter(
+        event=event, status__in=(CONFIRMED, PENDING)
+    ).order_by("pk")
+    for registration in registrations:
+        if event.require_email_verification and registration.email_verified_at is None:
+            continue
+        _add_timeline(
+            registration,
+            TimelineEntry.Kind.EVENT_CHANGED,
+            {"changes": list(changes), "sequence": event.ics_sequence},
+            now,
+            actor,
+        )
+        count += 1
+    return count
+
+
+def change_event_status(event, action, *, actor, now=None):
+    """Apply ``action`` (publish/pause/resume/end) or raise RegistrationError."""
+    now = now or timezone.now()
+    allowed_from, target = EVENT_TRANSITIONS[action]
+    with transaction.atomic():
+        locked = _lock_event(event.pk)
+        if locked.status not in allowed_from:
+            raise RegistrationError("invalid_transition")
+        if action == "publish":
+            fields = {}
+            if not locked.quotas.exists():
+                fields["quotas"] = ["required"]
+            if locked.starts_at <= now:
+                fields["starts_at"] = ["in_past"]
+            if fields:
+                raise RegistrationError("not_publishable", fields)
+        locked.status = target
+        locked.save(update_fields=["status"])
+    return locked
+
+
+def set_admin_lock(event, locked_by_admin, *, actor):
+    with transaction.atomic():
+        locked = _lock_event(event.pk)
+        locked.locked_by_admin = locked_by_admin
+        locked.save(update_fields=["locked_by_admin"])
+    return locked
+
+
+def delete_confirmation(event):
+    """Text to type before deleting: German title, else English title, else slug."""
+    return event.title_de or event.title_en or event.slug
+
+
+def delete_event(event, *, actor, confirm_title=None):
+    """Delete ``event`` with everything attached, registrations included.
+
+    With registrations, ``confirm_title`` must equal ``delete_confirmation``
+    (checked under the lock, so a registration arriving meanwhile counts).
+    """
+    with transaction.atomic():
+        locked = _lock_event(event.pk)
+        if (
+            Registration.objects.filter(event=locked).exists()
+            and confirm_title != delete_confirmation(locked)
+        ):
+            raise RegistrationError("confirmation_required")
+        # Registration.quota is PROTECT: remove registrations before quotas.
+        Registration.objects.filter(event=locked).delete()
+        locked.delete()
+
+
+def copy_event(event, *, actor):
+    """Copy ``event`` as a new draft: base data, quotas, questions and team.
+
+    Registrations and invite codes stay behind; quotas start unreleased and
+    ``release_to`` points at the copied counterpart. Title and times are kept.
+    """
+    with transaction.atomic():
+        copy = Event(
+            status=Event.Status.DRAFT,
+            **{name: getattr(event, name) for name in EVENT_COPY_FIELDS},
+        )
+        if copy.venue_id is not None and not event.venue.is_active:
+            copy.venue = None  # location_text stays; the organizer picks a venue
+        _save_new_event(copy)
+        originals = list(event.quotas.order_by("position", "id"))
+        mapping = {}
+        for quota in originals:
+            mapping[quota.pk] = Quota.objects.create(
+                event=copy, **{name: getattr(quota, name) for name in QUOTA_COPY_FIELDS}
+            )
+        for quota in originals:
+            if quota.release_to_id in mapping:
+                Quota.objects.filter(pk=mapping[quota.pk].pk).update(
+                    release_to=mapping[quota.release_to_id]
+                )
+        Question.objects.bulk_create(
+            Question(event=copy, **{name: getattr(q, name) for name in QUESTION_COPY_FIELDS})
+            for q in event.questions.order_by("position", "id")
+        )
+        members = set(event.team.values_list("user_id", flat=True)) | {actor.pk}
+        TeamMember.objects.bulk_create(
+            TeamMember(event=copy, user_id=user_id) for user_id in sorted(members)
+        )
+    return copy
+
+
+def _held_by_quota(event):
+    return {state.id: state.held for state in quota_states(event, lock=False)}
+
+
+def create_quota(event, data, *, actor, now=None):
+    now = now or timezone.now()
+    with transaction.atomic():
+        locked = _lock_event(event.pk)
+        quota = Quota(event=locked, **data)
+        quota.full_clean()
+        quota.save()
+        if quota.seats:
+            _promote_locked(locked, now)
+    return quota
+
+
+def update_quota(quota, data, *, actor, now=None):
+    """Change a quota; refuses seats below the held seats, then promotes."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        locked = _lock_event(quota.event_id)
+        quota = Quota.objects.select_for_update().get(pk=quota.pk)
+        old_seats = quota.seats
+        for name, value in data.items():
+            setattr(quota, name, value)
+        if quota.seats < old_seats and quota.seats < _held_by_quota(locked).get(quota.pk, 0):
+            raise RegistrationError("seats_below_held")
+        quota.full_clean()
+        quota.save()
+        # Any change (seats, acceptance, times ...) may free a place; idempotent.
+        _promote_locked(locked, now)
+    return quota
+
+
+def delete_quota(quota, *, actor):
+    with transaction.atomic():
+        _lock_event(quota.event_id)
+        if Registration.objects.filter(quota_id=quota.pk).exists():
+            raise RegistrationError("quota_in_use")
+        Quota.objects.filter(pk=quota.pk).delete()

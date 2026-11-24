@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+import { describe, expect, it } from "vitest";
+import type { Whoami } from "./api/types";
+import { hasRole, setupHome, type Role } from "./session";
+
+const base: Whoami = {
+  authenticated: true,
+  csrf_token: "x",
+  ai_enabled: false,
+  content_default_language: "de",
+  content_translation_enabled: false,
+  can_create_events: false,
+  is_system_admin: false,
+  admin_organizers: [],
+  creatable_organizers: [],
+};
+const org = (slug: string) => ({ slug, name: slug.toUpperCase() });
+
+const plain = base;
+const creator: Whoami = { ...base, can_create_events: true, creatable_organizers: [org("zfw")] };
+const orgAdmin: Whoami = { ...base, admin_organizers: [org("zfw")] };
+const multiAdmin: Whoami = { ...base, admin_organizers: [org("zfw"), org("vwl")] };
+// A system admin's whoami may be stale (organizer created after it was loaded) or empty.
+const sysadmin: Whoami = { ...base, is_system_admin: true };
+
+describe("hasRole", () => {
+  it.each<[string, Whoami, Role, string | undefined, boolean]>([
+    ["plain/login", plain, "login", undefined, true],
+    ["plain/organizer", plain, "organizer", undefined, false],
+    ["plain/orgAdmin", plain, "orgAdmin", undefined, false],
+    ["plain/orgAdmin zfw", plain, "orgAdmin", "zfw", false],
+    ["plain/systemAdmin", plain, "systemAdmin", undefined, false],
+    ["creator/organizer", creator, "organizer", undefined, true],
+    ["creator/orgAdmin", creator, "orgAdmin", undefined, false],
+    ["creator/orgAdmin zfw", creator, "orgAdmin", "zfw", false],
+    ["orgAdmin/organizer", orgAdmin, "organizer", undefined, true],
+    ["orgAdmin/orgAdmin", orgAdmin, "orgAdmin", undefined, true],
+    ["orgAdmin/orgAdmin zfw", orgAdmin, "orgAdmin", "zfw", true],
+    ["orgAdmin/orgAdmin other", orgAdmin, "orgAdmin", "vwl", false],
+    ["orgAdmin/systemAdmin", orgAdmin, "systemAdmin", undefined, false],
+    ["multiAdmin/orgAdmin vwl", multiAdmin, "orgAdmin", "vwl", true],
+    ["sysadmin/organizer", sysadmin, "organizer", undefined, true],
+    ["sysadmin/orgAdmin", sysadmin, "orgAdmin", undefined, true],
+    ["sysadmin/orgAdmin new", sysadmin, "orgAdmin", "new-org", true],
+    ["sysadmin/systemAdmin", sysadmin, "systemAdmin", undefined, true],
+  ])("%s", (_, whoami, role, slug, expected) => {
+    expect(hasRole(whoami, role, slug)).toBe(expected);
+  });
+});
+
+describe("setupHome", () => {
+  it("goes straight to the only organizer of an organizer admin", () => {
+    expect(setupHome(orgAdmin)).toBe("/einrichtung/zfw/orte");
+  });
+  it("uses the picker page for several organizers and for system admins", () => {
+    expect(setupHome(multiAdmin)).toBe("/einrichtung");
+    expect(setupHome({ ...sysadmin, admin_organizers: [org("zfw")] })).toBe("/einrichtung");
+    expect(setupHome(sysadmin)).toBe("/einrichtung");
+  });
+  it("is null without setup rights", () => {
+    expect(setupHome(plain)).toBeNull();
+    expect(setupHome(creator)).toBeNull();
+  });
+});

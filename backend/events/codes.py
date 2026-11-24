@@ -27,18 +27,31 @@ def _random_code():
     return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
 
 
+# Postgres' name for the inline UNIQUE on InviteCode.code (see 0002_invitecode).
+CODE_UNIQUE_CONSTRAINT = "events_invitecode_code_key"
+MAX_ATTEMPTS = 10
+MAX_COUNT = 500
+
+
 def _create_one(quota, **fields):
-    while True:
+    for _attempt in range(MAX_ATTEMPTS):
         try:
             with transaction.atomic():
                 return InviteCode.objects.create(
                     quota=quota, code=_random_code(), **fields
                 )
-        except IntegrityError:
-            continue  # unique collision, try another code
+        except IntegrityError as exc:
+            if CODE_UNIQUE_CONSTRAINT not in str(exc):
+                raise
+            # Collision with an existing code: try another one.
+    raise RuntimeError(f"no unique invite code after {MAX_ATTEMPTS} attempts")
 
 
 def generate(quota, *, kind, count=1, max_uses=1, email="", expires_at=None):
+    if kind not in InviteCode.Kind.values:
+        raise ValueError(f"invalid invite code kind: {kind!r}")
+    if not 1 <= count <= MAX_COUNT:
+        raise ValueError(f"count must be between 1 and {MAX_COUNT}, got {count!r}")
     if kind == InviteCode.Kind.PERSONAL:
         max_uses = 1
     return [

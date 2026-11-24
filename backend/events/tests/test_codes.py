@@ -2,7 +2,9 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 from datetime import timedelta
+from unittest import mock
 
+from django.db import IntegrityError
 from django.test import TestCase
 from django.utils.timezone import now
 
@@ -76,3 +78,32 @@ class InviteCodeTests(TestCase):
         self.assertEqual(inv.uses, 1)
         inv.refresh_from_db()
         self.assertEqual(inv.uses, 1)
+
+    def test_generate_validates_count_and_kind(self):
+        for kwargs in (
+            {"kind": "bogus"},
+            {"kind": "shared", "count": 0},
+            {"kind": "shared", "count": 501},
+            {"kind": "shared", "count": -1},
+        ):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                codes.generate(self.quota, **kwargs)
+        self.assertEqual(InviteCode.objects.count(), 0)
+        self.assertEqual(len(codes.generate(self.quota, kind="shared", count=500)), 500)
+
+    def test_create_one_retries_collisions_then_gives_up(self):
+        InviteCode.objects.create(quota=self.quota, code="AAAAAAAAAA", kind="shared")
+        with mock.patch("events.codes._random_code", return_value="AAAAAAAAAA") as rnd:
+            with self.assertRaises(RuntimeError):
+                codes.generate(self.quota, kind="shared")
+        self.assertEqual(rnd.call_count, 10)
+        seq = iter(["AAAAAAAAAA", "AAAAAAAAAA", "BBBBBBBBBB"])
+        with mock.patch("events.codes._random_code", side_effect=lambda: next(seq)):
+            (inv,) = codes.generate(self.quota, kind="shared")
+        self.assertEqual(inv.code, "BBBBBBBBBB")
+
+    def test_create_one_reraises_other_integrity_errors(self):
+        with mock.patch("events.codes._random_code", wraps=codes._random_code) as rnd:
+            with self.assertRaises(IntegrityError):
+                codes.generate(self.quota, kind="shared", max_uses=-1)
+        self.assertEqual(rnd.call_count, 1)
