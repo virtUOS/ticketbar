@@ -39,30 +39,30 @@ class Decision:
 
 
 def is_open(q: QuotaState, now: datetime) -> bool:
-    return (q.opens_at is None or q.opens_at <= now) and (
-        q.closes_at is None or now < q.closes_at
-    )
+    return (q.opens_at is None or q.opens_at <= now) and (q.closes_at is None or now < q.closes_at)
 
 
 def choose_quota(
-    quotas: list[QuotaState], now: datetime, code_quota_id: int | None
+    quotas: list[QuotaState],
+    now: datetime,
+    code_quota_id: int | None,
+    size: int = 1,
 ) -> QuotaState | None:
     if code_quota_id is not None:
         for q in quotas:
             if q.id == code_quota_id:
                 return q if is_open(q, now) else None
         return None
-    best: QuotaState | None = None
-    for q in quotas:
-        if q.access != "public" or not is_open(q, now):
-            continue
-        # strict "<" keeps the earlier entry of the input list on ties
-        if best is None or (
-            q.closes_at is not None
-            and (best.closes_at is None or q.closes_at < best.closes_at)
-        ):
-            best = q
-    return best
+    candidates = [q for q in quotas if q.access == "public" and is_open(q, now)]
+    # stable sort: ties keep input order; closes_at None counts as infinity
+    candidates.sort(key=lambda q: (q.closes_at is None, q.closes_at or now))
+    for q in candidates:
+        if q.seats - q.held >= size:
+            return q
+    for q in candidates:
+        if q.when_full == "waitlist":
+            return q
+    return candidates[0] if candidates else None
 
 
 def _status_for(q: QuotaState, size: int) -> str:
@@ -85,9 +85,7 @@ def decide(q: QuotaState, size: int) -> Decision:
     return Decision(None, None, "full_closed")
 
 
-def promotions(
-    quotas: list[QuotaState], waitlist: list[WaitEntry]
-) -> list[tuple[int, int, str]]:
+def promotions(quotas: list[QuotaState], waitlist: list[WaitEntry]) -> list[tuple[int, int, str]]:
     """Return [(registration_id, quota_id, new_status), ...] for waiters moving up."""
     public_ids = {q.id for q in quotas if q.access == "public"}
     result: list[tuple[int, int, str]] = []
@@ -95,9 +93,7 @@ def promotions(
     for q in quotas:
         candidates = [w for w in waitlist if w.quota_id == q.id]
         if q.access == "public":
-            candidates += [
-                w for w in waitlist if w.quota_id != q.id and w.quota_id in public_ids
-            ]
+            candidates += [w for w in waitlist if w.quota_id != q.id and w.quota_id in public_ids]
         for w in candidates:
             if not w.eligible or w.registration_id in promoted:
                 continue

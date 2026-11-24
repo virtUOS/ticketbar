@@ -74,6 +74,27 @@ class ChooseQuotaTests(TestCase):
         later = q(id=1, opens_at=NOW + timedelta(seconds=1))
         self.assertIsNone(choose_quota([later], NOW, None))
 
+    def test_full_closed_early_bird_falls_through_to_general(self):
+        early = q(id=1, held=10, when_full="closed", closes_at=NOW + timedelta(days=3))
+        general = q(id=2)
+        self.assertEqual(choose_quota([early, general], NOW, None).id, 2)
+
+    def test_all_full_prefers_waitlist_quota_in_order(self):
+        early = q(id=1, held=10, closes_at=NOW + timedelta(days=3))
+        general = q(id=2, held=10)
+        self.assertEqual(choose_quota([general, early], NOW, None).id, 1)
+
+    def test_all_full_closed_returns_first(self):
+        early = q(id=1, held=10, when_full="closed", closes_at=NOW + timedelta(days=3))
+        general = q(id=2, held=10, when_full="closed")
+        self.assertEqual(choose_quota([general, early], NOW, None).id, 1)
+
+    def test_fit_check_counts_size(self):
+        early = q(id=1, held=8, closes_at=NOW + timedelta(days=3))
+        general = q(id=2)
+        self.assertEqual(choose_quota([early, general], NOW, None, 2).id, 1)
+        self.assertEqual(choose_quota([early, general], NOW, None, 3).id, 2)
+
     def test_is_open_boundaries(self):
         self.assertTrue(is_open(q(opens_at=NOW), NOW))
         self.assertFalse(is_open(q(closes_at=NOW), NOW))
@@ -139,9 +160,7 @@ class PromotionTests(TestCase):
     def test_state_updates_and_review_status(self):
         quota = q(id=1, held=8, acceptance="review")
         wl = [WaitEntry(10, 1, 1, True), WaitEntry(11, 1, 1, True), WaitEntry(12, 1, 1, True)]
-        self.assertEqual(
-            promotions([quota], wl), [(10, 1, PENDING), (11, 1, PENDING)]
-        )
+        self.assertEqual(promotions([quota], wl), [(10, 1, PENDING), (11, 1, PENDING)])
 
     def test_auto_until_running_confirmed(self):
         quota = q(id=1, held=0, seats=5, acceptance="auto_until", auto_limit=2)
@@ -154,15 +173,23 @@ class PromotionTests(TestCase):
     def test_entry_promoted_only_once(self):
         a = q(id=1, held=9)
         b = q(id=2, held=9)
-        self.assertEqual(
-            promotions([a, b], [WaitEntry(10, 1, 1, True)]), [(10, 1, CONFIRMED)]
-        )
+        self.assertEqual(promotions([a, b], [WaitEntry(10, 1, 1, True)]), [(10, 1, CONFIRMED)])
 
     def test_unknown_quota_never_promoted(self):
         self.assertEqual(promotions([q(id=1)], [WaitEntry(10, 99, 1, True)]), [])
 
     def test_window_does_not_block_promotion(self):
         quota = q(id=1, held=9, closes_at=NOW - timedelta(days=1))
-        self.assertEqual(
-            promotions([quota], [WaitEntry(10, 1, 1, True)]), [(10, 1, CONFIRMED)]
-        )
+        self.assertEqual(promotions([quota], [WaitEntry(10, 1, 1, True)]), [(10, 1, CONFIRMED)])
+
+    def test_public_quota_prefers_own_later_waiter(self):
+        early = q(id=1, held=9)
+        general = q(id=2, held=10)
+        wl = [WaitEntry(10, 2, 1, True), WaitEntry(11, 1, 1, True)]
+        self.assertEqual(promotions([early, general], wl), [(11, 1, CONFIRMED)])
+
+    def test_oversized_foreign_waiter_blocks_smaller_behind_it(self):
+        early = q(id=1, held=9)
+        general = q(id=2, held=10)
+        wl = [WaitEntry(10, 2, 3, True), WaitEntry(11, 2, 1, True)]
+        self.assertEqual(promotions([early, general], wl), [])
