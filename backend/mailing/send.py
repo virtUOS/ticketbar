@@ -84,11 +84,12 @@ def _deliver(pk, max_attempts=None):
         return True
 
 
-def send_once(key, *, to, subject, body, reply_to, attachments=()):
+def send_once(key, *, to, subject, body, reply_to, attachments=(), registration=None):
     """Store the mail under ``key`` and send it unless it was sent before."""
     row, _ = SentMail.objects.get_or_create(
         key=key,
         defaults={
+            "registration": registration,
             "recipient": to,
             "subject": subject,
             "body_text": body,

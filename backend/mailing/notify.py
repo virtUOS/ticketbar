@@ -10,7 +10,10 @@ sends at most one mail (key ``tl:<entry id>``).
 """
 import logging
 import re
+from datetime import timedelta
 
+from django.db.models import CharField, Exists, OuterRef, Value
+from django.db.models.functions import Cast, Concat
 from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -18,6 +21,7 @@ from django.utils.translation import pgettext
 
 from mailing.ics import ICS_FILENAME, ICS_MIMETYPE, build_ics
 from mailing.links import manage_url, verify_url
+from mailing.models import SentMail
 from mailing.send import send_once
 from registrations.engine.status import (
     ACTIVE,
@@ -30,7 +34,7 @@ from registrations.engine.status import (
 from registrations.models import TimelineEntry
 from registrations.queries import waitlist_position
 
-__all__ = ["manage_url", "on_timeline", "on_timeline_id", "status_line"]
+__all__ = ["catch_up", "manage_url", "on_timeline", "on_timeline_id", "status_line"]
 
 logger = logging.getLogger(__name__)
 Kind = TimelineEntry.Kind
@@ -49,7 +53,16 @@ CHANGED_TEMPLATES = {
     REJECTED: REJECTED,
     CANCELLED: CANCELLED,
 }
-WITH_ICS = {CONFIRMED, EVENT_CANCELLED}
+# Timeline kinds that never send a mail; catch_up() skips them.
+SILENT_KINDS = (Kind.EXPIRED, Kind.NOTE)
+
+
+def _with_ics(template, entry):
+    """Attach a calendar entry to confirmations, and a cancellation of it
+    only to participants who had received one (were confirmed)."""
+    if template == EVENT_CANCELLED:
+        return entry.data.get("from") == CONFIRMED
+    return template == CONFIRMED
 
 
 def _subject(template, title):
@@ -121,7 +134,9 @@ def choose_template(entry):
     registration = entry.registration
     if entry.kind == Kind.REGISTERED:
         if _needs_verification(registration):
-            return VERIFY
+            # A cancelled registration can no longer be verified (catch_up
+            # may see the entry after the registration expired).
+            return VERIFY if registration.status in ACTIVE else None
         return _status_template(entry)
     if entry.kind == Kind.VERIFIED:
         return _status_template(entry)
@@ -159,7 +174,7 @@ def on_timeline(entry):
         body = _tidy(render_to_string(f"mailing/{template}.txt", context))
         subject = _subject(template, event.title)
         attachments = []
-        if template in WITH_ICS:
+        if _with_ics(template, entry):
             attachments.append(
                 {
                     "filename": ICS_FILENAME,
@@ -176,13 +191,14 @@ def on_timeline(entry):
         body=body,
         reply_to=contact,
         attachments=attachments,
+        registration=registration,
     )
 
 
 def on_timeline_id(entry_id):
     """on_commit callback: reload the committed entry and mail it.
 
-    Never raises, so a rendering problem cannot surface as an error of the
+    Returns the SentMail row, or None if nothing was sent. Never raises, so a rendering problem cannot surface as an error of the
     already committed registration request.
     """
     try:
@@ -194,6 +210,36 @@ def on_timeline_id(entry_id):
             .first()
         )
         if entry is not None:
-            on_timeline(entry)
+            return on_timeline(entry)
     except Exception:  # noqa: BLE001
         logger.exception("mail for timeline entry %s failed", entry_id)
+    return None
+
+
+def catch_up(days=3):
+    """Send mails of recent timeline entries that have no SentMail yet.
+
+    Covers mails lost between commit and ``send_once`` (process crash, render
+    or database error in ``on_timeline_id``); delivery failures after the row
+    exists are ``retry_pending``'s job. Entries whose mapping sends nothing
+    (e.g. a "registered" entry superseded by a status change) are re-checked
+    on each run within the window; that check is a cheap query. Returns the
+    number of mails sent now.
+    """
+    since = timezone.now() - timedelta(days=days)
+    mailed = SentMail.objects.filter(
+        key=Concat(Value("tl:"), Cast(OuterRef("pk"), CharField()))
+    )
+    entry_ids = list(
+        TimelineEntry.objects.filter(created_at__gte=since)
+        .exclude(kind__in=SILENT_KINDS)
+        .exclude(Exists(mailed))
+        .order_by("created_at", "id")
+        .values_list("pk", flat=True)
+    )
+    sent = 0
+    for entry_id in entry_ids:
+        row = on_timeline_id(entry_id)
+        if row is not None and row.sent_at is not None:
+            sent += 1
+    return sent

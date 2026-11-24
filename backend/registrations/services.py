@@ -343,13 +343,24 @@ def cancel(registration, *, by_participant=True, actor=None, now=None):
 
 
 def decide_pending(registration, *, accept, actor, now=None):
-    """Accept (CONFIRMED) or reject (REJECTED) a pending registration."""
+    """Accept (CONFIRMED) or reject (REJECTED) a pending registration.
+
+    Accepting needs a verified e-mail when the event requires verification:
+    otherwise ``expire_unverified`` would later cancel a registration the
+    participant was told is confirmed. Rejecting is always allowed.
+    """
     now = now or timezone.now()
     with transaction.atomic():
         event = _lock_event(registration.event_id)
         registration = _lock_registration(registration.pk)
         if registration.status != PENDING:
             raise RegistrationError("not_pending")
+        if (
+            accept
+            and event.require_email_verification
+            and registration.email_verified_at is None
+        ):
+            raise RegistrationError("unverified")
         new = CONFIRMED if accept else REJECTED
         _set_status(
             registration, new, now, Kind.STATUS_CHANGED,

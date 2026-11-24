@@ -103,6 +103,32 @@ class CancelTests(Base):
         self.assertEqual(entry.kind, "status_changed")
         self.assertEqual(entry.data, {"from": "waitlisted", "to": "confirmed"})
 
+    def test_promotion_into_other_public_quota_persists_quota(self):
+        t = now()
+        ev, general = self.one_seat_event()
+        early = make_quota(
+            ev,
+            name="Frühbucher",
+            seats=1,
+            closes_at=t + timedelta(days=7),
+            when_full=Quota.WhenFull.CLOSED,
+        )
+        a = reg(ev, "a@x.de", now=t)
+        b = reg(ev, "b@x.de", now=t)
+        w = reg(ev, "w@x.de", now=t)
+        self.assertEqual(
+            [(r.quota_id, r.status) for r in (a, b, w)],
+            [(early.id, CONFIRMED), (general.id, CONFIRMED), (general.id, WAITLISTED)],
+        )
+        services.cancel(a, now=t)  # frees the early seat; general stays full
+        w.refresh_from_db()
+        self.assertEqual((w.quota_id, w.status), (early.id, CONFIRMED))
+        entry = w.timeline.last()
+        self.assertEqual(entry.kind, "status_changed")
+        self.assertEqual(
+            entry.data, {"from": WAITLISTED, "to": CONFIRMED, "quota_id": early.id}
+        )
+
     def test_cancel_after_start_not_allowed(self):
         ev = make_event()
         r = reg(ev, "a@x.de")
@@ -191,6 +217,28 @@ class DecidePendingTests(Base):
         r = reg(ev, "a@x.de")
         with self.assertCode("not_pending"):
             services.decide_pending(r, accept=True, actor=None)
+
+    def unverified_pending(self):
+        ev, q = self.review_event()
+        ev.require_email_verification = True
+        ev.save()
+        r = reg(ev, "a@x.de")
+        self.assertEqual(r.status, PENDING)
+        self.assertIsNone(r.email_verified_at)
+        return r
+
+    def test_accept_unverified_raises(self):
+        r = self.unverified_pending()
+        with self.assertCode("unverified"):
+            services.decide_pending(r, accept=True, actor=None)
+        r.refresh_from_db()
+        self.assertEqual(r.status, PENDING)
+        self.assertEqual(kinds(r), ["registered"])
+
+    def test_reject_unverified_allowed(self):
+        r = self.unverified_pending()
+        r = services.decide_pending(r, accept=False, actor=None)
+        self.assertEqual(r.status, REJECTED)
 
 
 class ReleaseTests(Base):

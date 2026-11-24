@@ -11,7 +11,7 @@ import logging
 from django.core.management.base import BaseCommand, CommandError
 
 from events.models import Event
-from mailing import send
+from mailing import notify, send
 from registrations import services
 from registrations.models import Registration
 
@@ -34,13 +34,17 @@ def _promote_all():
 
 
 class Command(BaseCommand):
-    help = "Release quotas, expire unverified registrations, promote waiters, retry mails."
+    help = (
+        "Release quotas, expire unverified registrations, promote waiters, "
+        "send missed mails, retry mails."
+    )
 
     def handle(self, *args, **options):
         steps = (
             ("release_quotas", lambda: services.release_quotas()),
             ("expire_unverified", lambda: services.expire_unverified()),
             ("promote", _promote_all),
+            ("catch_up", lambda: notify.catch_up()),
             ("retry_pending", lambda: send.retry_pending()),
         )
         failed = []

@@ -11,6 +11,7 @@ from django.test import TestCase, override_settings
 from django.utils.timezone import now
 
 from events.testing import make_event, make_organizer
+from mailing import notify
 from mailing.models import SentMail
 from mailing.send import retry_pending, send_once
 from mailing.tests.backends import FailOnceBackend
@@ -293,3 +294,66 @@ class NotifyTests(TestCase):
         multi_mail, single_mail = mail.outbox
         self.assertIn("Wann: 1. März 2027 09:00 – 2. März 2027 17:00", multi_mail.body)
         self.assertIn("Wann: 1. März 2027 09:00 – 17:00", single_mail.body)
+
+    def test_event_cancelled_ics_only_for_previously_confirmed(self):
+        ev = make_event(require_email_verification=False)
+        q = ev.quotas.get()
+        q.seats = 1
+        q.save()
+        self.register(ev, "a@x.de")
+        w = self.register(ev, "w@x.de")
+        self.assertEqual(w.status, WAITLISTED)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel_event(ev, actor=None)
+        by_to = {m.to[0]: m for m in mail.outbox}
+        self.assertEqual(len(by_to["a@x.de"].attachments), 1)
+        self.assertEqual(by_to["w@x.de"].attachments, [])
+        self.assertIn("Abgesagt", by_to["w@x.de"].body)
+
+    def test_sent_mail_is_deleted_with_registration(self):
+        ev = make_event(require_email_verification=False)
+        r = self.register(ev, "a@x.de")
+        other = self.register(ev, "b@x.de")
+        row = SentMail.objects.get(recipient="a@x.de")
+        self.assertEqual(row.registration, r)
+        r.delete()
+        self.assertFalse(SentMail.objects.filter(recipient="a@x.de").exists())
+        self.assertEqual(
+            list(SentMail.objects.values_list("registration", flat=True)), [other.pk]
+        )
+
+
+@override_settings(TICKETBAR_PUBLIC_BASE_URL=BASE)
+class CatchUpTests(TestCase):
+    def test_catch_up_sends_mail_whose_hook_was_skipped(self):
+        ev = make_event(require_email_verification=False)
+        reg(ev, "a@x.de")  # on_commit hooks never run in TestCase without capture
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(notify.catch_up(), 1)
+        (m,) = mail.outbox
+        self.assertEqual(m.to, ["a@x.de"])
+        self.assertIn("Bestätigt", m.body)
+        self.assertEqual(notify.catch_up(), 0)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_catch_up_ignores_entries_already_mailed_or_too_old(self):
+        ev = make_event(require_email_verification=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            reg(ev, "a@x.de")
+        reg(ev, "old@x.de", now=now() - timedelta(days=4))
+        mail.outbox.clear()
+        self.assertEqual(notify.catch_up(days=3), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_catch_up_sends_nothing_for_expired_registration(self):
+        ev = make_event(require_email_verification=True)
+        t0 = now() - timedelta(hours=25)
+        r = reg(ev, "a@x.de", now=t0)  # verify mail hook skipped as well
+        services.expire_unverified()
+        self.assertEqual(
+            list(r.timeline.values_list("kind", flat=True)), ["registered", "expired"]
+        )
+        self.assertEqual(notify.catch_up(), 0)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(SentMail.objects.exists())

@@ -42,8 +42,8 @@ Die Settings verweigern den Start mit dem Entwicklungs-`SECRET_KEY`, sobald
 ## Betrieb
 
 Der Hintergrundlauf (Kontingente freigeben, unbestätigte Anmeldungen
-verfallen lassen, Wartende nachrücken lassen, fehlgeschlagene Mails erneut
-senden) läuft per Host-Cron alle fünf Minuten:
+verfallen lassen, Wartende nachrücken lassen, verpasste Mails der letzten drei
+Tage nachholen, fehlgeschlagene Mails erneut senden) läuft per Host-Cron alle fünf Minuten:
 
 ```cron
 */5 * * * * docker compose -f docker-compose.prod.yml exec -T app python manage.py tick

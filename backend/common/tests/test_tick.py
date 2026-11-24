@@ -24,12 +24,17 @@ def run_tick():
 class TickTests(TestCase):
     def test_tick_runs_all_steps_and_is_idempotent(self):
         first = run_tick()
-        for step in (
+        steps = (
             "release_quotas",
             "expire_unverified",
             "promote",
+            "catch_up",
             "retry_pending",
-        ):
+        )
+        self.assertEqual(
+            [line.split(":")[0] for line in first.splitlines()], list(steps)
+        )
+        for step in steps:
             self.assertIn(f"{step}: 0", first)
         self.assertEqual(run_tick(), first)
 

@@ -9,6 +9,15 @@ from django.utils import timezone
 class SentMail(models.Model):
     # Idempotency key, e.g. "tl:<timeline entry id>".
     key = models.CharField(max_length=200, unique=True)
+    # Deleting a registration (retention, spec §6.8) deletes its mails, which
+    # carry personal data in recipient and body.
+    registration = models.ForeignKey(
+        "registrations.Registration",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="sent_mails",
+    )
     recipient = models.EmailField()
     subject = models.CharField(max_length=300)
     body_text = models.TextField()
