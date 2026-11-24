@@ -197,6 +197,10 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "common.pagination.StandardPagination",
     "PAGE_SIZE": 25,
+    # Trusted reverse proxies in front of the app (1 behind Caddy). 0 uses
+    # REMOTE_ADDR; DRF's default None would trust a client-sent X-Forwarded-For
+    # and let anyone dodge the per-IP throttles.
+    "NUM_PROXIES": _int_or_default("NUM_PROXIES", 0),
 }
 
 # Optional AI features via a LiteLLM proxy (basicbar_integrations.ai). Off
@@ -229,6 +233,10 @@ TICKETBAR_PUBLIC_BASE_URL = os.environ.get(
     "TICKETBAR_PUBLIC_BASE_URL", "http://localhost:5181"
 ).rstrip("/")
 TICKETBAR_MAIL_FROM = os.environ.get("TICKETBAR_MAIL_FROM", "ticketbar@localhost")
+
+# Rate limits of the public registration API per client IP (DRF rate syntax).
+TICKETBAR_THROTTLE_WRITE = os.environ.get("TICKETBAR_THROTTLE_WRITE", "20/hour")
+TICKETBAR_THROTTLE_READ = os.environ.get("TICKETBAR_THROTTLE_READ", "300/hour")
 
 # Outgoing mail (Django defaults when unset).
 EMAIL_BACKEND = os.environ.get(

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+"""Public API routes, mounted under ``api/public/``."""
+from django.urls import path
+
+from registrations import api
+
+urlpatterns = [
+    path("events/<slug:slug>/", api.PublicEventView.as_view()),
+    path("events/<slug:slug>/registrations/", api.RegisterView.as_view()),
+    path("codes/<str:code>/", api.CodeView.as_view()),
+    path("registrations/<str:token>/", api.MyRegistrationView.as_view()),
+    path("registrations/<str:token>/verify/", api.VerifyView.as_view()),
+    path("registrations/<str:token>/cancel/", api.CancelView.as_view()),
+    path("registrations/<str:token>/calendar.ics", api.CalendarView.as_view()),
+]

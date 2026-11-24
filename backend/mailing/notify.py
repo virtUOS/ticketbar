@@ -27,7 +27,8 @@ from registrations.engine.status import (
     REJECTED,
     WAITLISTED,
 )
-from registrations.models import Registration, TimelineEntry
+from registrations.models import TimelineEntry
+from registrations.queries import waitlist_position
 
 __all__ = ["manage_url", "on_timeline", "on_timeline_id", "status_line"]
 
@@ -74,21 +75,6 @@ def _needs_verification(registration):
         registration.event.require_email_verification
         and registration.email_verified_at is None
     )
-
-
-def waitlist_position(registration):
-    """1-based place among eligible waiters of the same quota."""
-    waiters = Registration.objects.filter(
-        quota_id=registration.quota_id, status=WAITLISTED
-    )
-    if registration.event.require_email_verification:
-        waiters = waiters.filter(email_verified_at__isnull=False)
-    ahead = [
-        (created_at, pk)
-        for created_at, pk in waiters.values_list("created_at", "id")
-        if (created_at, pk) < (registration.created_at, registration.pk)
-    ]
-    return len(ahead) + 1
 
 
 def status_line(registration):
