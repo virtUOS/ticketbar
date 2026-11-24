@@ -205,7 +205,9 @@ class RegisterApiTests(ApiTestCase):
         )
         langs = dict(Registration.objects.values_list("email", "language"))
         self.assertEqual(langs["a@x.de"], "en")
-        self.assertIn(langs["b@x.de"], ("de", "en"))
+        # LocaleMiddleware falls back to LANGUAGE_CODE ("en") for unsupported
+        # languages, so the "de" fallback only applies without any active language.
+        self.assertEqual(langs["b@x.de"], "en")
 
     def test_duplicate_returns_409_with_code(self):
         self.assertEqual(self.post_registration().status_code, 201)
@@ -390,12 +392,17 @@ class ThrottleTests(TestCase):
         ]
         self.assertEqual(codes, [200, 200, 429])
 
-    @override_settings(TICKETBAR_THROTTLE_READ="5/hour")
     def test_cache_key_hashes_ip(self):
-        from common.throttling import PublicReadThrottle
+        import hashlib
 
-        self.client.get("/api/public/events/sommerfest/", REMOTE_ADDR="10.1.2.3")
-        keys = list(cache._cache.keys())  # LocMemCache
-        self.assertTrue(keys)
-        self.assertFalse(any("10.1.2.3" in k for k in keys))
-        self.assertTrue(PublicReadThrottle.scope)
+        from rest_framework.test import APIRequestFactory
+
+        from common.throttling import PublicReadThrottle, PublicWriteThrottle
+
+        request = APIRequestFactory().get("/", REMOTE_ADDR="10.1.2.3")
+        digest = hashlib.sha256(b"10.1.2.3").hexdigest()
+        for throttle in (PublicReadThrottle(), PublicWriteThrottle()):
+            key = throttle.get_cache_key(request, None)
+            self.assertNotIn("10.1.2.3", key)
+            self.assertIn(digest, key)
+            self.assertIn(throttle.scope, key)
