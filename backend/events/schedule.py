@@ -3,6 +3,7 @@
 
 """Days of an event: rules, derived bounds and ``set_days``."""
 from datetime import date, datetime, time, timedelta
+from datetime import timezone as dt_timezone
 from typing import TypedDict
 
 from django.conf import settings
@@ -52,7 +53,12 @@ def validate_days(days):
     dates = [d["date"] for d in days]
     if len(set(dates)) != len(dates):
         add("duplicate_date")
-    if any(d["start_time"].minute % STEP_MINUTES for d in days):
+    if any(
+        d["start_time"].minute % STEP_MINUTES
+        or d["start_time"].second
+        or d["start_time"].microsecond
+        for d in days
+    ):
         add("start_grid")
     for d in days:
         minutes = d["start_time"].hour * 60 + d["start_time"].minute
@@ -76,10 +82,10 @@ def day_bounds(day):
         datetime.combine(day["date"], day["start_time"].replace(tzinfo=None)),
         timezone.get_default_timezone(),
     )
-    # Add the duration in UTC so DST changes do not shift the end.
-    end = (start + timedelta(minutes=day["duration_minutes"])).astimezone(
-        timezone.get_default_timezone()
-    )
+    # Add the duration in UTC: it is elapsed time, not wall-clock time.
+    end = (
+        start.astimezone(dt_timezone.utc) + timedelta(minutes=day["duration_minutes"])
+    ).astimezone(timezone.get_default_timezone())
     return start, end
 
 

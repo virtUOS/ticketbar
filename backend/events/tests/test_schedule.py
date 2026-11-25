@@ -36,6 +36,7 @@ class ValidateTests(TestCase):
             ([day(d=f"2026-12-{i:02d}") for i in range(1, 16)], ["too_many"]),
             ([day(), day()], ["duplicate_date"]),
             ([day(t="09:10")], ["start_grid"]),
+            ([day(t="09:00:30")], ["start_grid"]),
             ([day(t="22:15")], ["start_hours"]),
             ([day(t="05:45")], ["start_hours"]),
             ([day(minutes=50)], ["duration_grid"]),
@@ -63,6 +64,16 @@ class BoundsTests(TestCase):
         self.assertEqual(end, make_aware(datetime(2026, 12, 3, 2, 0)))
         self.assertEqual(end.hour, 2)
         self.assertEqual(end.day, 3)
+
+    def test_duration_is_elapsed_time_across_dst(self):
+        for d, end_h, offset in (("2026-10-24", 3, 1), ("2026-03-28", 5, 2)):
+            start, end = schedule.day_bounds(day(d=d, t="22:00", minutes=360))
+            self.assertEqual(
+                end.astimezone(dt_tz.utc) - start.astimezone(dt_tz.utc),
+                timedelta(hours=6),
+            )
+            self.assertEqual(end.hour, end_h)
+            self.assertEqual(end.utcoffset(), timedelta(hours=offset))
 
     def test_bounds_across_dst(self):
         a, _ = schedule.day_bounds(day(d="2026-10-24"))
