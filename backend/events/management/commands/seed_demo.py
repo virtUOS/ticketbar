@@ -37,6 +37,7 @@ class Command(BaseCommand):
                 "name": "House of Innovation",
                 "contact_email": "hoi@example.org",
                 "consent_label": "Ich möchte über weitere Veranstaltungen informiert werden.",
+                "retention_days": 180,
             },
         )
         GroupGrant.objects.get_or_create(organizer=organizer, group="*")
@@ -132,6 +133,8 @@ class Command(BaseCommand):
         for invite in vip.invite_codes.all():
             self.stdout.write(f"VIP code: {invite.code}")
         self.stdout.write(f"Demo event: /{event.slug}")
+        self.stdout.write(f"Public page: /e/{event.slug}")
+        self.stdout.write(f"Embed (organizer): /embed?organizer={organizer.slug}")
 
         self._memberships(organizer, event)
         self._registrations(event, vip)

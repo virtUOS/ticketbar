@@ -46,7 +46,8 @@ docker compose exec backend python manage.py test
 
 In der Entwicklung legt `python manage.py seed_demo` Demo-Daten an. `demo` und
 `admin-demo` müssen sich dafür einmal anmelden und der Befehl danach erneut laufen,
-damit sie als Team-Mitglied bzw. HOI-Admin eingetragen werden.
+damit sie als Team-Mitglied bzw. HOI-Admin eingetragen werden. Der Seed gibt
+die Demo-Links aus: `/e/design-thinking-basics` und `/embed?organizer=hoi`.
 
 ## Produktion
 
@@ -66,6 +67,26 @@ wird auf dem Server per `up -d --build` aus dem Checkout gebaut.
 
 Die Settings verweigern den Start mit dem Entwicklungs-`SECRET_KEY`, sobald
 `DJANGO_DEBUG=0` ist.
+
+## Öffentliche Seiten und Einbettung
+
+Teilnehmende nutzen ein eigenes, schlankes Bundle (`frontend/public.html`,
+`src/public/`) ohne Anmeldung am Konto:
+
+- `/e/<slug>` – Veranstaltungsseite mit Anmeldeformular
+- `/r/<token>` – „Meine Anmeldung“ (Bestätigen, Absagen, Kalender); der Link steht nur in Mails
+- `/embed?event=<slug>` bzw. `/embed?organizer=<slug>` – einbettbare Ansicht
+- `/datenschutz`, `/barrierefreiheit` – Entwurfstexte aus `src/legal/content`
+  (vor Go-live rechtlich prüfen und anpassen)
+
+Nur `/embed` darf in fremden Seiten per iframe erscheinen. Die erlaubten
+Einbettungsquellen setzt `TICKETBAR_FRAME_ANCESTORS` (Caddy-Header
+`frame-ancestors`); alle anderen Pfade sind nicht einbettbar. Prüfung:
+`scripts/check-caddy-headers.sh`. Einbettungscode, Größenanpassung
+(`embed-resizer.js`) und Freigabe stehen in [docs/embedding.md](docs/embedding.md),
+Caddy-Variablen (`PUBLIC_BASE_URL`, `ACME_EMAIL`) in
+[docs/deployment.md](docs/deployment.md). Die Seiten laden keine externen
+Schriften oder Skripte und setzen keine Tracker.
 
 ## Datenschutz / Löschfristen
 

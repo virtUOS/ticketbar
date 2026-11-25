@@ -37,17 +37,17 @@ offen gelassen haben, und welche Entscheidungen von Plan oder Spec abweichen.
 
 ## Offen für Plan 1c (öffentliche Seiten, Embed, Löschfristen)
 
-- **Entscheidung nötig:** `409 already_registered` verrät, ob eine Adresse angemeldet
+- [x] **Entscheidung nötig:** `409 already_registered` verrät, ob eine Adresse angemeldet
   ist. Alternative: immer 201 und der bestehenden Person eine Mail „Sie sind bereits
   angemeldet“ mit ihrem Link schicken.
-- Code-Prüfung: abgelaufene/verbrauchte Codes fremder oder nicht öffentlicher
+- [x] Code-Prüfung: abgelaufene/verbrauchte Codes fremder oder nicht öffentlicher
   Veranstaltungen sollen `code_unknown` melden (Reihenfolge in `register` und `CodeView`).
-- Wartelistenplatz zählt nur Wartende desselben Kontingents (kann zu optimistisch sein).
-- Unbestätigte Anmeldungen: `waitlist_position` null und kein ICS.
-- Schreib-Drosselung 20/Stunde je IP vs. Campus-NAT (eduroam) – vor Go-live ~60/Stunde prüfen.
-- Fehlerform 429/ungültiges JSON (`{"detail"}`) vs. `{"code"}` im Frontend abfangen.
-- Honeypot-Scheinantwort meldet immer `confirmed`.
-- Später Bestätigungsklick vor dem Verfallslauf wird noch akzeptiert.
+- [x] Wartelistenplatz zählt nur Wartende desselben Kontingents (kann zu optimistisch sein).
+- [x] Unbestätigte Anmeldungen: `waitlist_position` null und kein ICS.
+- [x] Schreib-Drosselung 20/Stunde je IP vs. Campus-NAT (eduroam) – vor Go-live ~60/Stunde prüfen.
+- [x] Fehlerform 429/ungültiges JSON (`{"detail"}`) vs. `{"code"}` im Frontend abfangen.
+- [x] Honeypot-Scheinantwort meldet immer `confirmed`.
+- [x] Später Bestätigungsklick vor dem Verfallslauf wird noch akzeptiert.
 - `expire_unverified`: Vorauswahl sperrt auch Veranstaltungen ohne fällige Einträge.
 - `catch_up` kann in seltenen Fällen eine überholte Statusmail nachsenden (verlorener
   Hook + späterer Statuswechsel); dauerhafte Renderfehler erzeugen Lograuschen.
