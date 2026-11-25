@@ -2,64 +2,76 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 """Read-only queries about registrations shared by mails and the public API."""
-from bisect import bisect_left
 from collections import defaultdict
 
 from django.db.models import F, Q, Sum
 
+from events.models import Quota
+from registrations.engine.allocation import WaitEntry, waiting_order
 from registrations.engine.status import CONFIRMED, HOLDS_SEAT, PENDING, WAITLISTED
 from registrations.models import Registration
 
 USAGE_KEYS = ("held", "confirmed", "pending", "waitlisted")
 
 
-def waitlist_position(registration):
-    """1-based place among eligible waiters of the same quota.
+def _positions(event_ids):
+    """``{registration id: 1-based position}`` of the eligible waiters of the events.
 
-    Ordered by (created_at, id); with e-mail verification required only
-    verified waiters count as ahead.
+    The position follows the promotion order of ``engine.allocation`` (a quota's
+    own waiters first, then those of other public quotas), counting only
+    eligible waiters. Unverified waiters (when the event requires
+    verification) get no entry.
     """
-    waiters = Registration.objects.filter(
-        quota_id=registration.quota_id, status=WAITLISTED
-    )
-    if registration.event.require_email_verification:
-        waiters = waiters.filter(email_verified_at__isnull=False)
-    ahead = [
-        (created_at, pk)
-        for created_at, pk in waiters.values_list("created_at", "id")
-        if (created_at, pk) < (registration.created_at, registration.pk)
-    ]
-    return len(ahead) + 1
-
-
-def waitlist_positions(registrations):
-    """``waitlist_position`` for many registrations in one query.
-
-    Returns ``{registration id: position}`` for the waitlisted ones among
-    ``registrations`` (which need ``event`` loaded or cheaply loadable).
-    """
-    waiting = [r for r in registrations if r.status == WAITLISTED]
-    if not waiting:
-        return {}
-    quota_ids = {r.quota_id for r in waiting}
-    eligible = defaultdict(list)
+    event_ids = set(event_ids)
     rows = (
-        Registration.objects.filter(quota_id__in=quota_ids, status=WAITLISTED)
+        Registration.objects.filter(event_id__in=event_ids, status=WAITLISTED)
         .order_by("created_at", "id")
         .values_list(
-            "quota_id",
-            "created_at",
+            "event_id",
             "id",
+            "quota_id",
             "email_verified_at",
             "event__require_email_verification",
         )
     )
-    for quota_id, created_at, pk, verified_at, needs_verification in rows:
-        if verified_at is not None or not needs_verification:
-            eligible[quota_id].append((created_at, pk))
-    return {
-        r.pk: bisect_left(eligible[r.quota_id], (r.created_at, r.pk)) + 1 for r in waiting
-    }
+    waiting = defaultdict(list)
+    for event_id, pk, quota_id, verified_at, needs_verification in rows:
+        eligible = verified_at is not None or not needs_verification
+        waiting[event_id].append(WaitEntry(pk, quota_id, 1, eligible))
+    quotas = defaultdict(list)
+    for event_id, quota_id, access in Quota.objects.filter(
+        event_id__in=waiting.keys()
+    ).order_by("position", "id").values_list("event_id", "id", "access"):
+        quotas[event_id].append((quota_id, access))
+    positions = {}
+    for event_id, waitlist in waiting.items():
+        order = waiting_order(quotas[event_id], waitlist)
+        positions.update({pk: i for i, pk in enumerate(order, start=1)})
+    return positions
+
+
+def waitlist_position(registration):
+    """1-based place of a waiting registration in the promotion order.
+
+    Counts all eligible waiters ahead of it, across public quotas (see
+    ``_positions``). ``None`` for unverified waiters and non-waiting ones.
+    """
+    if registration.status != WAITLISTED:
+        return None
+    return _positions([registration.event_id]).get(registration.pk)
+
+
+def waitlist_positions(registrations):
+    """``waitlist_position`` for many registrations in two queries.
+
+    Returns ``{registration id: position}`` for the waitlisted, eligible ones
+    among ``registrations``.
+    """
+    waiting = [r for r in registrations if r.status == WAITLISTED]
+    if not waiting:
+        return {}
+    positions = _positions({r.event_id for r in waiting})
+    return {r.pk: positions[r.pk] for r in waiting if r.pk in positions}
 
 
 def quota_usage(event_ids):

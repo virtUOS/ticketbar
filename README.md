@@ -91,7 +91,7 @@ Umgebungsvariablen (in `.env`, Standardwerte in Klammern):
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | SMTP-Zugang (leer) |
 | `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | `1` aktiviert STARTTLS bzw. SSL (`0`) |
 | `EMAIL_TIMEOUT` | SMTP-Timeout in Sekunden (`10`) |
-| `TICKETBAR_THROTTLE_WRITE` | Drossel für schreibende öffentliche Aufrufe je IP (`20/hour`) |
+| `TICKETBAR_THROTTLE_WRITE` | Drossel für schreibende öffentliche Aufrufe je IP (`60/hour`) |
 | `TICKETBAR_THROTTLE_READ` | Drossel für lesende öffentliche Aufrufe je IP (`300/hour`) |
 | `NUM_PROXIES` | vertrauenswürdige Proxys vor dem App-Peer (`0`, siehe unten) |
 

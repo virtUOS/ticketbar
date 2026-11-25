@@ -141,7 +141,42 @@ class CodeTests(ApiTestCase):
         (invite,) = generate(q, kind=InviteCode.Kind.SHARED, max_uses=5)
         resp = self.client.get(f"/api/public/codes/{invite.code.lower()}/")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {"event_slug": "sommerfest", "quota_name": "Geheim"})
+        self.assertEqual(
+            resp.json(),
+            {
+                "event_slug": "sommerfest",
+                "event_title": self.ev.title,
+                "quota_name": "Geheim",
+            },
+        )
+
+    def test_code_view_returns_event_title(self):
+        q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
+        (invite,) = generate(q, kind=InviteCode.Kind.SHARED)
+        resp = self.client.get(f"/api/public/codes/{invite.code}/?lang=en")
+        self.assertEqual(resp.json()["event_title"], self.ev.title_en or self.ev.title)
+
+    def test_foreign_expired_code_reports_unknown(self):
+        other = make_event(slug="anderes")
+        q = make_quota(other, name="Geheim", access=Quota.Access.CODE)
+        (expired,) = generate(
+            q, kind=InviteCode.Kind.SHARED, expires_at=now() - timedelta(minutes=1)
+        )
+        (used,) = generate(q, kind=InviteCode.Kind.PERSONAL)
+        InviteCode.objects.filter(pk=used.pk).update(uses=1)
+        for invite in (expired, used):
+            resp = self.post_registration(code=invite.code)
+            self.assertEqual(
+                (resp.status_code, resp.json()), (400, {"code": "code_unknown"})
+            )
+        # CodeView: a code of a non-public event is unknown, even when expired.
+        other.status = Event.Status.DRAFT
+        other.save()
+        for invite in (expired, used):
+            resp = self.client.get(f"/api/public/codes/{invite.code}/")
+            self.assertEqual(
+                (resp.status_code, resp.json()), (404, {"code": "code_unknown"})
+            )
 
     def test_code_errors(self):
         q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
@@ -247,9 +282,24 @@ class RegisterApiTests(ApiTestCase):
         resp = self.post_registration(website="http://spam.example")
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(
-            resp.json(), {"status": CONFIRMED, "email_verification_required": True}
+            resp.json(), {"status": PENDING, "email_verification_required": True}
         )
         self.assertEqual(Registration.objects.count(), 0)
+
+    def test_honeypot_reports_pending(self):
+        Event.objects.filter(pk=self.ev.pk).update(require_email_verification=False)
+        resp = self.post_registration(website="x")
+        self.assertEqual(
+            resp.json(), {"status": "pending", "email_verification_required": False}
+        )
+
+    def test_invalid_json_shape(self):
+        resp = self.client.post(
+            "/api/public/events/sommerfest/registrations/",
+            "{not json",
+            content_type="application/json",
+        )
+        self.assertEqual((resp.status_code, resp.json()), (400, {"code": "invalid_json"}))
 
     def test_post_without_csrf_token_works(self):
         # enforce_csrf_checks=True in setUp: the view must not require CSRF.
@@ -318,6 +368,49 @@ class MyRegistrationTests(ApiTestCase):
         self.assertEqual(body["waitlist_position"], 2)
         self.assertFalse(body["email_unverified"])
 
+    def test_waitlist_position_across_public_quotas(self):
+        self.quota.seats = 0
+        self.quota.save()
+        second = make_quota(self.ev, name="Zweite", seats=0)
+        Event.objects.filter(pk=self.ev.pk).update(require_email_verification=False)
+        t = now()
+        a = reg(self.ev, "a@x.de", now=t)
+        b = reg(self.ev, "b@x.de", now=t + timedelta(seconds=1))
+        c = reg(self.ev, "c@x.de", now=t + timedelta(seconds=2))
+        Registration.objects.filter(pk=b.pk).update(quota=second)
+        # Promotion order: first quota's waiters (a, c), then the second's (b).
+        positions = {
+            r: self.client.get(self.url(r)).json()["waitlist_position"] for r in (a, b, c)
+        }
+        self.assertEqual(
+            positions, {a: 1, c: 2, b: 3}
+        )
+
+    def test_unverified_has_no_position_and_no_ics(self):
+        self.quota.seats = 1
+        self.quota.save()
+        confirmed = reg(self.ev, "c@x.de")
+        waiting = reg(self.ev, "w@x.de")
+        self.assertEqual((confirmed.status, waiting.status), (CONFIRMED, WAITLISTED))
+        body = self.client.get(self.url(waiting)).json()
+        self.assertTrue(body["email_unverified"])
+        self.assertIsNone(body["waitlist_position"])
+        self.assertEqual(
+            self.client.get(self.url(confirmed, "calendar.ics")).status_code, 404
+        )
+        verify(confirmed)
+        self.assertEqual(
+            self.client.get(self.url(confirmed, "calendar.ics")).status_code, 200
+        )
+
+    def test_get_with_verify_param_changes_nothing(self):
+        r = reg(self.ev)
+        for suffix in ("", "verify/", "calendar.ics"):
+            self.client.get(self.url(r, suffix) + "?verify=1&cancel=1")
+        r.refresh_from_db()
+        self.assertIsNone(r.email_verified_at)
+        self.assertNotEqual(r.status, CANCELLED)
+
     def test_verify(self):
         r = reg(self.ev)
         resp = self.client.post(self.url(r, "verify/"))
@@ -355,6 +448,7 @@ class MyRegistrationTests(ApiTestCase):
         self.quota.acceptance = Quota.Acceptance.AUTO
         self.quota.save()
         r = reg(self.ev)
+        verify(r)
         resp = self.client.get(self.url(r, "calendar.ics"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Type"], "text/calendar; charset=utf-8")
@@ -391,6 +485,18 @@ class ThrottleTests(TestCase):
             for _ in range(3)
         ]
         self.assertEqual(codes, [200, 200, 429])
+
+    @override_settings(TICKETBAR_THROTTLE_WRITE="1/hour")
+    def test_throttled_error_shape(self):
+        url = "/api/public/events/sommerfest/registrations/"
+        self.client.post(url, {"name": "A", "email": "a@x.de"}, format="json")
+        resp = self.client.post(url, {"name": "B", "email": "b@x.de"}, format="json")
+        self.assertEqual(resp.status_code, 429)
+        body = resp.json()
+        self.assertEqual(body["code"], "throttled")
+        self.assertIsInstance(body["retry_after"], int)
+        self.assertGreater(body["retry_after"], 0)
+        self.assertEqual(set(body), {"code", "retry_after"})
 
     def test_cache_key_hashes_ip(self):
         import hashlib

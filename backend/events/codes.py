@@ -66,16 +66,29 @@ def generate(quota, *, kind, count=1, max_uses=1, email="", expires_at=None):
     ]
 
 
-def lookup(code, now):
+def find(code):
+    """The invite for ``code`` (whitespace/dashes/case ignored), whatever its state."""
     normalized = re.sub(r"[\s-]+", "", code or "").upper()
     try:
-        invite = InviteCode.objects.get(code=normalized)
+        return InviteCode.objects.select_related("quota").get(code=normalized)
     except InviteCode.DoesNotExist:
         raise CodeError("unknown") from None
+
+
+def check(invite, now):
+    """Raise CodeError("expired"/"used_up") unless ``invite`` is still usable."""
     if invite.expires_at is not None and invite.expires_at <= now:
         raise CodeError("expired")
     if invite.uses >= invite.max_uses:
         raise CodeError("used_up")
+
+
+def lookup(code, now, event_id=None):
+    """A usable invite; with ``event_id`` a code of another event is "unknown"."""
+    invite = find(code)
+    if event_id is not None and invite.quota.event_id != event_id:
+        raise CodeError("unknown")
+    check(invite, now)
     return invite
 
 
