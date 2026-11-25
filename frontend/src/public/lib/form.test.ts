@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { buildBody, emptyValues, fieldErrorsFromServer, resultMessage, validate, type PublicEvent } from "./form";
+import { buildBody, emptyValues, fieldErrorsFromServer, formVisibility, resultMessage, validate, type PublicEvent } from "./form";
 
 const event: PublicEvent = {
   slug: "x",
@@ -140,5 +140,25 @@ describe("resultMessage", () => {
   });
   it("unknown status falls back to received", () => {
     expect(resultMessage("whatever", false).title).toBe("Your registration has been received");
+  });
+});
+
+describe("formVisibility", () => {
+  it("invite-only event (public state closed) + valid code: form", () => {
+    expect(formVisibility("closed", true, true)).toBe(true);
+  });
+  it("public not_yet + valid code with open event: form", () => {
+    expect(formVisibility("not_yet", true, true)).toBe(true);
+  });
+  it("public full + valid code: form", () => {
+    expect(formVisibility("full", true, true)).toBe(true);
+  });
+  it("event-level closed + valid code: no form", () => {
+    expect(formVisibility("open", true, false)).toBe(false);
+  });
+  it("no code: only open and waitlist show the form", () => {
+    expect(formVisibility("open", false, true)).toBe(true);
+    expect(formVisibility("waitlist", false, true)).toBe(true);
+    for (const s of ["full", "closed", "not_yet"] as const) expect(formVisibility(s, false, true)).toBe(false);
   });
 });

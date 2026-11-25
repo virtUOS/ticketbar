@@ -278,8 +278,20 @@ class CodeTests(ApiTestCase):
                 "event_slug": "sommerfest",
                 "event_title": self.ev.title,
                 "quota_name": "Geheim",
+                "registration_open": True,
             },
         )
+
+    def test_code_view_reports_event_level_registration_open(self):
+        q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
+        (invite,) = generate(q, kind=InviteCode.Kind.SHARED)
+        url = f"/api/public/codes/{invite.code}/"
+        self.assertTrue(self.client.get(url).json()["registration_open"])
+        self.ev.status = Event.Status.PAUSED
+        self.ev.save()
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.json()["registration_open"])
 
     def test_code_view_returns_event_title(self):
         q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)

@@ -8,7 +8,7 @@ import { RegistrationForm } from "../components/RegistrationForm";
 import { ResultPanel } from "../components/ResultPanel";
 import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
-import type { CodeInfo, PublicEvent, RegisterResult } from "../lib/form";
+import { formVisibility, type CodeInfo, type PublicEvent, type RegisterResult } from "../lib/form";
 import { formatDateTime, formatEventWhen } from "../lib/format";
 
 type Variant = "page" | "embed";
@@ -141,7 +141,7 @@ export function EventPage({ slug, variant }: { slug: string; variant: Variant })
   }
 
   const invited = codeState.info !== null;
-  const showForm = event.state === "open" || event.state === "waitlist" || (event.state === "full" && invited);
+  const showForm = formVisibility(event.state, invited, codeState.info?.registration_open ?? false);
 
   let offer: ReactNode = null;
   if (result) {
@@ -179,6 +179,9 @@ export function EventPage({ slug, variant }: { slug: string; variant: Variant })
         // Already sanitized by the backend (nh3); no extra parsing in the browser.
         <div className="rich-text mt-4" dangerouslySetInnerHTML={{ __html: event.description }} />
       )}
+      <p className="mt-4">
+        {t("Register for this event here. You will receive a confirmation by e-mail.")}
+      </p>
       {codeState.info && !result && (
         <Notice tone="info">{t("Invitation for {{quota}}", { quota: codeState.info.quota_name })}</Notice>
       )}

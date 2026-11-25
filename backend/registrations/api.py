@@ -130,12 +130,15 @@ class CodeView(_PublicView):
             codes.check(invite, timezone.now())
         except codes.CodeError as exc:
             return Response({"code": f"code_{exc.reason}"}, status=http.HTTP_404_NOT_FOUND)
+        now = timezone.now()
         with translation.override(_request_language(request)):
             return Response(
                 {
                     "event_slug": event.slug,
                     "event_title": event.title,
                     "quota_name": invite.quota.name,
+                    # Event level only: the public `state` ignores code quotas.
+                    "registration_open": event.is_open_for_registration(now),
                 }
             )
 

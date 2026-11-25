@@ -38,7 +38,13 @@ export type PublicEvent = {
   quotas: { name: string; state: string }[];
 };
 
-export type CodeInfo = { event_slug: string; event_title: string; quota_name: string };
+export type CodeInfo = {
+  event_slug: string;
+  event_title: string;
+  quota_name: string;
+  /** Event-level: published, inside the window, not started. Ignores public quotas. */
+  registration_open: boolean;
+};
 export type RegisterResult = { status: string; email_verification_required: boolean };
 
 /** Answer per question id: string (choice/text), string[] (multi), boolean|null (bool). */
@@ -164,4 +170,11 @@ export function resultMessage(status: string, verification: boolean): { title: s
     title: "Your registration has been received",
     body: verification ? VERIFY_NOTE : "We have sent you a confirmation by e-mail.",
   };
+}
+
+/** Whether the registration form is shown. The public `state` only knows
+ *  public quotas; a valid code for this event decides by the event-level flag. */
+export function formVisibility(state: EventState, invited: boolean, codeRegistrationOpen: boolean): boolean {
+  if (invited) return codeRegistrationOpen;
+  return state === "open" || state === "waitlist";
 }
