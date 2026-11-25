@@ -48,8 +48,9 @@ def build_ics(registration, *, cancelled=False):
     location = event.location_line()
     for n, (start, end) in enumerate(bounds, start=1):
         vevent = icalendar.Event()
-        # One day keeps the plain UID so existing calendar entries are updated.
-        suffix = f"-{n}" if len(bounds) > 1 else ""
+        # The first day always keeps the plain UID, so an entry created while
+        # the event had one day is updated, not duplicated, when days are added.
+        suffix = f"-{n}" if n > 1 else ""
         vevent.add("uid", f"{event.uuid}{suffix}@{host}")
         vevent.add("sequence", event.ics_sequence + (1 if cancelled else 0))
         vevent.add("dtstamp", timezone.now().astimezone(UTC))

@@ -8,9 +8,12 @@ import icalendar
 from django.core import mail
 from django.db import transaction
 from django.test import TestCase, override_settings
+from django.utils import translation
+from django.utils.formats import date_format
 from django.utils.timezone import now
 
 from events.models import EventDay, InviteCode
+from events.schedule import day_bounds
 from events.testing import make_event, make_organizer
 from mailing import notify
 from mailing.invite_codes import send_invite_code
@@ -396,7 +399,7 @@ class MultiDayTests(TestCase):
         events = self.vevents(mail.outbox[0])
         self.assertEqual(
             [str(e["UID"]) for e in events],
-            [f"{ev.uuid}-1@tickets.example.org", f"{ev.uuid}-2@tickets.example.org"],
+            [f"{ev.uuid}@tickets.example.org", f"{ev.uuid}-2@tickets.example.org"],
         )
         self.assertEqual({int(e["SEQUENCE"]) for e in events}, {ev.ics_sequence})
         first, second = ev.days.all()
@@ -434,10 +437,16 @@ class MultiDayTests(TestCase):
         self.assertNotIn("Wann:", body)
         first, second = ev.days.all()
         for day in (first, second):
-            self.assertIn(f"{day.date.day}.", body)
-        self.assertEqual(
-            body.count(" – "), 2
-        )
+            start, end = day_bounds(
+                {"date": day.date, "start_time": day.start_time,
+                 "duration_minutes": day.duration_minutes}
+            )
+            with translation.override("de"):
+                expected = (
+                    f"{date_format(start, 'DATETIME_FORMAT')} – "
+                    f"{date_format(end, 'TIME_FORMAT')}"
+                )
+            self.assertIn(expected, body)
         self.assertIn("Raum 1", body)
         self.assertIn("Hinterhof", body)
 

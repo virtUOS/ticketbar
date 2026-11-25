@@ -4,7 +4,9 @@
 from datetime import timedelta
 
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils.dateparse import parse_datetime
 from django.utils.timezone import now
 from rest_framework.test import APIClient
@@ -84,6 +86,23 @@ class OrganizerListTests(ApiTestCase):
         (item,) = self.client.get(self.url()).json()["events"]
         self.assertEqual(len(item["days"]), 2)
         self.assertLess(item["days"][0]["starts_at"], item["days"][1]["starts_at"])
+
+    def test_public_list_prefetches_days(self):
+        def queries():
+            with CaptureQueriesContext(connection) as ctx:
+                self.client.get(self.url())
+            return len([q for q in ctx.captured_queries if "events_eventday" in q["sql"]])
+
+        before = queries()
+        self.assertEqual(before, 1)
+        for i in range(2):
+            ev = make_event(self.ev.organizer, slug=f"extra-{i}")
+            EventDay.objects.create(
+                event=ev, date=ev.days.get().date + timedelta(days=1),
+                start_time=ev.days.get().start_time, duration_minutes=60,
+            )
+        cache.clear()
+        self.assertEqual(queries(), before)
 
     def test_organizer_list_is_capped_at_50(self):
         org = self.ev.organizer
