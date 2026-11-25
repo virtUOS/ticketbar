@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: Apache-2.0
+   Copyright 2026 Universität Osnabrück (virtUOS) */
+
+@import "@basicbar/ui/base.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
