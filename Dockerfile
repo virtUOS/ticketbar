@@ -7,6 +7,8 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 COPY frontend/ .
+# The build has two HTML entries (index.html, public.html) plus embed-resizer.js;
+# all of dist/ goes into the image and is served by Caddy.
 # Same-origin API in production: VITE_API_BASE_URL stays unset (api.ts → "").
 RUN npm run build
 

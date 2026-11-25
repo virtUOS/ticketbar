@@ -8,7 +8,7 @@
 #   docker compose -f docker-compose.prod.yml up -d
 #
 # Required env (in .env): PUBLIC_BASE_URL, DJANGO_SECRET_KEY, POSTGRES_PASSWORD,
-# DJANGO_ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS and the OIDC_* vars — see
+# DJANGO_ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, ACME_EMAIL and the OIDC_* vars — see
 # .env.prod.example. Variables marked `:?` make compose refuse to start when
 # they are missing, so a forgotten secret never silently falls back.
 
@@ -137,6 +137,11 @@ services:
       - media_data:/srv/media:ro
       - caddy_data:/data
       - caddy_config:/config
+    # The Caddyfile is configured entirely through these (see its header).
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL (Let's Encrypt expiry notices)}
+      TICKETBAR_FRAME_ANCESTORS: ${TICKETBAR_FRAME_ANCESTORS:-}
     depends_on:
       - app
 
