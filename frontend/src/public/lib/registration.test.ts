@@ -20,7 +20,7 @@ const base: MyRegistration = {
   email: "ada@example.org",
   companions: 0,
   companion_names: "",
-  answers: {},
+  answers: [],
   language: "de",
   event: {
     slug: "hoi-1",
@@ -55,6 +55,10 @@ describe("statusHeading", () => {
   it("an unconfirmed e-mail comes first", () => {
     expect(statusHeading(reg({ status: "waitlisted", email_unverified: true })).key).toBe("E-mail not confirmed");
   });
+  it("an unconfirmed e-mail does not matter once cancelled or declined", () => {
+    expect(statusHeading(reg({ status: "cancelled", email_unverified: true })).key).toBe("Cancelled");
+    expect(statusHeading(reg({ status: "rejected", email_unverified: true })).key).toBe("Declined");
+  });
   it("has German texts for all headings", () => {
     const d = de as Record<string, string>;
     for (const k of ["Confirmed", "Provisional", "Declined", "Cancelled", "Waiting list", "Waiting list (place {{n}})", "E-mail not confirmed"]) {
@@ -83,6 +87,11 @@ describe("actionsFor", () => {
   it("no online link without a URL", () => {
     expect(actionsFor(reg({ event: { ...base.event, online_url: "" } })).onlineLink).toBe(false);
   });
+  it("no verify button for cancelled or rejected registrations with unverified mail", () => {
+    for (const status of ["cancelled", "rejected"]) {
+      expect(actionsFor(reg({ status, email_unverified: true, can_cancel: false })).verify).toBe(false);
+    }
+  });
   it("cancel follows can_cancel", () => {
     expect(actionsFor(reg({ can_cancel: false })).cancel).toBe(false);
     expect(actionsFor(reg({ status: "cancelled", can_cancel: false }))).toEqual({
@@ -107,33 +116,20 @@ describe("formatAnswer", () => {
 describe("loadRegistration", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("only ever GETs, also for a ?verify=1 link (the URL is never part of loading)", async () => {
+  it("makes exactly one GET and never touches verify/cancel", async () => {
     const calls: { url: string; method: string }[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
         calls.push({ url: String(url), method: init?.method ?? "GET" });
-        const body = String(url).includes("/registrations/") ? base : { questions: [] };
-        return new Response(JSON.stringify(body), { status: 200 });
+        return new Response(JSON.stringify(base), { status: 200 });
       }),
     );
     const result = await loadRegistration("tok", "de");
-    expect(result.registration.status).toBe("confirmed");
-    expect(calls.length).toBeGreaterThan(0);
-    expect(calls.every((c) => c.method === "GET")).toBe(true);
-    expect(calls.some((c) => c.url.includes("/verify/") || c.url.includes("/cancel/"))).toBe(false);
-  });
-
-  it("maps question ids to labels; a failing event lookup only drops the labels", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) =>
-        String(url).includes("/registrations/")
-          ? new Response(JSON.stringify(base), { status: 200 })
-          : new Response("{}", { status: 500 }),
-      ),
-    );
-    expect((await loadRegistration("tok", "de")).labels).toEqual({});
+    expect(result.status).toBe("confirmed");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe("GET");
+    expect(calls[0].url).not.toMatch(/\/(verify|cancel)\//);
   });
 
   it("rejects with not_found for an unknown token", async () => {

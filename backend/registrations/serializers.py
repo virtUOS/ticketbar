@@ -12,7 +12,7 @@ from rest_framework import serializers
 
 from events.models import Event, Quota
 from registrations.engine.allocation import is_open
-from registrations.engine.status import ACTIVE, WAITLISTED
+from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
 from registrations.models import Registration
 from registrations.queries import waitlist_position
 from registrations.services import quota_states
@@ -151,16 +151,26 @@ def public_event(event, now=None):
     }
 
 
+def _labeled_answers(registration):
+    """Answers with their question labels (active language), in question order."""
+    answers = registration.answers or {}
+    return [
+        {"question_id": q.id, "label": q.label, "value": answers[str(q.id)]}
+        for q in registration.event.questions.all()
+        if str(q.id) in answers
+    ]
+
+
 def my_registration(registration, now=None):
     """The participant's "My registration" view (never includes the token)."""
     now = now or timezone.now()
     event = registration.event
     dt = serializers.DateTimeField()
     status = registration.status
+    unverified = event.require_email_verification and registration.email_verified_at is None
     return {
         "status": status,
-        "email_unverified": event.require_email_verification
-        and registration.email_verified_at is None,
+        "email_unverified": unverified,
         "waitlist_position": (
             waitlist_position(registration) if status == WAITLISTED else None
         ),
@@ -169,7 +179,7 @@ def my_registration(registration, now=None):
         "email": registration.email,
         "companions": registration.companions,
         "companion_names": registration.companion_names,
-        "answers": registration.answers,
+        "answers": _labeled_answers(registration),
         "language": registration.language,
         "event": {
             "slug": event.slug,
@@ -178,7 +188,8 @@ def my_registration(registration, now=None):
             "starts_at": dt.to_representation(event.starts_at),
             "ends_at": dt.to_representation(event.ends_at),
             **_venue_fields(event),
-            "online_url": event.online_url,
+            # Only for a confirmed, verified registration.
+            "online_url": event.online_url if status == CONFIRMED and not unverified else "",
             "contact_email": event.effective_contact_email(),
         },
     }

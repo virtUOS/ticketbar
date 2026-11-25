@@ -477,6 +477,7 @@ class MyRegistrationTests(ApiTestCase):
         self.ev.online_url = "https://meet.example.org/x"
         self.ev.save()
         r = reg(self.ev, email="anna@x.de", name="Anna", answers={})
+        verify(r)
         body = self.client.get(self.url(r)).json()
         self.assertEqual(body["status"], CONFIRMED)
         self.assertEqual(body["name"], "Anna")
@@ -492,6 +493,38 @@ class MyRegistrationTests(ApiTestCase):
         )
         self.assertNotIn("token", body)
         self.assertNotIn(r.token, self.client.get(self.url(r)).content.decode())
+
+    def test_online_url_only_when_confirmed_and_verified(self):
+        self.ev.online_url = "https://meet.example.org/x"
+        self.ev.save()
+        r = reg(self.ev, email="o@x.de")
+        body = self.client.get(self.url(r)).json()
+        self.assertTrue(body["email_unverified"])
+        self.assertEqual(body["event"]["online_url"], "")
+        verify(r)
+        self.assertEqual(
+            self.client.get(self.url(r)).json()["event"]["online_url"],
+            "https://meet.example.org/x",
+        )
+        cancel(r)
+        self.assertEqual(self.client.get(self.url(r)).json()["event"]["online_url"], "")
+
+    def test_answers_come_with_labels_in_question_order(self):
+        q2 = Question.objects.create(
+            event=self.ev, position=2, label="Vegetarisch?", kind="bool"
+        )
+        q1 = Question.objects.create(
+            event=self.ev, position=1, label="Haus", kind="choice", options=["A", "B"]
+        )
+        Question.objects.create(event=self.ev, position=3, label="Frei", kind="text")
+        r = reg(self.ev, email="q@x.de", answers={str(q2.id): True, str(q1.id): "B"})
+        self.assertEqual(
+            self.client.get(self.url(r)).json()["answers"],
+            [
+                {"question_id": q1.id, "label": "Haus", "value": "B"},
+                {"question_id": q2.id, "label": "Vegetarisch?", "value": True},
+            ],
+        )
 
     def test_waitlist_position_counts_only_eligible_same_quota(self):
         self.quota.seats = 0

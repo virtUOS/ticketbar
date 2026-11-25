@@ -4,9 +4,9 @@
 /** "My registration": response type, loading and the pure view rules.
  *  Loading only ever GETs; verifying and cancelling are separate, explicit
  *  POSTs (`api.verify` / `api.cancel`) started by a click, never by this file. */
-import { getEvent, getRegistration } from "../api";
+import { getRegistration } from "../api";
 import type { Lang, TFn, Vars } from "../i18n";
-import type { AnswerValue, PublicEvent } from "./form";
+import type { AnswerValue } from "./form";
 
 export type MyRegistration = {
   status: string;
@@ -18,8 +18,8 @@ export type MyRegistration = {
   email: string;
   companions: number;
   companion_names: string;
-  /** Keyed by question id (as string). */
-  answers: Record<string, AnswerValue>;
+  /** With labels, in question order. */
+  answers: { question_id: number; label: string; value: AnswerValue }[];
   language: string;
   event: {
     slug: string;
@@ -36,26 +36,16 @@ export type MyRegistration = {
   };
 };
 
-export type Loaded = { registration: MyRegistration; labels: Record<string, string> };
+/** One GET; verifying and cancelling are never triggered from here. */
+export const loadRegistration = (token: string, lang: Lang) => getRegistration<MyRegistration>(token, lang);
 
-/** The registration plus the question labels (answers only carry ids; the
- *  labels come from the public event). Both are GETs; a failing label lookup
- *  only means the answers are shown without labels. */
-export async function loadRegistration(token: string, lang: Lang): Promise<Loaded> {
-  const registration = await getRegistration<MyRegistration>(token, lang);
-  let labels: Record<string, string> = {};
-  try {
-    const event = await getEvent<PublicEvent>(registration.event.slug, lang);
-    labels = Object.fromEntries(event.questions.map((q) => [String(q.id), q.label]));
-  } catch {
-    // Keep the registration usable without labels.
-  }
-  return { registration, labels };
-}
+/** Statuses in which an unconfirmed e-mail address still matters. */
+const LIVE = ["pending", "confirmed", "waitlisted"];
+export const mailUnverified = (reg: MyRegistration) => reg.email_unverified && LIVE.includes(reg.status);
 
 /** Headline of the status (names as in spec §6.3). */
 export function statusHeading(reg: MyRegistration): { key: string; vars?: Vars } {
-  if (reg.email_unverified) return { key: "E-mail not confirmed" };
+  if (mailUnverified(reg)) return { key: "E-mail not confirmed" };
   switch (reg.status) {
     case "confirmed":
       return { key: "Confirmed" };
@@ -76,7 +66,7 @@ export function statusHeading(reg: MyRegistration): { key: string; vars?: Vars }
 export function actionsFor(reg: MyRegistration) {
   const confirmed = reg.status === "confirmed" && !reg.email_unverified;
   return {
-    verify: reg.email_unverified,
+    verify: mailUnverified(reg),
     calendar: confirmed,
     onlineLink: confirmed && reg.event.online_url !== "",
     cancel: reg.can_cancel,

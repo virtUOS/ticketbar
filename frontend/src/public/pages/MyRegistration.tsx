@@ -8,7 +8,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
 import { formatEventWhen } from "../lib/format";
-import { actionsFor, formatAnswer, loadRegistration, statusHeading, type MyRegistration } from "../lib/registration";
+import { actionsFor, formatAnswer, loadRegistration, mailUnverified, statusHeading, type MyRegistration } from "../lib/registration";
 
 const link = "text-brand-700 underline dark:text-brand-300";
 const primary = "rounded-md bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-60";
@@ -37,7 +37,6 @@ export function MyRegistrationPage({ token }: { token: string }) {
   useNoIndex();
 
   const [reg, setReg] = useState<MyRegistration | null>(null);
-  const [labels, setLabels] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [action, setAction] = useState<"verify" | "cancel" | null>(null);
@@ -55,8 +54,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
     loadRegistration(token, lang).then(
       (data) => {
         if (!alive) return;
-        setReg(data.registration);
-        setLabels(data.labels);
+        setReg(data);
         setLoadError(null);
       },
       (err: unknown) => {
@@ -80,7 +78,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
   useEffect(() => {
     if (!reg || focused.current) return;
     focused.current = true;
-    if (wantsVerify && reg.email_unverified) verifyRef.current?.focus();
+    if (wantsVerify && mailUnverified(reg)) verifyRef.current?.focus();
   }, [reg, wantsVerify]);
 
   const wrap = (children: ReactNode) => <PageLayout>{children}</PageLayout>;
@@ -141,7 +139,6 @@ export function MyRegistrationPage({ token }: { token: string }) {
       <dd>{value}</dd>
     </div>
   );
-  const answers = Object.entries(reg.answers);
 
   const verifyBlock = actions.verify && (
     <section
@@ -179,7 +176,15 @@ export function MyRegistrationPage({ token }: { token: string }) {
           {actionError.text}
         </p>
       )}
-      {reg.status === "waitlisted" && !reg.email_unverified && (
+      {reg.status === "cancelled" && reg.email_unverified && (
+        <p className="mt-3">
+          {t("This registration was never confirmed and is no longer valid.")}{" "}
+          <a href={`/e/${encodeURIComponent(ev.slug)}?lang=${lang}`} className={link}>
+            {t("Register again")}
+          </a>
+        </p>
+      )}
+      {reg.status === "waitlisted" && !mailUnverified(reg) && (
         <p className="mt-2">{t("You will be notified by e-mail if a place becomes free.")}</p>
       )}
 
@@ -235,9 +240,12 @@ export function MyRegistrationPage({ token }: { token: string }) {
                 {reg.companion_names && <span className="block whitespace-pre-line">{reg.companion_names}</span>}
               </>,
             )}
-          {answers.map(([id, value]) =>
-            row(labels[id] ?? t("Your answer"), <span className="whitespace-pre-line">{formatAnswer(value, t)}</span>),
-          )}
+          {reg.answers.map((a) => (
+            <div key={a.question_id} className="sm:flex sm:gap-3">
+              <dt className="font-semibold sm:w-40 sm:shrink-0">{a.label}</dt>
+              <dd className="whitespace-pre-line">{formatAnswer(a.value, t)}</dd>
+            </div>
+          ))}
         </dl>
       </section>
 
