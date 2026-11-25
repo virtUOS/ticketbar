@@ -49,6 +49,47 @@ def quota_state(state, now):
     return "waitlist" if state.when_full == Quota.WhenFull.WAITLIST else "full"
 
 
+def event_state(event, quota_state_names, now):
+    """Public state of an event: open|waitlist|full|closed|not_yet.
+
+    ``quota_state_names`` are the quota_state() values of its public quotas.
+    """
+    if not event.is_open_for_registration(now):
+        return "closed"
+    names = set(quota_state_names)
+    for state in ("open", "waitlist", "full", "not_yet"):
+        if state in names:
+            return state
+    return "closed"
+
+
+def _public_quota_states(event, now):
+    names = dict(event.quotas.values_list("id", "name"))
+    return [
+        (names[s.id], quota_state(s, now))
+        for s in quota_states(event, lock=False)
+        if s.access == Quota.Access.PUBLIC
+    ]
+
+
+def _organizer(event):
+    return {"slug": event.organizer.slug, "name": event.organizer.name}
+
+
+def public_event_list_item(event, now):
+    states = _public_quota_states(event, now)
+    return {
+        "slug": event.slug,
+        "title": event.title,
+        "summary": event.summary,
+        "starts_at": serializers.DateTimeField().to_representation(event.starts_at),
+        "ends_at": serializers.DateTimeField().to_representation(event.ends_at),
+        "location_line": event.location_line(),
+        "registration_open": event.is_open_for_registration(now),
+        "state": event_state(event, [s for _, s in states], now),
+    }
+
+
 def _venue_fields(event):
     venue = event.venue if event.venue_id else None
     return {
@@ -62,14 +103,11 @@ def _venue_fields(event):
 def public_event(event, now=None):
     """Event data for the public registration page."""
     now = now or timezone.now()
-    names = dict(event.quotas.values_list("id", "name"))
-    quotas = [
-        {"name": names[s.id], "state": quota_state(s, now)}
-        for s in quota_states(event, lock=False)
-        if s.access == Quota.Access.PUBLIC
-    ]
+    states = _public_quota_states(event, now)
+    quotas = [{"name": n, "state": s} for n, s in states]
     return {
         "slug": event.slug,
+        "organizer": _organizer(event),
         "title": event.title,
         "summary": event.summary,
         "description": event.description,
@@ -80,6 +118,7 @@ def public_event(event, now=None):
         "max_companions": event.max_companions,
         "require_email_verification": event.require_email_verification,
         "registration_open": event.is_open_for_registration(now),
+        "state": event_state(event, [s for _, s in states], now),
         "questions": [
             {
                 "id": q.id,

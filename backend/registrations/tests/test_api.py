@@ -42,7 +42,108 @@ class ApiTestCase(TestCase):
         )
 
 
+class OrganizerListTests(ApiTestCase):
+    def url(self, slug=None, lang=None):
+        slug = slug or self.ev.organizer.slug
+        return f"/api/public/organizers/{slug}/events/" + (f"?lang={lang}" if lang else "")
+
+    def test_organizer_list_filters_and_orders(self):
+        org = self.ev.organizer
+        t = now()
+        later = make_event(org, slug="spaet", starts_at=t + timedelta(days=30),
+                           ends_at=t + timedelta(days=30, hours=1))
+        make_event(org, slug="entwurf", status=Event.Status.DRAFT)
+        make_event(org, slug="gesperrt", locked_by_admin=True)
+        make_event(org, slug="vorbei", starts_at=t - timedelta(days=2),
+                   ends_at=t - timedelta(days=1))
+        paused = make_event(org, slug="pausiert", status=Event.Status.PAUSED,
+                            starts_at=t + timedelta(days=1), ends_at=t + timedelta(days=1, hours=1))
+        make_event(slug="fremd")
+        body = self.client.get(self.url()).json()
+        self.assertEqual(body["organizer"], {"slug": org.slug, "name": org.name})
+        self.assertEqual(
+            [e["slug"] for e in body["events"]], ["pausiert", "sommerfest", "spaet"]
+        )
+        item = body["events"][0]
+        self.assertEqual(
+            set(item),
+            {"slug", "title", "summary", "starts_at", "ends_at", "location_line",
+             "registration_open", "state"},
+        )
+        self.assertEqual((item["registration_open"], item["state"]), (False, "closed"))
+        self.assertEqual(paused.slug, item["slug"])
+        self.assertEqual(later.slug, body["events"][2]["slug"])
+
+    def test_organizer_list_is_capped_at_50(self):
+        org = self.ev.organizer
+        for i in range(52):
+            make_event(org, slug=f"e{i}")
+        self.assertEqual(len(self.client.get(self.url()).json()["events"]), 50)
+
+    def test_organizer_list_state_values(self):
+        org = self.ev.organizer
+        t = now()
+
+        def ev(slug, quotas=(), **kw):
+            e = make_event(org, slug=slug, **kw)
+            e.quotas.all().delete()
+            for q in quotas:
+                make_quota(e, **q)
+            return e
+
+        ev("offen", [{"seats": 2}])
+        ev("warte", [{"seats": 0}])
+        ev("voll", [{"seats": 0, "when_full": Quota.WhenFull.CLOSED}])
+        ev("bald", [{"opens_at": t + timedelta(days=1)}])
+        ev("ohne", [])
+        ev("code", [{"access": Quota.Access.CODE}])
+        ev("zu", [{}], registration_closes_at=t - timedelta(hours=1))
+        ev("gemischt", [{"seats": 0, "when_full": Quota.WhenFull.CLOSED}, {"seats": 3}])
+        self.ev.delete()
+        states = {
+            e["slug"]: e["state"] for e in self.client.get(self.url(org.slug)).json()["events"]
+        }
+        self.assertEqual(
+            states,
+            {"offen": "open", "warte": "waitlist", "voll": "full", "bald": "not_yet",
+             "ohne": "closed", "code": "closed", "zu": "closed", "gemischt": "open"},
+        )
+
+    def test_unknown_organizer_404(self):
+        resp = self.client.get(self.url("gibt-es-nicht"))
+        self.assertEqual((resp.status_code, resp.json()), (404, {"code": "not_found"}))
+
+    def test_lang_fallback_when_english_empty(self):
+        Event.objects.filter(pk=self.ev.pk).update(
+            title_de="Sommerfest", title_en="", summary_de="Kurz", summary_en="Short"
+        )
+        item = self.client.get(self.url(lang="en")).json()["events"][0]
+        self.assertEqual((item["title"], item["summary"]), ("Sommerfest", "Short"))
+        detail = self.client.get("/api/public/events/sommerfest/?lang=en").json()
+        self.assertEqual(detail["title"], "Sommerfest")
+        Event.objects.filter(pk=self.ev.pk).update(title_en="Summer party")
+        item = self.client.get(self.url(lang="en")).json()["events"][0]
+        self.assertEqual(item["title"], "Summer party")
+
+
 class PublicEventTests(ApiTestCase):
+    def test_event_detail_has_description_and_organizer(self):
+        Event.objects.filter(pk=self.ev.pk).update(
+            description_de="<p>Hallo</p>", contact_email="x@example.org"
+        )
+        Question.objects.create(
+            event=self.ev, label="Menü", kind="select", options=["a", "b"]
+        )
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        org = self.ev.organizer
+        self.assertEqual(body["organizer"], {"slug": org.slug, "name": org.name})
+        self.assertEqual(body["description"], "<p>Hallo</p>")
+        self.assertEqual(body["contact_email"], "x@example.org")
+        self.assertEqual(body["state"], "open")
+        self.assertIn("require_email_verification", body)
+        self.assertIn("max_companions", body)
+        self.assertEqual(body["questions"][0]["options"], ["a", "b"])
+
     def test_public_event_hides_seat_numbers_and_code_quotas(self):
         make_quota(self.ev, name="Geheim", access=Quota.Access.CODE, seats=5)
         resp = self.client.get("/api/public/events/sommerfest/")
@@ -153,8 +254,12 @@ class CodeTests(ApiTestCase):
     def test_code_view_returns_event_title(self):
         q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
         (invite,) = generate(q, kind=InviteCode.Kind.SHARED)
-        resp = self.client.get(f"/api/public/codes/{invite.code}/?lang=en")
-        self.assertEqual(resp.json()["event_title"], self.ev.title_en or self.ev.title)
+        Event.objects.filter(pk=self.ev.pk).update(
+            title_de="Sommerfest", title_en="Summer party"
+        )
+        for lang, title in (("en", "Summer party"), ("de", "Sommerfest")):
+            resp = self.client.get(f"/api/public/codes/{invite.code}/?lang={lang}")
+            self.assertEqual(resp.json()["event_title"], title)
 
     def test_foreign_expired_code_reports_unknown(self):
         other = make_event(slug="anderes")

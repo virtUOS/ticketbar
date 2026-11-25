@@ -7,6 +7,7 @@ from django.urls import path
 from registrations import api
 
 urlpatterns = [
+    path("organizers/<slug:slug>/events/", api.OrganizerEventsView.as_view()),
     path("events/<slug:slug>/", api.PublicEventView.as_view()),
     path("events/<slug:slug>/registrations/", api.RegisterView.as_view()),
     path("codes/<str:code>/", api.CodeView.as_view()),

@@ -21,6 +21,7 @@ from common.throttling import PublicReadThrottle, PublicWriteThrottle
 from events import codes
 from events.models import Event
 from mailing.ics import ICS_FILENAME, build_ics
+from organizers.models import Organizer
 from registrations import services
 from registrations.engine.status import CONFIRMED, PENDING
 from registrations.models import Registration
@@ -30,6 +31,7 @@ from registrations.serializers import (
     RegistrationInputSerializer,
     my_registration,
     public_event,
+    public_event_list_item,
 )
 
 CONFLICT_CODES = {"already_registered", "closed", "no_open_quota", "full_closed"}
@@ -89,6 +91,28 @@ class PublicEventView(_PublicView):
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         with translation.override(_request_language(request)):
             return Response(public_event(event))
+
+
+class OrganizerEventsView(_PublicView):
+    LIMIT = 50
+
+    def get(self, request, slug):
+        organizer = Organizer.objects.filter(slug=slug).first()
+        if organizer is None:
+            return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
+        now = timezone.now()
+        events = (
+            _public_events()
+            .filter(organizer=organizer, ends_at__gt=now)
+            .order_by("starts_at", "id")[: self.LIMIT]
+        )
+        with translation.override(_request_language(request)):
+            return Response(
+                {
+                    "organizer": {"slug": organizer.slug, "name": organizer.name},
+                    "events": [public_event_list_item(e, now) for e in events],
+                }
+            )
 
 
 class CodeView(_PublicView):
