@@ -457,8 +457,41 @@ class MultiDayTests(TestCase):
         self.assertEqual(len(events), 3)
         self.assertTrue(all(str(e["STATUS"]) == "CANCELLED" for e in events))
 
+    def test_ics_copied_event_cancels_removed_day(self):
+        from datetime import date, time
+
+        from accounts.testing import make_user
+        from events.schedule import set_days
+
+        src = make_event(require_email_verification=False)
+        days = [
+            {"date": date(2030, 6, 3 + i), "start_time": time(9, 0), "duration_minutes": 60}
+            for i in range(3)
+        ]
+        with transaction.atomic():
+            set_days(src, days)
+        actor = make_user()
+        copy = services.copy_event(src, actor=actor)
+        self.assertEqual(copy.ics_day_count, 0)  # bulk-created days
+        with transaction.atomic():
+            copy = type(copy).objects.select_for_update().get(pk=copy.pk)
+            set_days(copy, days[:2])
+        self.assertEqual(copy.ics_day_count, 3)
+        copy.status = copy.Status.PUBLISHED
+        copy.save()
+        self.register(copy, "a@x.de")
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(len(events), 3)
+        self.assertEqual(str(events[2]["UID"]), f"{copy.uuid}-3@tickets.example.org")
+        self.assertEqual(str(events[2]["STATUS"]), "CANCELLED")
+
     def test_details_lists_days(self):
-        ev = make_event(require_email_verification=False, location_text="Raum 1\nHinterhof")
+        # Fixed daytime: the expected same-day format must not depend on the clock.
+        start = datetime(2030, 6, 3, 10, 0, tzinfo=BERLIN)
+        ev = make_event(
+            require_email_verification=False, location_text="Raum 1\nHinterhof",
+            starts_at=start, ends_at=start + timedelta(hours=3),
+        )
         add_second_day(ev)
         self.register(ev, "a@x.de")
         body = mail.outbox[0].body

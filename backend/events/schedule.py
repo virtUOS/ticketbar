@@ -149,7 +149,7 @@ def set_days(event, days):
     starts_at, ends_at = event_bounds(days)
     bounds_changed = (event.starts_at, event.ends_at) != (starts_at, ends_at)
     event.starts_at, event.ends_at = starts_at, ends_at
-    event.ics_day_count = max(event.ics_day_count, len(new))
+    event.ics_day_count = max(event.ics_day_count, len(old), len(new))
     event.save()  # bumps ics_sequence itself when the bounds changed
     if not bounds_changed:
         Event.objects.filter(pk=event.pk).update(ics_sequence=F("ics_sequence") + 1)
