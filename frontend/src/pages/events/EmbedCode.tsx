@@ -3,14 +3,13 @@
 
 /** "Einbinden" card of the event overview: copyable HTML snippets for the
  *  TYPO3 editors (this event / all events of the organizer). */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Event } from "../../api/types";
+import { Toast, useToast } from "../../components/Toast";
 import { Button, Card, Segmented } from "../../components/ui";
 import { eventSnippet, organizerSnippet, type EmbedLang } from "../../lib/embedCode";
 import { localized } from "../../lib/i18nFields";
-
-const TOAST_MS = 2500;
 
 function Snippet({ id, label, code, onCopy }: { id: string; label: string; code: string; onCopy: (code: string) => void }) {
   const { t } = useTranslation();
@@ -27,12 +26,7 @@ function Snippet({ id, label, code, onCopy }: { id: string; label: string; code:
 export function EmbedCode({ event }: { event: Event }) {
   const { t } = useTranslation();
   const [lang, setLang] = useState<EmbedLang>("de");
-  const [toast, setToast] = useState("");
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), TOAST_MS);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+  const [toast, setToast] = useToast();
 
   const origin = window.location.origin;
   const title = localized(event.title_de, event.title_en, lang);
@@ -68,13 +62,7 @@ export function EmbedCode({ event }: { event: Event }) {
           {t("Open preview")}<span className="sr-only"> ({t("opens in a new tab")})</span>
         </a>
       </p>
-      <div aria-live="polite" className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
-        {toast && (
-          <p className="rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
-            {toast}
-          </p>
-        )}
-      </div>
+      <Toast message={toast} />
     </Card>
   );
 }
