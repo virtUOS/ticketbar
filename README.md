@@ -39,7 +39,7 @@ docker compose exec backend python manage.py test
 1. Als Systemadmin unter „Veranstalter“ einen Veranstalter anlegen und einen
    Veranstalter-Admin eintragen.
 2. Der Veranstalter-Admin legt unter „Einrichtung“ einen Ort und die Gruppenfreigaben fest.
-3. Ein freigegebener Benutzer wählt „Veranstaltungen“ → „Neu“, füllt Titel, Zeit, Ort und
+3. Ein freigegebener Benutzer wählt „Veranstaltungen“ → „Neu“, füllt Titel, Tage, Ort und
    Kontingente aus und veröffentlicht die Veranstaltung.
 4. Weitere Teammitglieder lädt man unter „Team“ per Link ein; der Link führt auf
    `/einladung/<token>`.
@@ -47,7 +47,28 @@ docker compose exec backend python manage.py test
 In der Entwicklung legt `python manage.py seed_demo` Demo-Daten an. `demo` und
 `admin-demo` müssen sich dafür einmal anmelden und der Befehl danach erneut laufen,
 damit sie als Team-Mitglied bzw. HOI-Admin eingetragen werden. Der Seed gibt
-die Demo-Links aus: `/e/design-thinking-basics` und `/embed?organizer=hoi`.
+die Demo-Links aus: `/e/design-thinking-basics`, `/e/design-sprint` (mehrtägig)
+und `/embed?organizer=hoi`.
+
+### Tage und Startzeiten
+
+Eine Veranstaltung hat **1 bis 14 Tage**. Jeder Tag hat ein Datum, eine Startzeit und
+eine Dauer; die Anmeldung gilt für alle Tage gemeinsam, es gibt also nur eine Anmeldung
+je Person.
+
+- **Startzeit:** Raster von 15 Minuten (:00, :15, :30, :45) zwischen 06:00 und 22:00 Uhr;
+  22:00 ist erlaubt, 22:15 nicht. Die Grenzen setzen `TICKETBAR_START_HOUR_MIN` und
+  `TICKETBAR_START_HOUR_MAX`.
+- **Dauer:** 15 Minuten bis 12 Stunden, in 15-Minuten-Schritten. Angegeben wird die Dauer,
+  das Ende ergibt sich daraus.
+- **Tage:** Datumsangaben müssen verschieden sein. `starts_at` und `ends_at` der
+  Veranstaltung ergeben sich aus den Tagen (erster Beginn bis letztes Ende).
+- **Bestehende Veranstaltungen** erhielten bei der Migration je einen Tag mit unveränderten
+  Zeiten. Die Regeln gelten erst, wenn Tage gespeichert werden.
+- **Kalender:** Die ICS-Datei enthält je Tag einen Eintrag. Der erste Tag behält die
+  bisherige UID, damit bestehende Kalendereinträge erhalten bleiben.
+- **Ergänzende Ortsangabe:** Mehrzeilig (bis 2000 Zeichen, Zeilenumbrüche bleiben
+  erhalten) und wird unterhalb des gewählten Ortes angezeigt.
 
 ## Produktion
 
@@ -125,6 +146,8 @@ Umgebungsvariablen (in `.env`, Standardwerte in Klammern):
 | `EMAIL_TIMEOUT` | SMTP-Timeout in Sekunden (`10`) |
 | `TICKETBAR_THROTTLE_WRITE` | Drossel für schreibende öffentliche Aufrufe je IP (`60/hour`) |
 | `TICKETBAR_THROTTLE_READ` | Drossel für lesende öffentliche Aufrufe je IP (`300/hour`) |
+| `TICKETBAR_START_HOUR_MIN` | früheste wählbare Startstunde für Veranstaltungstage (`6`) |
+| `TICKETBAR_START_HOUR_MAX` | späteste wählbare Startstunde; 22:00 ist erlaubt, 22:15 nicht (`22`) |
 | `NUM_PROXIES` | vertrauenswürdige Proxys vor dem App-Peer (`0`, siehe unten) |
 
 **Drosselung und Proxy:** Die Drosselung je IP setzt voraus, dass Caddy der
