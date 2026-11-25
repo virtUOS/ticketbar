@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  PublicError, calendarUrl, cancel, checkCode, getEvent, getRegistration,
+  listOrganizerEvents, register, verify,
+} from "./api";
+
+function mockFetch(status: number, body: unknown, raw = false) {
+  const fn = vi.fn(async () => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => {
+      if (raw) throw new Error("not json");
+      return body;
+    },
+  }));
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+const failure = (promise: Promise<unknown>) =>
+  promise.then(
+    () => { throw new Error("expected a rejection"); },
+    (e: unknown) => e as PublicError,
+  );
+
+describe("public api", () => {
+  it("always sends credentials: omit", async () => {
+    const fn = mockFetch(200, { slug: "x" });
+    await getEvent("x", "de");
+    await register("x", { name: "A" });
+    expect(fn).toHaveBeenCalledTimes(2);
+    for (const call of fn.mock.calls as unknown as [string, RequestInit][]) {
+      expect(call[1].credentials).toBe("omit");
+    }
+  });
+
+  it("builds the endpoint paths", async () => {
+    const fn = mockFetch(200, {});
+    await getEvent("a b", "en");
+    await listOrganizerEvents("org", "de");
+    await checkCode("C0DE");
+    await getRegistration("tok", "de");
+    await verify("tok", "en");
+    await cancel("tok", "de");
+    const calls = fn.mock.calls as unknown as [string, RequestInit][];
+    const urls = calls.map((c) => c[0].replace(/^https?:\/\/[^/]+/, ""));
+    expect(urls).toEqual([
+      "/api/public/events/a%20b/?lang=en",
+      "/api/public/organizers/org/events/?lang=de",
+      "/api/public/codes/C0DE/",
+      "/api/public/registrations/tok/?lang=de",
+      "/api/public/registrations/tok/verify/?lang=en",
+      "/api/public/registrations/tok/cancel/?lang=de",
+    ]);
+    expect(calls.map((c) => c[1].method ?? "GET")).toEqual(["GET", "GET", "GET", "GET", "POST", "POST"]);
+  });
+
+  it("posts the registration body as JSON", async () => {
+    const fn = mockFetch(201, { status: "pending" });
+    await register("x", { name: "A", email: "a@b.de" });
+    const call = (fn.mock.calls as unknown as [string, RequestInit][])[0];
+    expect(call[1].method).toBe("POST");
+    expect(JSON.parse(call[1].body as string)).toEqual({ name: "A", email: "a@b.de" });
+  });
+
+  it("throws PublicError with status and code", async () => {
+    mockFetch(409, { code: "already_registered" });
+    const err = await failure(register("x", {}));
+    expect(err).toBeInstanceOf(PublicError);
+    expect(err.status).toBe(409);
+    expect(err.code).toBe("already_registered");
+  });
+
+  it("carries retryAfter for throttled and fields for invalid", async () => {
+    mockFetch(429, { code: "throttled", retry_after: 42 });
+    const t = await failure(getEvent("x", "de"));
+    expect(t.retryAfter).toBe(42);
+    mockFetch(400, { code: "invalid", fields: { email: ["bad"] } });
+    const i = await failure(register("x", {}));
+    expect(i.fields).toEqual({ email: ["bad"] });
+  });
+
+  it("maps network failures and non-JSON bodies", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    expect(await failure(getEvent("x", "de"))).toMatchObject({ status: 0, code: "network" });
+    mockFetch(502, null, true);
+    expect(await failure(getEvent("x", "de"))).toMatchObject({ status: 502, code: "http_502" });
+  });
+
+  it("calendarUrl points at the ics endpoint", () => {
+    expect(calendarUrl("tok")).toMatch(/\/api\/public\/registrations\/tok\/calendar\.ics$/);
+  });
+});

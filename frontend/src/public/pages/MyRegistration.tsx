@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { PublicError, calendarUrl, cancel, verify } from "../api";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { PageLayout, useLang, useT } from "../layout";
+import { publicErrorText } from "../lib/errors";
+import { formatEventWhen } from "../lib/format";
+import { actionsFor, formatAnswer, loadRegistration, mailUnverified, statusHeading, type MyRegistration } from "../lib/registration";
+
+const link = "text-brand-700 underline dark:text-brand-300";
+const primary = "rounded-md bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-60";
+
+/** Personal pages must not be indexed; the tag lives only while this route is shown. */
+function useNoIndex() {
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex";
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
+}
+
+export function MyRegistrationRoute() {
+  const { token = "" } = useParams();
+  return <MyRegistrationPage token={token} />;
+}
+
+export function MyRegistrationPage({ token }: { token: string }) {
+  const t = useT();
+  const lang = useLang();
+  const [params] = useSearchParams();
+  const wantsVerify = params.get("verify") === "1";
+  useNoIndex();
+
+  const [reg, setReg] = useState<MyRegistration | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [action, setAction] = useState<"verify" | "cancel" | null>(null);
+  const [actionError, setActionError] = useState<{ code: string; text: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const verifyRef = useRef<HTMLElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const cancelTrigger = useRef<HTMLButtonElement>(null);
+  const focused = useRef(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const [errorTick, setErrorTick] = useState(0);
+
+  // After a failed action the error message takes the focus.
+  useEffect(() => {
+    if (errorTick > 0) errorRef.current?.focus();
+  }, [errorTick]);
+
+  // GET only. Re-fetched on language change; the old data stays meanwhile.
+  useEffect(() => {
+    let alive = true;
+    loadRegistration(token, lang).then(
+      (data) => {
+        if (!alive) return;
+        setReg(data);
+        setLoadError(null);
+      },
+      (err: unknown) => {
+        if (!alive) return;
+        if (err instanceof PublicError && err.code === "not_found") setMissing(true);
+        else setLoadError(publicErrorText(err instanceof PublicError ? err.code : "network", t, err instanceof PublicError ? err.retryAfter : undefined));
+      },
+    );
+    return () => {
+      alive = false;
+    };
+    // `t` changes with `lang` only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, lang]);
+
+  useEffect(() => {
+    document.title = `${t("My registration")} – ticketBAR`;
+  }, [t]);
+
+  // Focus once: the verify block for ?verify=1, otherwise nothing (the page starts at the top).
+  useEffect(() => {
+    if (!reg || focused.current) return;
+    focused.current = true;
+    if (wantsVerify && mailUnverified(reg)) verifyRef.current?.focus();
+  }, [reg, wantsVerify]);
+
+  const wrap = (children: ReactNode) => <PageLayout>{children}</PageLayout>;
+
+  if (missing) {
+    return wrap(
+      <>
+        <h1 className="text-2xl font-semibold">{t("This registration does not exist (any more)")}</h1>
+        <p className="mt-3">
+          {t("The link may be incorrect, or the data has been removed after the retention period.")}
+        </p>
+      </>,
+    );
+  }
+  if (!reg) {
+    return wrap(
+      loadError ? (
+        <>
+          <h1 className="text-2xl font-semibold">{t("My registration")}</h1>
+          <p role="alert" className="mt-3">{loadError}</p>
+        </>
+      ) : (
+        <p role="status">{t("Loading …")}</p>
+      ),
+    );
+  }
+
+  const actions = actionsFor(reg);
+  const heading = statusHeading(reg);
+  const ev = reg.event;
+
+  async function run(kind: "verify" | "cancel") {
+    setAction(kind);
+    setActionError(null);
+    try {
+      const next = await (kind === "verify" ? verify<MyRegistration>(token, lang) : cancel<MyRegistration>(token, lang));
+      setReg(next);
+      setNotice(
+        kind === "verify"
+          ? t("Thank you, your e-mail address is confirmed.")
+          : t("Your registration has been cancelled. Your place becomes available for others."),
+      );
+      setConfirmOpen(false);
+      // After the update the status block takes the focus (the trigger may be gone).
+      setTimeout(() => statusRef.current?.focus(), 0);
+    } catch (err) {
+      const code = err instanceof PublicError ? err.code : "network";
+      setActionError({ code, text: publicErrorText(code, t, err instanceof PublicError ? err.retryAfter : undefined) });
+      setConfirmOpen(false);
+      setErrorTick((n) => n + 1);
+    } finally {
+      setAction(null);
+    }
+  }
+
+  const row = (label: string, value: ReactNode) => (
+    <div className="sm:flex sm:gap-3">
+      <dt className="font-semibold sm:w-40 sm:shrink-0">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+
+  const verifyBlock = actions.verify && (
+    <section
+      ref={verifyRef}
+      tabIndex={-1}
+      aria-labelledby="verify-h"
+      className="mb-6 rounded-md border-2 border-brand-600 bg-brand-50 p-4 text-slate-900 dark:border-brand-400 dark:bg-slate-900 dark:text-slate-100"
+    >
+      <h2 id="verify-h" className="text-lg font-semibold">{t("Please confirm your e-mail address")}</h2>
+      <p className="mt-1">{t("Your registration only counts once you have confirmed your e-mail address.")}</p>
+      <button type="button" onClick={() => run("verify")} disabled={action !== null} className={`mt-3 ${primary}`}>
+        {action === "verify" ? t("Sending …") : t("Confirm registration")}
+      </button>
+      {actionError?.code === "expired" && (
+        <p role="alert" className="mt-3">
+          {t("The deadline for confirmation has expired. Please register again.")}{" "}
+          <a href={`/e/${encodeURIComponent(ev.slug)}?lang=${lang}`} className={link}>
+            {t("Register again")}
+          </a>
+        </p>
+      )}
+    </section>
+  );
+
+  return wrap(
+    <>
+      {verifyBlock}
+      <p className="text-sm text-slate-600 dark:text-slate-300">{t("My registration")}</p>
+      <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="mt-1">
+        <h1 className="text-3xl font-bold">{t(heading.key, heading.vars)}</h1>
+        {notice && <p className="mt-2 font-medium">{notice}</p>}
+      </div>
+      {actionError && actionError.code !== "expired" && (
+        <p ref={errorRef} tabIndex={-1} role="alert" className="mt-3 rounded-md border border-red-700 bg-red-50 p-3 text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-100">
+          {actionError.text}
+        </p>
+      )}
+      {reg.status === "cancelled" && reg.email_unverified && (
+        <p className="mt-3">
+          {t("This registration was never confirmed and is no longer valid.")}{" "}
+          <a href={`/e/${encodeURIComponent(ev.slug)}?lang=${lang}`} className={link}>
+            {t("Register again")}
+          </a>
+        </p>
+      )}
+      {reg.status === "waitlisted" && !mailUnverified(reg) && (
+        <p className="mt-2">{t("You will be notified by e-mail if a place becomes free.")}</p>
+      )}
+
+      <section aria-labelledby="event-h" className="mt-6">
+        <h2 id="event-h" className="text-xl font-semibold">{ev.title}</h2>
+        {ev.summary && <p className="mt-1 text-slate-600 dark:text-slate-300">{ev.summary}</p>}
+        <dl className="mt-3 space-y-2">
+          {row(t("Date"), formatEventWhen(ev, lang))}
+          {ev.location_line && row(t("Location"), ev.location_line)}
+          {ev.directions && row(t("Directions"), <span className="whitespace-pre-line">{ev.directions}</span>)}
+          {ev.accessibility && row(t("Accessibility"), <span className="whitespace-pre-line">{ev.accessibility}</span>)}
+          {ev.map_url &&
+            row(
+              t("Map"),
+              <a href={ev.map_url} target="_blank" rel="noopener" className={link}>
+                {t("Show on map")}
+                <span className="sr-only"> ({t("Opens in a new tab")})</span>
+              </a>,
+            )}
+          {actions.onlineLink &&
+            row(
+              t("Online"),
+              <a href={ev.online_url} target="_blank" rel="noopener" className={link}>
+                {t("Join online")}
+                <span className="sr-only"> ({t("Opens in a new tab")})</span>
+              </a>,
+            )}
+          {ev.contact_email &&
+            row(
+              t("Contact"),
+              <a href={`mailto:${ev.contact_email}`} className={link}>
+                {ev.contact_email}
+              </a>,
+            )}
+        </dl>
+        <p className="mt-3">
+          <a href={`/e/${encodeURIComponent(ev.slug)}?lang=${lang}`} className={link}>
+            {t("Event page")}
+          </a>
+        </p>
+      </section>
+
+      <section aria-labelledby="mine-h" className="mt-6">
+        <h2 id="mine-h" className="text-xl font-semibold">{t("Your details")}</h2>
+        <dl className="mt-3 space-y-2">
+          {row(t("Name"), reg.name)}
+          {row(t("E-mail"), reg.email)}
+          {reg.companions > 0 &&
+            row(
+              t("Companions"),
+              <>
+                {reg.companions}
+                {reg.companion_names && <span className="block whitespace-pre-line">{reg.companion_names}</span>}
+              </>,
+            )}
+          {reg.answers.map((a) => (
+            <div key={a.question_id} className="sm:flex sm:gap-3">
+              <dt className="font-semibold sm:w-40 sm:shrink-0">{a.label}</dt>
+              <dd className="whitespace-pre-line">{formatAnswer(a.value, t)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {(actions.calendar || actions.cancel) && (
+        <div className="mt-6 flex flex-wrap gap-3">
+          {actions.calendar && (
+            <a href={calendarUrl(token)} className={`inline-block ${primary}`}>
+              {t("Add to calendar")}
+            </a>
+          )}
+          {actions.cancel && (
+            <button
+              ref={cancelTrigger}
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={action !== null}
+              className="rounded-md border border-red-700 px-5 py-2.5 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-60 dark:border-red-400 dark:text-red-200 dark:hover:bg-red-950"
+            >
+              {t("Cancel registration")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {confirmOpen && (
+        <ConfirmDialog
+          title={t("Cancel registration?")}
+          confirmLabel={t("Yes, cancel registration")}
+          safeLabel={t("Do not cancel")}
+          busy={action === "cancel"}
+          onConfirm={() => run("cancel")}
+          onClose={() => {
+            if (action === "cancel") return;
+            setConfirmOpen(false);
+            cancelTrigger.current?.focus();
+          }}
+        >
+          <p>{t("Your place will be released for other people. This cannot be undone.")}</p>
+        </ConfirmDialog>
+      )}
+    </>,
+  );
+}

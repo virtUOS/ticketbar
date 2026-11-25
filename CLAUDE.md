@@ -16,6 +16,8 @@ docker compose exec frontend npx tsc -b                # Frontend-Typecheck
 docker compose exec frontend npm test                  # Frontend-Tests (vitest)
 docker compose exec frontend npm run check:dialogs     # Selbsttest: keine Browser-Dialoge
 docker compose exec backend sh -c "pip install -q ruff && ruff check ."  # Lint (wie CI, Config in backend/pyproject.toml)
+docker compose exec frontend npm run check:bundle     # Budget des öffentlichen Bundles (120 KiB gzip)
+scripts/check-caddy-headers.sh                         # Caddy-Header: nur /embed einbettbar (Host, braucht docker)
 docker compose exec backend python manage.py tick       # Hintergrundlauf (Prod: Host-Cron alle 5 Min.)
 docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJANGO_DEBUG=1, idempotent)
 ```
@@ -54,6 +56,10 @@ docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJ
 - Frontend (`frontend/src/`): `api/` (Client, Typen, `manage.ts`), `components/` (UI-Bausteine
   in `ui.tsx`, `ConfirmProvider`), `lib/` (reine Hilfsfunktionen mit Tests, `errors.ts`),
   `pages/` (Seiten je Bereich: `events/`, `setup/`, `admin/`), `session.ts` (whoami, Rollen).
+- Öffentliches Bundle: `frontend/public.html` + `src/public/` (eigenes i18n, kein Login). Import-Grenze:
+  nie aus `src/pages`, `src/components`, `src/api/manage.ts`, `src/session.ts` importieren (Test
+  erzwingt das); Budget 120 KiB gzip (`npm run check:bundle`). Fetch mit `credentials: "omit"`,
+  keine Tracker/externen Fonts. Nur `/embed` ist frameable (`TICKETBAR_FRAME_ANCESTORS`).
 - Fehler im UI immer über `errorText`/`errorMessage` (`lib/errors.ts`), nie rohe Codes.
 - Rückfragen per `useConfirm()` (Fokus auf „Abbrechen“); nie `window.confirm/alert/prompt`
   (prüft `npm run check:dialogs`).

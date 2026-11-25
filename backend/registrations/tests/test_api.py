@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils.dateparse import parse_datetime
 from django.utils.timezone import now
 from rest_framework.test import APIClient
 
@@ -42,7 +43,137 @@ class ApiTestCase(TestCase):
         )
 
 
+class OrganizerListTests(ApiTestCase):
+    def url(self, slug=None, lang=None):
+        slug = slug or self.ev.organizer.slug
+        return f"/api/public/organizers/{slug}/events/" + (f"?lang={lang}" if lang else "")
+
+    def test_organizer_list_filters_and_orders(self):
+        org = self.ev.organizer
+        t = now()
+        later = make_event(org, slug="spaet", starts_at=t + timedelta(days=30),
+                           ends_at=t + timedelta(days=30, hours=1))
+        make_event(org, slug="entwurf", status=Event.Status.DRAFT)
+        make_event(org, slug="gesperrt", locked_by_admin=True)
+        make_event(org, slug="vorbei", starts_at=t - timedelta(days=2),
+                   ends_at=t - timedelta(days=1))
+        paused = make_event(org, slug="pausiert", status=Event.Status.PAUSED,
+                            starts_at=t + timedelta(days=1), ends_at=t + timedelta(days=1, hours=1))
+        make_event(slug="fremd")
+        body = self.client.get(self.url()).json()
+        self.assertEqual(body["organizer"], {"slug": org.slug, "name": org.name})
+        self.assertEqual(
+            [e["slug"] for e in body["events"]], ["pausiert", "sommerfest", "spaet"]
+        )
+        item = body["events"][0]
+        self.assertEqual(
+            set(item),
+            {"slug", "title", "summary", "starts_at", "ends_at", "location_line",
+             "registration_open", "state", "opens_at"},
+        )
+        self.assertEqual((item["registration_open"], item["state"]), (False, "closed"))
+        self.assertEqual(paused.slug, item["slug"])
+        self.assertEqual(later.slug, body["events"][2]["slug"])
+
+    def test_organizer_list_is_capped_at_50(self):
+        org = self.ev.organizer
+        for i in range(52):
+            make_event(org, slug=f"e{i}")
+        self.assertEqual(len(self.client.get(self.url()).json()["events"]), 50)
+
+    def test_organizer_list_state_values(self):
+        org = self.ev.organizer
+        t = now()
+
+        def ev(slug, quotas=(), **kw):
+            e = make_event(org, slug=slug, **kw)
+            e.quotas.all().delete()
+            for q in quotas:
+                make_quota(e, **q)
+            return e
+
+        ev("offen", [{"seats": 2}])
+        ev("warte", [{"seats": 0}])
+        ev("voll", [{"seats": 0, "when_full": Quota.WhenFull.CLOSED}])
+        ev("bald", [{"opens_at": t + timedelta(days=1)}])
+        ev("ohne", [])
+        ev("code", [{"access": Quota.Access.CODE}])
+        ev("zu", [{}], registration_closes_at=t - timedelta(hours=1))
+        ev("gemischt", [{"seats": 0, "when_full": Quota.WhenFull.CLOSED}, {"seats": 3}])
+        self.ev.delete()
+        states = {
+            e["slug"]: e["state"] for e in self.client.get(self.url(org.slug)).json()["events"]
+        }
+        self.assertEqual(
+            states,
+            {"offen": "open", "warte": "waitlist", "voll": "full", "bald": "not_yet",
+             "ohne": "closed", "code": "closed", "zu": "closed", "gemischt": "open"},
+        )
+
+    def test_not_yet_variants_expose_opens_at(self):
+        org = self.ev.organizer
+        t = now()
+        window = t + timedelta(days=2)
+        quota_open = t + timedelta(days=3)
+        make_event(org, slug="fenster", registration_opens_at=window)
+        q = make_event(org, slug="quote")
+        q.quotas.all().delete()
+        make_quota(q, opens_at=quota_open)
+        make_quota(q, opens_at=quota_open + timedelta(days=1))
+        items = {
+            e["slug"]: e for e in self.client.get(self.url()).json()["events"]
+        }
+        self.assertEqual(items["fenster"]["state"], "not_yet")
+        self.assertEqual(items["quote"]["state"], "not_yet")
+        self.assertIsNone(items["sommerfest"]["opens_at"])
+        for slug, expected in (("fenster", window), ("quote", quota_open)):
+            self.assertEqual(
+                parse_datetime(items[slug]["opens_at"]), expected, slug
+            )
+            detail = self.client.get(f"/api/public/events/{slug}/").json()
+            self.assertEqual((detail["state"], detail["opens_at"]),
+                             ("not_yet", items[slug]["opens_at"]))
+        paused = make_event(
+            org, slug="p", status=Event.Status.PAUSED, registration_opens_at=window
+        )
+        detail = self.client.get(f"/api/public/events/{paused.slug}/").json()
+        self.assertEqual((detail["state"], detail["opens_at"]), ("closed", None))
+
+    def test_unknown_organizer_404(self):
+        resp = self.client.get(self.url("gibt-es-nicht"))
+        self.assertEqual((resp.status_code, resp.json()), (404, {"code": "not_found"}))
+
+    def test_lang_fallback_when_english_empty(self):
+        Event.objects.filter(pk=self.ev.pk).update(
+            title_de="Sommerfest", title_en="", summary_de="Kurz", summary_en="Short"
+        )
+        item = self.client.get(self.url(lang="en")).json()["events"][0]
+        self.assertEqual((item["title"], item["summary"]), ("Sommerfest", "Short"))
+        detail = self.client.get("/api/public/events/sommerfest/?lang=en").json()
+        self.assertEqual(detail["title"], "Sommerfest")
+        Event.objects.filter(pk=self.ev.pk).update(title_en="Summer party")
+        item = self.client.get(self.url(lang="en")).json()["events"][0]
+        self.assertEqual(item["title"], "Summer party")
+
+
 class PublicEventTests(ApiTestCase):
+    def test_event_detail_has_description_and_organizer(self):
+        Event.objects.filter(pk=self.ev.pk).update(
+            description_de="<p>Hallo</p>", contact_email="x@example.org"
+        )
+        Question.objects.create(
+            event=self.ev, label="Menü", kind="select", options=["a", "b"]
+        )
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        org = self.ev.organizer
+        self.assertEqual(body["organizer"], {"slug": org.slug, "name": org.name})
+        self.assertEqual(body["description"], "<p>Hallo</p>")
+        self.assertEqual(body["contact_email"], "x@example.org")
+        self.assertEqual(body["state"], "open")
+        self.assertIn("require_email_verification", body)
+        self.assertIn("max_companions", body)
+        self.assertEqual(body["questions"][0]["options"], ["a", "b"])
+
     def test_public_event_hides_seat_numbers_and_code_quotas(self):
         make_quota(self.ev, name="Geheim", access=Quota.Access.CODE, seats=5)
         resp = self.client.get("/api/public/events/sommerfest/")
@@ -141,7 +272,58 @@ class CodeTests(ApiTestCase):
         (invite,) = generate(q, kind=InviteCode.Kind.SHARED, max_uses=5)
         resp = self.client.get(f"/api/public/codes/{invite.code.lower()}/")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {"event_slug": "sommerfest", "quota_name": "Geheim"})
+        self.assertEqual(
+            resp.json(),
+            {
+                "event_slug": "sommerfest",
+                "event_title": self.ev.title,
+                "quota_name": "Geheim",
+                "registration_open": True,
+            },
+        )
+
+    def test_code_view_reports_event_level_registration_open(self):
+        q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
+        (invite,) = generate(q, kind=InviteCode.Kind.SHARED)
+        url = f"/api/public/codes/{invite.code}/"
+        self.assertTrue(self.client.get(url).json()["registration_open"])
+        self.ev.status = Event.Status.PAUSED
+        self.ev.save()
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.json()["registration_open"])
+
+    def test_code_view_returns_event_title(self):
+        q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
+        (invite,) = generate(q, kind=InviteCode.Kind.SHARED)
+        Event.objects.filter(pk=self.ev.pk).update(
+            title_de="Sommerfest", title_en="Summer party"
+        )
+        for lang, title in (("en", "Summer party"), ("de", "Sommerfest")):
+            resp = self.client.get(f"/api/public/codes/{invite.code}/?lang={lang}")
+            self.assertEqual(resp.json()["event_title"], title)
+
+    def test_foreign_expired_code_reports_unknown(self):
+        other = make_event(slug="anderes")
+        q = make_quota(other, name="Geheim", access=Quota.Access.CODE)
+        (expired,) = generate(
+            q, kind=InviteCode.Kind.SHARED, expires_at=now() - timedelta(minutes=1)
+        )
+        (used,) = generate(q, kind=InviteCode.Kind.PERSONAL)
+        InviteCode.objects.filter(pk=used.pk).update(uses=1)
+        for invite in (expired, used):
+            resp = self.post_registration(code=invite.code)
+            self.assertEqual(
+                (resp.status_code, resp.json()), (400, {"code": "code_unknown"})
+            )
+        # CodeView: a code of a non-public event is unknown, even when expired.
+        other.status = Event.Status.DRAFT
+        other.save()
+        for invite in (expired, used):
+            resp = self.client.get(f"/api/public/codes/{invite.code}/")
+            self.assertEqual(
+                (resp.status_code, resp.json()), (404, {"code": "code_unknown"})
+            )
 
     def test_code_errors(self):
         q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
@@ -247,9 +429,24 @@ class RegisterApiTests(ApiTestCase):
         resp = self.post_registration(website="http://spam.example")
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(
-            resp.json(), {"status": CONFIRMED, "email_verification_required": True}
+            resp.json(), {"status": PENDING, "email_verification_required": True}
         )
         self.assertEqual(Registration.objects.count(), 0)
+
+    def test_honeypot_reports_pending(self):
+        Event.objects.filter(pk=self.ev.pk).update(require_email_verification=False)
+        resp = self.post_registration(website="x")
+        self.assertEqual(
+            resp.json(), {"status": "pending", "email_verification_required": False}
+        )
+
+    def test_invalid_json_shape(self):
+        resp = self.client.post(
+            "/api/public/events/sommerfest/registrations/",
+            "{not json",
+            content_type="application/json",
+        )
+        self.assertEqual((resp.status_code, resp.json()), (400, {"code": "invalid_json"}))
 
     def test_post_without_csrf_token_works(self):
         # enforce_csrf_checks=True in setUp: the view must not require CSRF.
@@ -280,6 +477,7 @@ class MyRegistrationTests(ApiTestCase):
         self.ev.online_url = "https://meet.example.org/x"
         self.ev.save()
         r = reg(self.ev, email="anna@x.de", name="Anna", answers={})
+        verify(r)
         body = self.client.get(self.url(r)).json()
         self.assertEqual(body["status"], CONFIRMED)
         self.assertEqual(body["name"], "Anna")
@@ -295,6 +493,38 @@ class MyRegistrationTests(ApiTestCase):
         )
         self.assertNotIn("token", body)
         self.assertNotIn(r.token, self.client.get(self.url(r)).content.decode())
+
+    def test_online_url_only_when_confirmed_and_verified(self):
+        self.ev.online_url = "https://meet.example.org/x"
+        self.ev.save()
+        r = reg(self.ev, email="o@x.de")
+        body = self.client.get(self.url(r)).json()
+        self.assertTrue(body["email_unverified"])
+        self.assertEqual(body["event"]["online_url"], "")
+        verify(r)
+        self.assertEqual(
+            self.client.get(self.url(r)).json()["event"]["online_url"],
+            "https://meet.example.org/x",
+        )
+        cancel(r)
+        self.assertEqual(self.client.get(self.url(r)).json()["event"]["online_url"], "")
+
+    def test_answers_come_with_labels_in_question_order(self):
+        q2 = Question.objects.create(
+            event=self.ev, position=2, label="Vegetarisch?", kind="bool"
+        )
+        q1 = Question.objects.create(
+            event=self.ev, position=1, label="Haus", kind="choice", options=["A", "B"]
+        )
+        Question.objects.create(event=self.ev, position=3, label="Frei", kind="text")
+        r = reg(self.ev, email="q@x.de", answers={str(q2.id): True, str(q1.id): "B"})
+        self.assertEqual(
+            self.client.get(self.url(r)).json()["answers"],
+            [
+                {"question_id": q1.id, "label": "Haus", "value": "B"},
+                {"question_id": q2.id, "label": "Vegetarisch?", "value": True},
+            ],
+        )
 
     def test_waitlist_position_counts_only_eligible_same_quota(self):
         self.quota.seats = 0
@@ -317,6 +547,49 @@ class MyRegistrationTests(ApiTestCase):
         self.assertEqual(body["status"], WAITLISTED)
         self.assertEqual(body["waitlist_position"], 2)
         self.assertFalse(body["email_unverified"])
+
+    def test_waitlist_position_across_public_quotas(self):
+        self.quota.seats = 0
+        self.quota.save()
+        second = make_quota(self.ev, name="Zweite", seats=0)
+        Event.objects.filter(pk=self.ev.pk).update(require_email_verification=False)
+        t = now()
+        a = reg(self.ev, "a@x.de", now=t)
+        b = reg(self.ev, "b@x.de", now=t + timedelta(seconds=1))
+        c = reg(self.ev, "c@x.de", now=t + timedelta(seconds=2))
+        Registration.objects.filter(pk=b.pk).update(quota=second)
+        # Promotion order: first quota's waiters (a, c), then the second's (b).
+        positions = {
+            r: self.client.get(self.url(r)).json()["waitlist_position"] for r in (a, b, c)
+        }
+        self.assertEqual(
+            positions, {a: 1, c: 2, b: 3}
+        )
+
+    def test_unverified_has_no_position_and_no_ics(self):
+        self.quota.seats = 1
+        self.quota.save()
+        confirmed = reg(self.ev, "c@x.de")
+        waiting = reg(self.ev, "w@x.de")
+        self.assertEqual((confirmed.status, waiting.status), (CONFIRMED, WAITLISTED))
+        body = self.client.get(self.url(waiting)).json()
+        self.assertTrue(body["email_unverified"])
+        self.assertIsNone(body["waitlist_position"])
+        self.assertEqual(
+            self.client.get(self.url(confirmed, "calendar.ics")).status_code, 404
+        )
+        verify(confirmed)
+        self.assertEqual(
+            self.client.get(self.url(confirmed, "calendar.ics")).status_code, 200
+        )
+
+    def test_get_with_verify_param_changes_nothing(self):
+        r = reg(self.ev)
+        for suffix in ("", "verify/", "calendar.ics"):
+            self.client.get(self.url(r, suffix) + "?verify=1&cancel=1")
+        r.refresh_from_db()
+        self.assertIsNone(r.email_verified_at)
+        self.assertNotEqual(r.status, CANCELLED)
 
     def test_verify(self):
         r = reg(self.ev)
@@ -355,6 +628,7 @@ class MyRegistrationTests(ApiTestCase):
         self.quota.acceptance = Quota.Acceptance.AUTO
         self.quota.save()
         r = reg(self.ev)
+        verify(r)
         resp = self.client.get(self.url(r, "calendar.ics"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Type"], "text/calendar; charset=utf-8")
@@ -391,6 +665,18 @@ class ThrottleTests(TestCase):
             for _ in range(3)
         ]
         self.assertEqual(codes, [200, 200, 429])
+
+    @override_settings(TICKETBAR_THROTTLE_WRITE="1/hour")
+    def test_throttled_error_shape(self):
+        url = "/api/public/events/sommerfest/registrations/"
+        self.client.post(url, {"name": "A", "email": "a@x.de"}, format="json")
+        resp = self.client.post(url, {"name": "B", "email": "b@x.de"}, format="json")
+        self.assertEqual(resp.status_code, 429)
+        body = resp.json()
+        self.assertEqual(body["code"], "throttled")
+        self.assertIsInstance(body["retry_after"], int)
+        self.assertGreater(body["retry_after"], 0)
+        self.assertEqual(set(body), {"code", "retry_after"})
 
     def test_cache_key_hashes_ip(self):
         import hashlib

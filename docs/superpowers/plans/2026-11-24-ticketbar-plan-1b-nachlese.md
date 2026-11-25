@@ -44,6 +44,6 @@ Einrichtung).
   verschieben, `actor` in Lebenszyklus-Services protokollieren, `release_to`
   wird beim Löschen des Zielkontingents still geleert, Sammelcode ignoriert `emails`
   still, Team-Seite lädt nach Entfernen doppelt, `ResultList` mit `aria-live`-Zusammenfassung.
-- Aus 1a weiterhin offen für 1c: Meldung `already_registered` (Datenschutz-Entscheidung),
-  Code-Prüfung `code_unknown` für fremde Veranstaltungen, Wartelistenplatz über
-  Kontingente, Drosselung vs. Campus-NAT.
+- [x] Aus 1a weiterhin offen für 1c: Meldung `already_registered` (Datenschutz-Entscheidung:
+  bleibt 409), Code-Prüfung `code_unknown` für fremde Veranstaltungen, Wartelistenplatz über
+  Kontingente, Drosselung vs. Campus-NAT (Standard 60/Stunde).

@@ -3,7 +3,7 @@
 
 /** Invitation codes, per quota with access by code (part of the tab "Kontingente & Codes"):
  *  list, generate (shared or personal), send personal codes by e-mail, copy the link, withdraw. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link2 } from "lucide-react";
 import { createCodes, deleteCode, listCodes, sendCodes } from "../../api/manage";
@@ -12,6 +12,7 @@ import { useConfirm } from "../../components/ConfirmProvider";
 import { Dialog } from "../../components/Dialog";
 import { ResultList } from "../../components/ResultList";
 import { RowActions } from "../../components/RowActions";
+import { Toast, useToast } from "../../components/Toast";
 import {
   AddLabel, Badge, Button, Card, EmptyState, ErrorNote, Field, Segmented, Table, TextArea, TextInput,
 } from "../../components/ui";
@@ -24,7 +25,6 @@ import { useApi } from "../../lib/useApi";
 
 /** Same limit as the backend (`events/codes.MAX_COUNT`). */
 const MAX_COUNT = 500;
-const TOAST_MS = 2500;
 
 const sendable = (c: InviteCode) => c.kind === "personal" && !!c.email;
 const isExpired = (c: InviteCode) => c.expires_at !== null && new Date(c.expires_at).getTime() <= Date.now();
@@ -33,12 +33,7 @@ export function EventCodes({ eventId, quotas, readOnly }: { eventId: number; quo
   const { t } = useTranslation();
   const codeQuotas = quotas.filter((q) => q.access === "code");
   const { data, error, loading, reload } = useApi(() => listCodes(eventId), [eventId]);
-  const [toast, setToast] = useState("");
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), TOAST_MS);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+  const [toast, setToast] = useToast();
 
   const byQuota = useMemo(() => {
     const map = new Map<number, InviteCode[]>();
@@ -61,13 +56,7 @@ export function EventCodes({ eventId, quotas, readOnly }: { eventId: number; quo
         <QuotaCodes key={q.id} eventId={eventId} quota={q} codes={byQuota.get(q.id) ?? []}
                     readOnly={readOnly} onChanged={reload} onToast={setToast} />
       ))}
-      <div aria-live="polite" className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
-        {toast && (
-          <p className="rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
-            {toast}
-          </p>
-        )}
-      </div>
+      <Toast message={toast} />
     </section>
   );
 }

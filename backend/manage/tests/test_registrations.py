@@ -116,10 +116,10 @@ class ListTests(RegistrationSetup):
         self.assertEqual([r["email_unverified"] for r in res], [False, True, False, True, False])
         for registration in Registration.objects.select_related("event"):
             self.assertEqual(
-                waitlist_positions([registration])[registration.pk],
+                waitlist_positions([registration]).get(registration.pk),
                 waitlist_position(registration),
             )
-        self.assertEqual([r["waitlist_position"] for r in res], [1, 2, 2, 3, 3])
+        self.assertEqual([r["waitlist_position"] for r in res], [1, None, 2, None, 3])
         self.assertEqual(len(regs), 5)
 
     def test_list_query_count_is_constant(self):

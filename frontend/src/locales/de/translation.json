@@ -486,5 +486,21 @@
   "Sign in with university account": "Mit Uni-Konto anmelden",
   "Accept invitation": "Einladung annehmen",
   "Event: {{title}}": "Veranstaltung: {{title}}",
-  "Organizer: {{name}}": "Veranstalter: {{name}}"
+  "Organizer: {{name}}": "Veranstalter: {{name}}",
+  "Retention period (days)": "Löschfrist (Tage)",
+  "Personal data of an event is deleted this many days after it ends (30 to 3650). Only anonymous counts remain.": "Personendaten einer Veranstaltung werden so viele Tage nach ihrem Ende gelöscht (30 bis 3650). Es bleiben nur anonyme Zahlen.",
+  "Personal data was deleted on {{date}}. Only anonymous counts remain.": "Personendaten wurden am {{date}} gelöscht. Es bleiben nur anonyme Zahlen.",
+  "Privacy": "Datenschutz",
+  "Embed": "Einbinden",
+  "Paste this code as \"Plain HTML\" into the TYPO3 page. The registration form then appears directly on the page.": "Fügen Sie diesen Code in der TYPO3-Seite als „Reiner HTML-Code“ ein. Das Anmeldeformular erscheint dann direkt auf der Seite.",
+  "Language of the embedded page": "Sprache der eingebetteten Seite",
+  "This event": "Diese Veranstaltung",
+  "All events of {{name}}": "Alle Veranstaltungen von {{name}}",
+  "Visible only after publishing.": "Erst nach dem Veröffentlichen sichtbar.",
+  "Copy code": "Code kopieren",
+  "Code copied.": "Code kopiert.",
+  "Copying failed. Select the code and copy it manually.": "Kopieren fehlgeschlagen. Markieren Sie den Code und kopieren Sie ihn von Hand.",
+  "The operators must allow the TYPO3 domain for embedding first (TICKETBAR_FRAME_ANCESTORS); otherwise the browser blocks the frame.": "Der Betrieb muss die TYPO3-Domain zuvor fürs Einbetten freigeben (TICKETBAR_FRAME_ANCESTORS); sonst blockiert der Browser den Rahmen.",
+  "Open preview": "Vorschau öffnen",
+  "opens in a new tab": "öffnet in einem neuen Tab"
 }

@@ -67,6 +67,24 @@ class VerifyTests(Base):
         r.refresh_from_db()
         self.assertIsNone(r.email_verified_at)
 
+    def test_late_verify_expires_and_promotes(self):
+        ev, q = self.one_seat_event(require_email_verification=True)
+        t0 = now()
+        a = reg(ev, "a@x.de", now=t0)
+        b = reg(ev, "b@x.de", now=t0 + timedelta(minutes=1))
+        services.verify(b, now=t0 + timedelta(minutes=2))
+        self.assertEqual((a.status, b.status), (CONFIRMED, WAITLISTED))
+        with self.assertCode("expired"):
+            services.verify(a, now=t0 + timedelta(hours=25))
+        a.refresh_from_db()
+        b.refresh_from_db()
+        self.assertEqual(a.status, CANCELLED)  # persisted despite the error
+        self.assertIsNone(a.email_verified_at)
+        entry = a.timeline.last()
+        self.assertEqual((entry.kind, entry.data), ("expired", {"from": CONFIRMED}))
+        self.assertEqual(b.status, CONFIRMED)
+        self.assertEqual(services.expire_unverified(now=t0 + timedelta(hours=26)), 0)
+
     def test_verify_cancelled_not_verifiable(self):
         ev = make_event()
         r = reg(ev, "a@x.de")

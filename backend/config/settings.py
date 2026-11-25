@@ -237,7 +237,7 @@ TICKETBAR_PUBLIC_BASE_URL = os.environ.get(
 TICKETBAR_MAIL_FROM = os.environ.get("TICKETBAR_MAIL_FROM", "ticketbar@localhost")
 
 # Rate limits of the public registration API per client IP (DRF rate syntax).
-TICKETBAR_THROTTLE_WRITE = os.environ.get("TICKETBAR_THROTTLE_WRITE", "20/hour")
+TICKETBAR_THROTTLE_WRITE = os.environ.get("TICKETBAR_THROTTLE_WRITE", "60/hour")
 TICKETBAR_THROTTLE_READ = os.environ.get("TICKETBAR_THROTTLE_READ", "300/hour")
 
 # Outgoing mail (Django defaults when unset).

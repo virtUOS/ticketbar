@@ -37,11 +37,12 @@ export interface Organizer {
   name: string;
   contact_email: string;
   consent_label: string;
+  retention_days: number;
   is_admin: boolean;
 }
 export type OrganizerInput = Pick<Organizer, "slug" | "name"> &
-  Partial<Pick<Organizer, "contact_email" | "consent_label">>;
-export type OrganizerPatch = Partial<Pick<Organizer, "name" | "contact_email" | "consent_label">>;
+  Partial<Pick<Organizer, "contact_email" | "consent_label" | "retention_days">>;
+export type OrganizerPatch = Partial<Pick<Organizer, "name" | "contact_email" | "consent_label" | "retention_days">>;
 
 export interface OrganizerAdmin {
   user_id: number;
@@ -126,9 +127,10 @@ export interface Event {
   max_companions: number;
   promote_until_hours_before: number | null;
   contact_email: string;
+  personal_data_deleted_at: string | null;
   quotas: QuotaSummary[];
 }
-type EventReadOnly = "id" | "uuid" | "slug" | "organizer" | "status" | "locked_by_admin" | "ics_sequence" | "quotas";
+type EventReadOnly = "id" | "uuid" | "slug" | "organizer" | "status" | "locked_by_admin" | "ics_sequence" | "personal_data_deleted_at" | "quotas";
 export type EventPatch = Partial<Omit<Event, EventReadOnly>>;
 export type EventInput = EventPatch & {
   organizer: string;

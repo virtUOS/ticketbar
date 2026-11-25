@@ -12,7 +12,7 @@ from rest_framework import serializers
 
 from events.models import Event, Quota
 from registrations.engine.allocation import is_open
-from registrations.engine.status import ACTIVE, WAITLISTED
+from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
 from registrations.models import Registration
 from registrations.queries import waitlist_position
 from registrations.services import quota_states
@@ -49,6 +49,63 @@ def quota_state(state, now):
     return "waitlist" if state.when_full == Quota.WhenFull.WAITLIST else "full"
 
 
+def event_state(event, quota_infos, now):
+    """Public ``(state, opens_at)`` of an event: open|waitlist|full|closed|not_yet.
+
+    ``quota_infos`` are ``(quota_state, quota opens_at)`` of its public quotas.
+    ``opens_at`` is only set for ``not_yet``: the event's own window start if
+    it lies ahead, else the earliest opening of its public quotas.
+    """
+    if event.status != Event.Status.PUBLISHED or event.locked_by_admin:
+        return "closed", None
+    if (
+        event.registration_closes_at and now >= event.registration_closes_at
+    ) or now >= event.starts_at:
+        return "closed", None
+    if event.registration_opens_at and now < event.registration_opens_at:
+        return "not_yet", event.registration_opens_at
+    names = {n for n, _ in quota_infos}
+    for state in ("open", "waitlist", "full"):
+        if state in names:
+            return state, None
+    if "not_yet" in names:
+        return "not_yet", min(o for n, o in quota_infos if n == "not_yet")
+    return "closed", None
+
+
+def _iso(value):
+    return serializers.DateTimeField().to_representation(value) if value else None
+
+
+def _public_quota_states(event, now):
+    names = dict(event.quotas.values_list("id", "name"))
+    return [
+        (names[s.id], quota_state(s, now), s.opens_at)
+        for s in quota_states(event, lock=False)
+        if s.access == Quota.Access.PUBLIC
+    ]
+
+
+def _organizer(event):
+    return {"slug": event.organizer.slug, "name": event.organizer.name}
+
+
+def public_event_list_item(event, now):
+    states = _public_quota_states(event, now)
+    state, opens_at = event_state(event, [(st, o) for _, st, o in states], now)
+    return {
+        "slug": event.slug,
+        "title": event.title,
+        "summary": event.summary,
+        "starts_at": serializers.DateTimeField().to_representation(event.starts_at),
+        "ends_at": serializers.DateTimeField().to_representation(event.ends_at),
+        "location_line": event.location_line(),
+        "registration_open": event.is_open_for_registration(now),
+        "state": state,
+        "opens_at": _iso(opens_at),
+    }
+
+
 def _venue_fields(event):
     venue = event.venue if event.venue_id else None
     return {
@@ -62,14 +119,12 @@ def _venue_fields(event):
 def public_event(event, now=None):
     """Event data for the public registration page."""
     now = now or timezone.now()
-    names = dict(event.quotas.values_list("id", "name"))
-    quotas = [
-        {"name": names[s.id], "state": quota_state(s, now)}
-        for s in quota_states(event, lock=False)
-        if s.access == Quota.Access.PUBLIC
-    ]
+    states = _public_quota_states(event, now)
+    quotas = [{"name": n, "state": st} for n, st, _ in states]
+    state, opens_at = event_state(event, [(st, o) for _, st, o in states], now)
     return {
         "slug": event.slug,
+        "organizer": _organizer(event),
         "title": event.title,
         "summary": event.summary,
         "description": event.description,
@@ -80,6 +135,8 @@ def public_event(event, now=None):
         "max_companions": event.max_companions,
         "require_email_verification": event.require_email_verification,
         "registration_open": event.is_open_for_registration(now),
+        "state": state,
+        "opens_at": _iso(opens_at),
         "questions": [
             {
                 "id": q.id,
@@ -94,16 +151,26 @@ def public_event(event, now=None):
     }
 
 
+def _labeled_answers(registration):
+    """Answers with their question labels (active language), in question order."""
+    answers = registration.answers or {}
+    return [
+        {"question_id": q.id, "label": q.label, "value": answers[str(q.id)]}
+        for q in registration.event.questions.all()
+        if str(q.id) in answers
+    ]
+
+
 def my_registration(registration, now=None):
     """The participant's "My registration" view (never includes the token)."""
     now = now or timezone.now()
     event = registration.event
     dt = serializers.DateTimeField()
     status = registration.status
+    unverified = event.require_email_verification and registration.email_verified_at is None
     return {
         "status": status,
-        "email_unverified": event.require_email_verification
-        and registration.email_verified_at is None,
+        "email_unverified": unverified,
         "waitlist_position": (
             waitlist_position(registration) if status == WAITLISTED else None
         ),
@@ -112,7 +179,7 @@ def my_registration(registration, now=None):
         "email": registration.email,
         "companions": registration.companions,
         "companion_names": registration.companion_names,
-        "answers": registration.answers,
+        "answers": _labeled_answers(registration),
         "language": registration.language,
         "event": {
             "slug": event.slug,
@@ -121,7 +188,8 @@ def my_registration(registration, now=None):
             "starts_at": dt.to_representation(event.starts_at),
             "ends_at": dt.to_representation(event.ends_at),
             **_venue_fields(event),
-            "online_url": event.online_url,
+            # Only for a confirmed, verified registration.
+            "online_url": event.online_url if status == CONFIRMED and not unverified else "",
             "contact_email": event.effective_contact_email(),
         },
     }

@@ -7,19 +7,23 @@ No session authentication (hence no CSRF), throttled per hashed client IP.
 GET requests never change state: verifying and cancelling are POST-only, so
 link scanners following mail links cannot trigger them.
 """
-from django.http import HttpResponse
+import math
+
+from django.http import Http404, HttpResponse
 from django.utils import timezone, translation
+from rest_framework import exceptions
 from rest_framework import status as http
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.views import APIView
+from rest_framework.views import APIView, exception_handler
 
 from common.throttling import PublicReadThrottle, PublicWriteThrottle
 from events import codes
 from events.models import Event
 from mailing.ics import ICS_FILENAME, build_ics
+from organizers.models import Organizer
 from registrations import services
-from registrations.engine.status import CONFIRMED
+from registrations.engine.status import CONFIRMED, PENDING
 from registrations.models import Registration
 from registrations.serializers import (
     LANGUAGES,
@@ -27,6 +31,7 @@ from registrations.serializers import (
     RegistrationInputSerializer,
     my_registration,
     public_event,
+    public_event_list_item,
 )
 
 CONFLICT_CODES = {"already_registered", "closed", "no_open_quota", "full_closed"}
@@ -51,9 +56,27 @@ def _request_language(request):
     return lang if lang in LANGUAGES else "de"
 
 
+def public_exception_handler(exc, context):
+    """Uniform ``{"code": ...}`` error bodies for the public views only."""
+    response = exception_handler(exc, context)
+    if response is None:
+        return None
+    if isinstance(exc, exceptions.Throttled):
+        wait = exc.wait if exc.wait is not None else 1
+        response.data = {"code": "throttled", "retry_after": max(1, math.ceil(wait))}
+    elif isinstance(exc, exceptions.ParseError):
+        response.data = {"code": "invalid_json"}
+    elif isinstance(exc, (exceptions.NotFound, Http404)):
+        response.data = dict(NOT_FOUND)
+    return response
+
+
 class _PublicView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+
+    def get_exception_handler(self):
+        return public_exception_handler
 
     def get_throttles(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
@@ -70,16 +93,54 @@ class PublicEventView(_PublicView):
             return Response(public_event(event))
 
 
+class OrganizerEventsView(_PublicView):
+    LIMIT = 50
+
+    def get(self, request, slug):
+        organizer = Organizer.objects.filter(slug=slug).first()
+        if organizer is None:
+            return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
+        now = timezone.now()
+        events = (
+            _public_events()
+            .filter(organizer=organizer, ends_at__gt=now)
+            .order_by("starts_at", "id")[: self.LIMIT]
+        )
+        with translation.override(_request_language(request)):
+            return Response(
+                {
+                    "organizer": {"slug": organizer.slug, "name": organizer.name},
+                    "events": [public_event_list_item(e, now) for e in events],
+                }
+            )
+
+
 class CodeView(_PublicView):
     def get(self, request, code):
+        unknown = Response({"code": "code_unknown"}, status=http.HTTP_404_NOT_FOUND)
         try:
-            invite = codes.lookup(code, timezone.now())
-        except codes.CodeError as exc:
-            return Response({"code": f"code_{exc.reason}"}, status=http.HTTP_404_NOT_FOUND)
+            invite = codes.find(code)
+        except codes.CodeError:
+            return unknown
+        # Resolve the event first: a code of a non-public event reveals nothing.
         event = _public_events().filter(pk=invite.quota.event_id).first()
         if event is None:
-            return Response({"code": "code_unknown"}, status=http.HTTP_404_NOT_FOUND)
-        return Response({"event_slug": event.slug, "quota_name": invite.quota.name})
+            return unknown
+        try:
+            codes.check(invite, timezone.now())
+        except codes.CodeError as exc:
+            return Response({"code": f"code_{exc.reason}"}, status=http.HTTP_404_NOT_FOUND)
+        now = timezone.now()
+        with translation.override(_request_language(request)):
+            return Response(
+                {
+                    "event_slug": event.slug,
+                    "event_title": event.title,
+                    "quota_name": invite.quota.name,
+                    # Event level only: the public `state` ignores code quotas.
+                    "registration_open": event.is_open_for_registration(now),
+                }
+            )
 
 
 class RegisterView(_PublicView):
@@ -88,7 +149,7 @@ class RegisterView(_PublicView):
         if event is None:
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         accepted = {
-            "status": CONFIRMED,
+            "status": PENDING,
             "email_verification_required": event.require_email_verification,
         }
         data = request.data if isinstance(request.data, dict) else {}
@@ -168,7 +229,14 @@ class CancelView(_RegistrationView):
 class CalendarView(_PublicView):
     def get(self, request, token):
         registration = _registration(token)
-        if registration is None or registration.status != CONFIRMED:
+        if (
+            registration is None
+            or registration.status != CONFIRMED
+            or (
+                registration.event.require_email_verification
+                and registration.email_verified_at is None
+            )
+        ):
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         with translation.override(registration.language):
             ics = build_ics(registration)

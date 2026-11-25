@@ -140,11 +140,9 @@ def validate_answers(event, answers):
 
 def _lookup_code(event, code, email, now):
     try:
-        invite = codes.lookup(code, now)
+        invite = codes.lookup(code, now, event_id=event.pk)
     except codes.CodeError as exc:
         raise RegistrationError(f"code_{exc.reason}") from None
-    if invite.quota.event_id != event.pk:
-        raise RegistrationError("code_unknown")
     if invite.email and normalize_email(invite.email) != email:
         raise RegistrationError("code_email_mismatch")
     return invite
@@ -353,12 +351,20 @@ def verify(registration, now=None):
             raise RegistrationError("expired")
         if registration.status not in ACTIVE:
             raise RegistrationError("not_verifiable")
-        registration.email_verified_at = now
-        registration.save(update_fields=["email_verified_at"])
-        _add_timeline(registration, Kind.VERIFIED, {}, now)
-        _promote_locked(event, now)
-    registration.refresh_from_db()
-    return registration
+        window = timedelta(hours=event.verification_hours)
+        if event.require_email_verification and registration.created_at <= now - window:
+            # Late click before the next expiry run: expire it now, exactly
+            # like ``expire_unverified``. Raise only after the commit.
+            _expire_locked(registration, now)
+            _promote_locked(event, now)
+        else:
+            registration.email_verified_at = now
+            registration.save(update_fields=["email_verified_at"])
+            _add_timeline(registration, Kind.VERIFIED, {}, now)
+            _promote_locked(event, now)
+            registration.refresh_from_db()
+            return registration
+    raise RegistrationError("expired")
 
 
 def cancel(registration, *, by_participant=True, actor=None, now=None):
@@ -499,6 +505,13 @@ def release_quotas(now=None):
     return moved
 
 
+def _expire_locked(registration, now):
+    """Cancel an unverified registration whose window passed (event lock held)."""
+    data = {"from": registration.status}
+    _return_personal_code(registration, data)
+    _set_status(registration, CANCELLED, now, Kind.EXPIRED, data)
+
+
 def expire_unverified(now=None):
     """Cancel active registrations whose verification window has passed.
 
@@ -527,9 +540,7 @@ def expire_unverified(now=None):
                 .order_by("created_at", "id")
             )
             for registration in expired:
-                data = {"from": registration.status}
-                _return_personal_code(registration, data)
-                _set_status(registration, CANCELLED, now, Kind.EXPIRED, data)
+                _expire_locked(registration, now)
             count += len(expired)
             if expired:
                 _promote_locked(event, now)

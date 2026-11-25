@@ -46,7 +46,8 @@ docker compose exec backend python manage.py test
 
 In der Entwicklung legt `python manage.py seed_demo` Demo-Daten an. `demo` und
 `admin-demo` müssen sich dafür einmal anmelden und der Befehl danach erneut laufen,
-damit sie als Team-Mitglied bzw. HOI-Admin eingetragen werden.
+damit sie als Team-Mitglied bzw. HOI-Admin eingetragen werden. Der Seed gibt
+die Demo-Links aus: `/e/design-thinking-basics` und `/embed?organizer=hoi`.
 
 ## Produktion
 
@@ -57,7 +58,7 @@ SPA/Statics/Media direkt aus Volumes):
 
 ```bash
 cp .env.prod.example .env      # ausfüllen — Pflichtvariablen erzwingt compose
-# Caddyfile: Domain und ACME-Mail eintragen
+# .env: PUBLIC_BASE_URL, ACME_EMAIL, TICKETBAR_FRAME_ANCESTORS eintragen
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
@@ -66,6 +67,37 @@ wird auf dem Server per `up -d --build` aus dem Checkout gebaut.
 
 Die Settings verweigern den Start mit dem Entwicklungs-`SECRET_KEY`, sobald
 `DJANGO_DEBUG=0` ist.
+
+## Öffentliche Seiten und Einbettung
+
+Teilnehmende nutzen ein eigenes, schlankes Bundle (`frontend/public.html`,
+`src/public/`) ohne Anmeldung am Konto:
+
+- `/e/<slug>` – Veranstaltungsseite mit Anmeldeformular
+- `/r/<token>` – „Meine Anmeldung“ (Bestätigen, Absagen, Kalender); der Link steht nur in Mails
+- `/embed?event=<slug>` bzw. `/embed?organizer=<slug>` – einbettbare Ansicht
+- `/datenschutz`, `/barrierefreiheit` – Entwurfstexte aus `src/legal/content`
+  (vor Go-live rechtlich prüfen und anpassen)
+
+Nur `/embed` darf in fremden Seiten per iframe erscheinen. Die erlaubten
+Einbettungsquellen setzt `TICKETBAR_FRAME_ANCESTORS` (Caddy-Header
+`frame-ancestors`); alle anderen Pfade sind nicht einbettbar. Prüfung:
+`scripts/check-caddy-headers.sh`. Einbettungscode, Größenanpassung
+(`embed-resizer.js`) und Freigabe stehen in [docs/embedding.md](docs/embedding.md),
+Caddy-Variablen (`PUBLIC_BASE_URL`, `ACME_EMAIL`) in
+[docs/deployment.md](docs/deployment.md). Die Seiten laden keine externen
+Schriften oder Skripte und setzen keine Tracker.
+
+## Datenschutz / Löschfristen
+
+Personendaten einer Veranstaltung (Anmeldungen samt Verlauf und Mails,
+Team-Einladungen, E-Mail-Adressen an Einladungscodes) werden
+`retention_days` Tage nach Veranstaltungsende gelöscht. Die Frist
+(Standard 180, erlaubt 30 bis 3650) pflegen die Veranstalter-Admins am
+Veranstalter. Vor dem Löschen schreibt `registrations/retention.py` einen
+anonymen Zahlen-Snapshot (`EventStats`); den Lauf übernimmt der Schritt
+`retention` von `manage.py tick`. Die Teilnehmerliste zeigt danach einen
+Hinweis mit dem Löschdatum.
 
 ## Betrieb
 
@@ -91,7 +123,7 @@ Umgebungsvariablen (in `.env`, Standardwerte in Klammern):
 | `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | SMTP-Zugang (leer) |
 | `EMAIL_USE_TLS`, `EMAIL_USE_SSL` | `1` aktiviert STARTTLS bzw. SSL (`0`) |
 | `EMAIL_TIMEOUT` | SMTP-Timeout in Sekunden (`10`) |
-| `TICKETBAR_THROTTLE_WRITE` | Drossel für schreibende öffentliche Aufrufe je IP (`20/hour`) |
+| `TICKETBAR_THROTTLE_WRITE` | Drossel für schreibende öffentliche Aufrufe je IP (`60/hour`) |
 | `TICKETBAR_THROTTLE_READ` | Drossel für lesende öffentliche Aufrufe je IP (`300/hour`) |
 | `NUM_PROXIES` | vertrauenswürdige Proxys vor dem App-Peer (`0`, siehe unten) |
 

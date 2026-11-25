@@ -100,6 +100,17 @@ export default function App() {
           <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
             <Outlet />
           </main>
+          <footer className="border-t border-slate-100 dark:border-slate-900">
+            <div className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-2 px-4 py-4 text-sm">
+              {/* Plain links: the public pages are a separate bundle (full page load). */}
+              <a href="/datenschutz" className="underline underline-offset-2 hover:text-brand-700">
+                {t("Privacy")}
+              </a>
+              <a href="/barrierefreiheit" className="underline underline-offset-2 hover:text-brand-700">
+                {t("Accessibility")}
+              </a>
+            </div>
+          </footer>
         </div>
       </ConfirmProvider>
     </SessionContext.Provider>
