@@ -3,6 +3,7 @@
 
 from datetime import timedelta
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -72,7 +73,14 @@ class PurgeTests(TestCase):
         SentMail.objects.create(
             key="tl:1", registration=self.r1, recipient="a@x.de", subject="s", body_text="b"
         )
-        TeamInvitation.objects.create(event=self.event, email="t@x.de")
+        self.invitation = TeamInvitation.objects.create(event=self.event, email="t@x.de")
+        for key in (
+            f"invite-code:{self.invite.pk}",
+            f"invite-code:{self.invite.pk}:1",
+            f"team-invite:{self.invitation.pk}",
+            f"team-invite:{self.invitation.pk}:2",
+        ):
+            SentMail.objects.create(key=key, recipient="x@example.org", subject="s", body_text="b")
 
     def test_purge_writes_snapshot_then_deletes(self):
         stats = retention.purge_event(self.event, now=self.now)
@@ -100,11 +108,38 @@ class PurgeTests(TestCase):
         self.assertEqual(self.event.personal_data_deleted_at, self.now)
 
     def test_purge_removes_sent_mails_and_invitations_and_code_emails(self):
+        other = make_event()
+        other_code = InviteCode.objects.create(
+            quota=other.quotas.first(), code="ZZZZZZ", kind="personal", email="o@x.de"
+        )
+        other_inv = TeamInvitation.objects.create(event=other, email="o@x.de")
+        keep = [f"invite-code:{other_code.pk}", f"team-invite:{other_inv.pk}"]
+        for key in keep:
+            SentMail.objects.create(key=key, recipient="o@x.de", subject="s", body_text="b")
         retention.purge_event(self.event, now=self.now)
-        self.assertFalse(SentMail.objects.exists())
-        self.assertFalse(TeamInvitation.objects.exists())
+        self.assertEqual(sorted(SentMail.objects.values_list("key", flat=True)), sorted(keep))
+        self.assertFalse(TeamInvitation.objects.filter(event=self.event).exists())
         self.invite.refresh_from_db()
         self.assertEqual(self.invite.email, "")
+
+    def test_run_isolates_failures_per_event(self):
+        second = ended_event(200)
+        real = retention.purge_event
+
+        def flaky(event, *, now):
+            if event.pk == self.event.pk:
+                raise RuntimeError("boom")
+            return real(event, now=now)
+
+        with (
+            mock.patch("registrations.retention.purge_event", side_effect=flaky),
+            self.assertLogs("registrations.retention", "ERROR"),
+        ):
+            self.assertEqual(retention.run(self.now), 1)
+        second.refresh_from_db()
+        self.assertIsNotNone(second.personal_data_deleted_at)
+        self.event.refresh_from_db()
+        self.assertIsNone(self.event.personal_data_deleted_at)
 
     def test_run_counts_purged_events(self):
         self.assertEqual(retention.run(self.now), 1)
