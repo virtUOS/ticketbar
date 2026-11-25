@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+"""Days of an event: rules, derived bounds and ``set_days``."""
+from datetime import date, datetime, time, timedelta
+from typing import TypedDict
+
+from django.conf import settings
+from django.db.models import F
+from django.utils import timezone
+
+from events.models import Event, EventDay
+
+DayInput = TypedDict(
+    "DayInput", {"date": date, "start_time": time, "duration_minutes": int}
+)
+
+STEP_MINUTES = 15
+MAX_DURATION_MINUTES = 720
+MAX_DAYS = 14
+
+
+class ScheduleError(Exception):
+    def __init__(self, codes):
+        super().__init__(",".join(codes))
+        self.codes = list(codes)
+
+
+def limits():
+    return {
+        "start_hour_min": settings.TICKETBAR_START_HOUR_MIN,
+        "start_hour_max": settings.TICKETBAR_START_HOUR_MAX,
+        "step_minutes": STEP_MINUTES,
+        "max_duration_minutes": MAX_DURATION_MINUTES,
+        "max_days": MAX_DAYS,
+    }
+
+
+def validate_days(days):
+    """Return the error codes (empty = valid), each at most once."""
+    lim = limits()
+    codes = []
+
+    def add(code):
+        if code not in codes:
+            codes.append(code)
+
+    if not days:
+        add("required")
+    if len(days) > lim["max_days"]:
+        add("too_many")
+    dates = [d["date"] for d in days]
+    if len(set(dates)) != len(dates):
+        add("duplicate_date")
+    if any(d["start_time"].minute % STEP_MINUTES for d in days):
+        add("start_grid")
+    for d in days:
+        minutes = d["start_time"].hour * 60 + d["start_time"].minute
+        if (
+            minutes < lim["start_hour_min"] * 60
+            or minutes > lim["start_hour_max"] * 60
+        ):
+            add("start_hours")
+            break
+    if any(d["duration_minutes"] % STEP_MINUTES for d in days):
+        add("duration_grid")
+    if any(
+        not 0 < d["duration_minutes"] <= lim["max_duration_minutes"] for d in days
+    ):
+        add("duration_range")
+    return codes
+
+
+def day_bounds(day):
+    start = timezone.make_aware(
+        datetime.combine(day["date"], day["start_time"].replace(tzinfo=None)),
+        timezone.get_default_timezone(),
+    )
+    # Add the duration in UTC so DST changes do not shift the end.
+    end = (start + timedelta(minutes=day["duration_minutes"])).astimezone(
+        timezone.get_default_timezone()
+    )
+    return start, end
+
+
+def event_bounds(days):
+    bounds = [day_bounds(d) for d in days]
+    return min(b[0] for b in bounds), max(b[1] for b in bounds)
+
+
+def _as_tuples(days):
+    return sorted(
+        (d["date"], d["start_time"].replace(second=0, microsecond=0), d["duration_minutes"])
+        for d in days
+    )
+
+
+def set_days(event, days):
+    """Replace the event's days and derive ``starts_at``/``ends_at``.
+
+    Call inside an open transaction with the event row locked. Returns True if
+    the days changed."""
+    codes = validate_days(days)
+    if codes:
+        raise ScheduleError(codes)
+    old = [(d.date, d.start_time, d.duration_minutes) for d in event.days.all()]
+    new = _as_tuples(days)
+    if old == new:
+        return False
+    event.days.all().delete()
+    EventDay.objects.bulk_create(
+        EventDay(
+            event=event,
+            date=d,
+            start_time=t,
+            duration_minutes=m,
+        )
+        for d, t, m in new
+    )
+    starts_at, ends_at = event_bounds(days)
+    bounds_changed = (event.starts_at, event.ends_at) != (starts_at, ends_at)
+    event.starts_at, event.ends_at = starts_at, ends_at
+    event.save()  # bumps ics_sequence itself when the bounds changed
+    if not bounds_changed:
+        Event.objects.filter(pk=event.pk).update(ics_sequence=F("ics_sequence") + 1)
+        event.refresh_from_db(fields=["ics_sequence"])
+    return True

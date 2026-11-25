@@ -5,9 +5,9 @@
 import itertools
 from datetime import timedelta
 
-from django.utils.timezone import now
+from django.utils.timezone import localtime, now
 
-from events.models import Event, Quota
+from events.models import Event, EventDay, Quota
 from organizers.models import Organizer
 
 _counter = itertools.count(1)
@@ -38,6 +38,14 @@ def make_event(organizer=None, **overrides):
     }
     defaults.update(overrides)
     event = Event.objects.create(**defaults)
+    local = localtime(event.starts_at)
+    seconds = (event.ends_at - event.starts_at).total_seconds()
+    EventDay.objects.create(
+        event=event,
+        date=local.date(),
+        start_time=local.time().replace(second=0, microsecond=0),
+        duration_minutes=-(-int(seconds) // 60),
+    )
     make_quota(event)
     return event
 

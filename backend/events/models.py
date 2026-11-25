@@ -45,7 +45,7 @@ class Event(models.Model):
     venue = models.ForeignKey(
         Venue, on_delete=models.PROTECT, null=True, blank=True, related_name="events"
     )
-    location_text = models.CharField(max_length=300, blank=True)
+    location_text = models.TextField(max_length=2000, blank=True)
     online_url = models.URLField(blank=True)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.DRAFT
@@ -94,9 +94,12 @@ class Event(models.Model):
         return self.contact_email or self.organizer.contact_email
 
     def location_line(self):
+        parts = []
         if self.venue_id:
-            return self.venue.one_line()
-        return self.location_text
+            parts.append(self.venue.one_line())
+        if self.location_text:
+            parts.append(self.location_text)
+        return "\n".join(parts)
 
     def _description_fields(self):
         langs = getattr(settings, "MODELTRANSLATION_LANGUAGES", ())
@@ -134,6 +137,28 @@ class Event(models.Model):
                 )
         if bump:
             self.refresh_from_db(fields=["ics_sequence"])
+
+
+class EventDay(models.Model):
+    """One day of an event: date, start time (15-minute grid) and duration.
+    ``Event.starts_at``/``ends_at`` are derived from the days (see
+    ``events.schedule.set_days``)."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="days")
+    date = models.DateField()
+    start_time = models.TimeField()
+    duration_minutes = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "date"], name="eventday_unique_date"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.event} {self.date} {self.start_time:%H:%M}"
 
 
 class EventStats(models.Model):
