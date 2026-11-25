@@ -51,6 +51,27 @@ describe("startHeightReporting", () => {
   });
 });
 
+describe("hello handshake", () => {
+  it("reports again when the parent says hello, and ignores others", () => {
+    let handler: (e: unknown) => void = () => {};
+    vi.stubGlobal("window", {
+      addEventListener: (_: string, fn: (e: unknown) => void) => { handler = fn; },
+      removeEventListener() {},
+    });
+    const target = { postMessage: vi.fn() };
+    const root = { getBoundingClientRect: () => ({ height: 70 }) } as unknown as Element;
+    startHeightReporting(target, root);
+    roCallback();
+    expect(target.postMessage).toHaveBeenCalledTimes(1);
+    handler({ source: target, data: { type: "ticketbar:hello" } });
+    expect(target.postMessage).toHaveBeenCalledTimes(2);
+    handler({ source: {}, data: { type: "ticketbar:hello" } });
+    handler({ source: target, data: { type: "other" } });
+    handler({ source: target, data: null });
+    expect(target.postMessage).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("scrollParentTo", () => {
   it("asks the parent to scroll", () => {
     const target = { postMessage: vi.fn() };

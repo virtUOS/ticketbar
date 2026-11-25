@@ -14,7 +14,7 @@ import { formatDateTime, formatEventWhen } from "../lib/format";
 type Variant = "page" | "embed";
 type CodeState = { code: string; info: CodeInfo | null; error: string | null };
 
-/** Route wrapper: `/e/:slug`. The embed route (Task 8) renders `EventPage` directly. */
+/** Route wrapper: `/e/:slug`. The embed route renders `EventPage` through `EmbedPage`. */
 export function EventRoute() {
   const { slug = "" } = useParams();
   return <EventPage slug={slug} variant="page" />;
@@ -64,7 +64,8 @@ function Facts({ event }: { event: PublicEvent }) {
   );
 }
 
-export function EventPage({ slug, variant }: { slug: string; variant: Variant }) {
+/** `back` (embed only): a link shown above the title, e.g. back to the organizer list. */
+export function EventPage({ slug, variant, back }: { slug: string; variant: Variant; back?: ReactNode }) {
   const t = useT();
   const lang = useLang();
   const embed = variant === "embed";
@@ -122,8 +123,10 @@ export function EventPage({ slug, variant }: { slug: string; variant: Variant })
   }, [codeParam, slug]);
 
   useEffect(() => {
-    document.title = `${event?.title ?? t("Event")} – ticketBAR`;
-  }, [event?.title, t]);
+    document.title = embed
+      ? t("Registration: {{title}}", { title: event?.title ?? t("Event") })
+      : `${event?.title ?? t("Event")} – ticketBAR`;
+  }, [embed, event?.title, t]);
 
   const wrap = (children: ReactNode) =>
     embed ? <EmbedLayout>{children}</EmbedLayout> : <PageLayout organizer={event?.organizer.name}>{children}</PageLayout>;
@@ -172,6 +175,7 @@ export function EventPage({ slug, variant }: { slug: string; variant: Variant })
 
   return wrap(
     <>
+      {back}
       <h1 className="text-2xl font-semibold">{event.title}</h1>
       {event.summary && <p className="mt-1 text-slate-600 dark:text-slate-300">{event.summary}</p>}
       <Facts event={event} />

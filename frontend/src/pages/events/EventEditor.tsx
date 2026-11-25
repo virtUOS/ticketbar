@@ -23,6 +23,7 @@ import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from 
 import { eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { localized } from "../../lib/i18nFields";
 import { useApi } from "../../lib/useApi";
+import { EmbedCode } from "./EmbedCode";
 import { hasRole, useSession } from "../../session";
 
 // RichTextEditor is imported statically, never via React.lazy/Suspense: tiptap's
@@ -296,6 +297,7 @@ export function EventOverview() {
           <Button type="submit" variant="primary" disabled={!dirty || saving}>{t("Save")}</Button>
         </div>
       )}
+      <EmbedCode event={event} />
     </form>
   );
 }

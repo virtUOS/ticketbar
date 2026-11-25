@@ -103,5 +103,15 @@
   "Yes, cancel registration": "Ja, Anmeldung absagen",
   "Do not cancel": "Nicht absagen",
   "Your place will be released for other people. This cannot be undone.": "Ihr Platz wird für andere freigegeben. Das lässt sich nicht rückgängig machen.",
-  "This registration was never confirmed and is no longer valid.": "Diese Anmeldung wurde nicht bestätigt und gilt nicht mehr."
+  "This registration was never confirmed and is no longer valid.": "Diese Anmeldung wurde nicht bestätigt und gilt nicht mehr.",
+  "Registration open": "Anmeldung möglich",
+  "Fully booked": "Ausgebucht",
+  "Registration closed": "Anmeldung beendet",
+  "Events": "Veranstaltungen",
+  "Events: {{name}}": "Veranstaltungen: {{name}}",
+  "Registration: {{title}}": "Anmeldung: {{title}}",
+  "There are no upcoming events at the moment.": "Zurzeit gibt es keine kommenden Veranstaltungen.",
+  "Back to all events": "Zurück zu allen Veranstaltungen",
+  "Embedding ticketBAR": "ticketBAR einbetten",
+  "This page needs a parameter. You will find the finished embed code in the event editor, on the Overview tab, in the Embed card.": "Diese Seite braucht einen Parameter. Den fertigen Einbettungscode finden Sie im Veranstaltungseditor im Reiter Übersicht in der Karte Einbinden."
 }

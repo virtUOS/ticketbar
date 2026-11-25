@@ -103,11 +103,18 @@ export function PageLayout({ organizer, children }: { organizer?: string; childr
   );
 }
 
-/** Embed: no header, slim footer, links open in a new tab; reports its height. */
+/** Embed: no header, slim footer, links open in a new tab; reports its height.
+ *  Always the light theme with an explicit background: the host page's colours
+ *  are unknown, and an OS dark mode must not produce light text on white. */
 export function EmbedLayout({ children }: { children: ReactNode }) {
-  useEffect(() => startHeightReporting(), []);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove("dark");
+    root.style.colorScheme = "light";
+    return startHeightReporting();
+  }, []);
   return (
-    <div className="text-slate-900 dark:text-slate-100">
+    <div className="bg-white text-slate-900">
       <main id="main" tabIndex={-1} className="px-1 py-2">
         {children}
       </main>

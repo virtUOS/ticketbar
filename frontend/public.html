@@ -8,7 +8,9 @@
       // Pre-paint theme: follow the system setting (no stored preference on
       // public pages) — avoids a light flash before React runs.
       try {
-        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        // /embed is always light (host page colours are unknown).
+        var dark = !/^\/embed\/?$/.test(location.pathname) &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
         if (dark) document.documentElement.classList.add("dark");
         document.documentElement.style.colorScheme = dark ? "dark" : "light";
       } catch (e) {}
