@@ -10,6 +10,7 @@ import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
 import { formVisibility, type CodeInfo, type PublicEvent, type RegisterResult } from "../lib/form";
 import { formatDateTime, formatEventWhen } from "../lib/format";
+import { WhenList } from "../components/WhenList";
 
 type Variant = "page" | "embed";
 type CodeState = { code: string; info: CodeInfo | null; error: string | null };
@@ -39,8 +40,8 @@ function Facts({ event }: { event: PublicEvent }) {
   );
   return (
     <dl className="mt-3 space-y-2">
-      {row(t("Date"), formatEventWhen(event, lang))}
-      {event.location_line && row(t("Location"), event.location_line)}
+      {row(t("Date"), <WhenList lines={formatEventWhen(event, lang)} />)}
+      {event.location_line && row(t("Location"), <span className="whitespace-pre-line">{event.location_line}</span>)}
       {event.directions && row(t("Directions"), <span className="whitespace-pre-line">{event.directions}</span>)}
       {event.accessibility &&
         row(t("Accessibility"), <span className="whitespace-pre-line">{event.accessibility}</span>)}

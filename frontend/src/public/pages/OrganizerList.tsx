@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { PublicError, listOrganizerEvents } from "../api";
 import { EmbedLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
-import { formatDateTime, formatEventWhen } from "../lib/format";
+import { formatDateTime, formatEventShort } from "../lib/format";
 import type { EventState } from "../lib/form";
 
 type ListItem = {
@@ -15,6 +15,7 @@ type ListItem = {
   summary: string;
   starts_at: string;
   ends_at: string;
+  days?: { starts_at: string; ends_at: string }[];
   location_line: string;
   registration_open: boolean;
   state: EventState;
@@ -86,7 +87,7 @@ export function OrganizerList({ slug }: { slug: string }) {
           <ul className="mt-4 space-y-3">
             {data.events.map((item) => (
               <li key={item.slug} className="rounded-md border border-slate-300 p-3 focus-within:ring-2 focus-within:ring-brand-600">
-                <p className="text-sm text-slate-700">{formatEventWhen(item, lang)}</p>
+                <p className="text-sm text-slate-700">{formatEventShort(item, lang)}</p>
                 <h2 className="text-lg font-semibold">
                   <Link
                     to={`/embed?${new URLSearchParams({ event: item.slug, organizer: slug, lang })}`}
@@ -95,7 +96,7 @@ export function OrganizerList({ slug }: { slug: string }) {
                     {item.title}
                   </Link>
                 </h2>
-                {item.location_line && <p className="text-sm text-slate-700">{item.location_line}</p>}
+                {item.location_line && <p className="text-sm text-slate-700 whitespace-pre-line">{item.location_line}</p>}
                 {item.summary && <p className="mt-1">{item.summary}</p>}
                 <p className="mt-1 text-sm font-medium">
                   <StatusText item={item} />
