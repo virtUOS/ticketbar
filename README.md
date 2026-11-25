@@ -58,7 +58,7 @@ SPA/Statics/Media direkt aus Volumes):
 
 ```bash
 cp .env.prod.example .env      # ausfüllen — Pflichtvariablen erzwingt compose
-# Caddyfile: Domain und ACME-Mail eintragen
+# .env: PUBLIC_BASE_URL, ACME_EMAIL, TICKETBAR_FRAME_ANCESTORS eintragen
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 

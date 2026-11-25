@@ -25,6 +25,14 @@ ausschließlich über Umgebungsvariablen in `.env` konfiguriert
   Seiten einbinden.
 - Überall: `Referrer-Policy`, `X-Content-Type-Options`, HSTS (zunächst ein Tag).
 
+## Logs
+
+uvicorn läuft mit `--no-access-log`: Das Zugriffsprotokoll würde Client-IPs
+(`--proxy-headers`) und Pfade wie `/api/public/registrations/<token>/` mit dem
+Bearer-Token der Anmeldung festhalten. Das widerspräche der Datenschutzerklärung
+und würde Zugangslinks in Logs verteilen. Fehler der Anwendung werden weiter
+protokolliert; die Entwicklungsumgebung behält ihr Log.
+
 ## Header prüfen
 
 ```bash

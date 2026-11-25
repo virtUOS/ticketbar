@@ -107,6 +107,10 @@
 	handle @public {
 		header Content-Security-Policy "frame-ancestors 'none'"
 		header X-Frame-Options "DENY"
+		# Personal page behind a bearer-token link: never indexed or cached.
+		@mine path /r/*
+		header @mine X-Robots-Tag "noindex"
+		header @mine Cache-Control "no-store"
 		root * /srv/www
 		try_files {path} /public.html
 		file_server

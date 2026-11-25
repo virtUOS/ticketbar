@@ -73,10 +73,10 @@ export const register = <T = unknown>(slug: string, body: Record<string, unknown
   post(`/events/${enc(slug)}/registrations/`, body) as Promise<T>;
 export const getRegistration = <T = unknown>(token: string, lang: Lang) =>
   request<T>(`/registrations/${enc(token)}/?lang=${lang}`);
-export const verify = <T = unknown>(token: string) =>
-  post(`/registrations/${enc(token)}/verify/`) as Promise<T>;
-export const cancel = <T = unknown>(token: string) =>
-  post(`/registrations/${enc(token)}/cancel/`) as Promise<T>;
+export const verify = <T = unknown>(token: string, lang: Lang) =>
+  post(`/registrations/${enc(token)}/verify/?lang=${lang}`) as Promise<T>;
+export const cancel = <T = unknown>(token: string, lang: Lang) =>
+  post(`/registrations/${enc(token)}/cancel/?lang=${lang}`) as Promise<T>;
 
 /** Plain link (a GET that only reads); the browser downloads the .ics. */
 export const calendarUrl = (token: string) => `${PREFIX}/registrations/${enc(token)}/calendar.ics`;

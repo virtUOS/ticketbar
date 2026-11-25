@@ -95,7 +95,7 @@ export function QuestionField({
       <Group id={id} legend={question.label} required={question.required} error={error}>
         {question.options.map((option) => (
           <label key={option} className={choiceCls}>
-            <input type="radio" name={name} checked={value === option} onChange={() => onChange(option)} />
+            <input type="radio" name={name} value={option} checked={value === option} onChange={() => onChange(option)} />
             {option}
           </label>
         ))}
@@ -111,6 +111,7 @@ export function QuestionField({
           <label key={option} className={choiceCls}>
             <input
               type="checkbox"
+              value={option}
               checked={selected.includes(option)}
               onChange={(e) =>
                 onChange(e.target.checked ? [...selected, option] : selected.filter((o) => o !== option))

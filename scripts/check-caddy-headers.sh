@@ -66,6 +66,10 @@ for p in /e/x /r/x / /datenschutz /barrierefreiheit /irgendwas; do
   expect "$p" X-Frame-Options DENY
   common "$p"
 done
+expect /r/x X-Robots-Tag "noindex"
+expect /r/x Cache-Control "no-store"
+expect /e/x X-Robots-Tag ABSENT
+expect /e/x Cache-Control ABSENT
 expect /embed-resizer.js Cache-Control "public, max-age=3600"
 expect /embed-resizer.js Access-Control-Allow-Origin "*"
 expect /embed-resizer.js X-Frame-Options DENY

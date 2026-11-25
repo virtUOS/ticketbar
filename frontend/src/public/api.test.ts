@@ -45,8 +45,8 @@ describe("public api", () => {
     await listOrganizerEvents("org", "de");
     await checkCode("C0DE");
     await getRegistration("tok", "de");
-    await verify("tok");
-    await cancel("tok");
+    await verify("tok", "en");
+    await cancel("tok", "de");
     const calls = fn.mock.calls as unknown as [string, RequestInit][];
     const urls = calls.map((c) => c[0].replace(/^https?:\/\/[^/]+/, ""));
     expect(urls).toEqual([
@@ -54,8 +54,8 @@ describe("public api", () => {
       "/api/public/organizers/org/events/?lang=de",
       "/api/public/codes/C0DE/",
       "/api/public/registrations/tok/?lang=de",
-      "/api/public/registrations/tok/verify/",
-      "/api/public/registrations/tok/cancel/",
+      "/api/public/registrations/tok/verify/?lang=en",
+      "/api/public/registrations/tok/cancel/?lang=de",
     ]);
     expect(calls.map((c) => c[1].method ?? "GET")).toEqual(["GET", "GET", "GET", "GET", "POST", "POST"]);
   });

@@ -115,10 +115,10 @@ export function EmbedLayout({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div className="bg-white text-slate-900">
-      <main id="main" tabIndex={-1} className="px-1 py-2">
+      <main id="main" tabIndex={-1} className="px-3 py-3">
         {children}
       </main>
-      <footer className="flex flex-wrap gap-x-4 gap-y-1 px-1 pb-2 pt-1 text-xs">
+      <footer className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-3 pt-1 text-xs">
         <LegalLinks external />
       </footer>
     </div>

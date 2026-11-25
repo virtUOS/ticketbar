@@ -496,6 +496,7 @@
   "Language of the embedded page": "Sprache der eingebetteten Seite",
   "This event": "Diese Veranstaltung",
   "All events of {{name}}": "Alle Veranstaltungen von {{name}}",
+  "Visible only after publishing.": "Erst nach dem Veröffentlichen sichtbar.",
   "Copy code": "Code kopieren",
   "Code copied.": "Code kopiert.",
   "Copying failed. Select the code and copy it manually.": "Kopieren fehlgeschlagen. Markieren Sie den Code und kopieren Sie ihn von Hand.",

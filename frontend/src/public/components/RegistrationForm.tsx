@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { PublicError, register } from "../api";
 import { scrollParentTo } from "../embed";
 import { useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
+import { createSubmitGuard } from "../lib/submitGuard";
 import {
   buildBody,
   emptyValues,
@@ -40,6 +41,7 @@ export function RegistrationForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const guard = useMemo(createSubmitGuard, []);
   const summaryRef = useRef<HTMLDivElement>(null);
   const [summaryTick, setSummaryTick] = useState(0);
 
@@ -64,7 +66,7 @@ export function RegistrationForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || guard.pending) return;
     const found = validate(values, event);
     if (Object.keys(found).length > 0) {
       fail(t("Please check your entries."), Object.fromEntries(Object.entries(found).map(([k, m]) => [k, t(m)])));
@@ -74,8 +76,8 @@ export function RegistrationForm({
     setSummary(null);
     setErrors({});
     try {
-      const result = await register<RegisterResult>(event.slug, buildBody(values, event, lang));
-      onDone(result);
+      const outcome = await guard.run(() => register<RegisterResult>(event.slug, buildBody(values, event, lang)));
+      if (outcome.ran) onDone(outcome.value);
     } catch (err) {
       if (err instanceof PublicError && err.code === "invalid") {
         const mapped = fieldErrorsFromServer(err.fields);

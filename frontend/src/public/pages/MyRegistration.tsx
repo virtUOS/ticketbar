@@ -47,6 +47,13 @@ export function MyRegistrationPage({ token }: { token: string }) {
   const statusRef = useRef<HTMLDivElement>(null);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const focused = useRef(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const [errorTick, setErrorTick] = useState(0);
+
+  // After a failed action the error message takes the focus.
+  useEffect(() => {
+    if (errorTick > 0) errorRef.current?.focus();
+  }, [errorTick]);
 
   // GET only. Re-fetched on language change; the old data stays meanwhile.
   useEffect(() => {
@@ -114,7 +121,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
     setAction(kind);
     setActionError(null);
     try {
-      const next = await (kind === "verify" ? verify<MyRegistration>(token) : cancel<MyRegistration>(token));
+      const next = await (kind === "verify" ? verify<MyRegistration>(token, lang) : cancel<MyRegistration>(token, lang));
       setReg(next);
       setNotice(
         kind === "verify"
@@ -128,6 +135,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
       const code = err instanceof PublicError ? err.code : "network";
       setActionError({ code, text: publicErrorText(code, t, err instanceof PublicError ? err.retryAfter : undefined) });
       setConfirmOpen(false);
+      setErrorTick((n) => n + 1);
     } finally {
       setAction(null);
     }
@@ -172,7 +180,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
         {notice && <p className="mt-2 font-medium">{notice}</p>}
       </div>
       {actionError && actionError.code !== "expired" && (
-        <p role="alert" className="mt-3 rounded-md border border-red-700 bg-red-50 p-3 text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-100">
+        <p ref={errorRef} tabIndex={-1} role="alert" className="mt-3 rounded-md border border-red-700 bg-red-50 p-3 text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-100">
           {actionError.text}
         </p>
       )}
@@ -261,7 +269,8 @@ export function MyRegistrationPage({ token }: { token: string }) {
               ref={cancelTrigger}
               type="button"
               onClick={() => setConfirmOpen(true)}
-              className="rounded-md border border-red-700 px-5 py-2.5 font-semibold text-red-800 hover:bg-red-50 dark:border-red-400 dark:text-red-200 dark:hover:bg-red-950"
+              disabled={action !== null}
+              className="rounded-md border border-red-700 px-5 py-2.5 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-60 dark:border-red-400 dark:text-red-200 dark:hover:bg-red-950"
             >
               {t("Cancel registration")}
             </button>

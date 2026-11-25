@@ -48,6 +48,9 @@ export function EmbedCode({ event }: { event: Event }) {
       <p className="text-sm text-slate-600 dark:text-slate-300">
         {t("Paste this code as \"Plain HTML\" into the TYPO3 page. The registration form then appears directly on the page.")}
       </p>
+      {event.status !== "published" && (
+        <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{t("Visible only after publishing.")}</p>
+      )}
       <Segmented label={t("Language of the embedded page")} value={lang} onChange={setLang}
                  options={[{ value: "de", label: "Deutsch" }, { value: "en", label: "English" }]} />
       <Snippet id="embed-event" label={t("This event")} code={eventCode} onCopy={copy} />
