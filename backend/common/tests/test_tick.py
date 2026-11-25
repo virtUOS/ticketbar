@@ -92,9 +92,27 @@ class SeedDemoTests(TestCase):
 
         call_command("seed_demo", stdout=StringIO())
         first = counts()
-        self.assertEqual(first[2:], (1, 3, 1, 2))
+        self.assertEqual(first[2:], (2, 4, 1, 2))
         call_command("seed_demo", stdout=StringIO())
         self.assertEqual(counts(), first)
+
+    @override_settings(DEBUG=True)
+    def test_seed_demo_days(self):
+        call_command("seed_demo", stdout=StringIO())
+        call_command("seed_demo", stdout=StringIO())
+        single = Event.objects.get(slug="design-thinking-basics")
+        day = single.days.get()
+        self.assertEqual((day.start_time.hour, day.duration_minutes), (14, 180))
+        sprint = Event.objects.get(slug="design-sprint")
+        days = list(sprint.days.all())
+        self.assertEqual(len(days), 2)
+        self.assertEqual((days[1].date - days[0].date).days, 1)
+        self.assertEqual({(d.start_time.hour, d.duration_minutes) for d in days}, {(9, 450)})
+        self.assertEqual(sprint.status, Event.Status.PUBLISHED)
+        self.assertEqual(sprint.ics_sequence, 0)
+        self.assertEqual(
+            [q.seats for q in sprint.quotas.all()], [12]
+        )
 
     @override_settings(DEBUG=True)
     def test_seed_demo_adds_memberships_and_registrations_idempotently(self):
@@ -146,8 +164,8 @@ class SeedDemoTests(TestCase):
         self.assertEqual((venue.name_de, venue.name_en), ("House of Innovation",) * 2)
         question = Question.objects.get()
         self.assertEqual((question.label_de, question.label_en), ("Ernährung", "Dietary requirements"))
-        self.assertEqual(Event.objects.count(), 1)
-        self.assertEqual(Quota.objects.count(), 3)
+        self.assertEqual(Event.objects.count(), 2)
+        self.assertEqual(Quota.objects.count(), 4)
 
     @override_settings(DEBUG=True)
     def test_seed_demo_repairs_rows_seeded_only_in_english(self):
@@ -156,18 +174,18 @@ class SeedDemoTests(TestCase):
 
         call_command("seed_demo", stdout=StringIO())
         # The state the old seed left behind: German texts in the *_en columns.
-        Event.objects.update(
+        Event.objects.filter(slug="design-thinking-basics").update(
             title_de="", summary_de="", summary_en="Einführung in Design Thinking."
         )
         Venue.objects.update(name_de="")
         call_command("seed_demo", stdout=StringIO())
-        event = Event.objects.get()
+        event = Event.objects.get(slug="design-thinking-basics")
         self.assertEqual(event.title_de, "Design Thinking Basics")
         self.assertEqual(event.summary_de, "Einführung in Design Thinking.")
         self.assertEqual(Venue.objects.get().name_de, "House of Innovation")
         self.assertEqual(Question.objects.get().label_de, "Ernährung")
         self.assertEqual(
-            (Venue.objects.count(), Event.objects.count(), Question.objects.count()), (1, 1, 1)
+            (Venue.objects.count(), Event.objects.count(), Question.objects.count()), (1, 2, 1)
         )
 
     @override_settings(DEBUG=False)

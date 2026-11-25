@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-from datetime import timedelta
+from datetime import time, timedelta
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.utils.timezone import now
+from django.utils.timezone import localtime, now
 
-from events.models import Event, InviteCode, Question, Quota, TeamMember
+from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from events.testing import make_event, make_organizer, make_quota
 from manage.tests.base import ManageTestCase
 from organizers.models import GroupGrant, OrganizerAdmin
-from registrations.models import Registration
+from registrations.models import Registration, TimelineEntry
 from venues.models import Venue
 
 BASE = "/api/manage/events/"
@@ -19,6 +19,9 @@ BASE = "/api/manage/events/"
 
 def iso(dt):
     return dt.isoformat()
+
+
+DAY = {"date": "2030-06-03", "start_time": "10:00", "duration_minutes": 120}
 
 
 def add_registration(event, quota, status, *, companions=0, email=None, verified=True):
@@ -63,15 +66,13 @@ class EventSetup(ManageTestCase):
         return f"{BASE}{(event or self.event).pk}/{suffix}"
 
     def new_event_data(self, **overrides):
-        start = now() + timedelta(days=30)
         data = {
             "organizer": "hoi",
             "title_de": "Tag der offenen Tür",
             "title_en": "Open day",
             "summary_de": "Kurz",
             "description_de": "<p>Text</p><script>x</script>",
-            "starts_at": iso(start),
-            "ends_at": iso(start + timedelta(hours=2)),
+            "days": [DAY],
             "venue": self.aula.pk,
         }
         data.update(overrides)
@@ -147,14 +148,6 @@ class EventCreateTests(EventSetup):
         resp = self.client.post(BASE, self.new_event_data(title_de=""), format="json")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["fields"], {"title_de": ["blank"]})
-        start = now() + timedelta(days=3)
-        resp = self.client.post(
-            BASE,
-            self.new_event_data(starts_at=iso(start), ends_at=iso(start - timedelta(hours=1))),
-            format="json",
-        )
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json()["fields"], {"ends_at": ["ends_before_start"]})
         for venue in (self.km_saal.pk, 999999):
             resp = self.client.post(BASE, self.new_event_data(venue=venue), format="json")
             self.assertEqual(resp.status_code, 400)
@@ -179,6 +172,71 @@ class EventCreateTests(EventSetup):
                 "promote_until_hours_before": ["max_value"],
             },
         )
+
+    def test_create_with_days(self):
+        days = [
+            {"date": "2030-06-04", "start_time": "09:00", "duration_minutes": 450},
+            DAY,
+        ]
+        resp = self.as_user(self.creator).post(
+            BASE, self.new_event_data(days=days), format="json"
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        body = resp.json()
+        self.assertEqual(body["days"], [DAY, days[0]])  # sorted by date
+        event = Event.objects.get(pk=body["id"])
+        self.assertEqual(
+            localtime(event.starts_at).strftime("%Y-%m-%d %H:%M"), "2030-06-03 10:00"
+        )
+        self.assertEqual(
+            localtime(event.ends_at).strftime("%Y-%m-%d %H:%M"), "2030-06-04 16:30"
+        )
+        self.assertEqual(body["ics_sequence"], 0)
+        self.assertEqual(event.days.count(), 2)
+
+    def test_create_without_days_400(self):
+        data = self.new_event_data()
+        del data["days"]
+        resp = self.as_user(self.creator).post(BASE, data, format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.json(), {"code": "invalid", "fields": {"days": ["required"]}}
+        )
+        resp = self.client.post(BASE, self.new_event_data(days=[]), format="json")
+        self.assertEqual(resp.json()["fields"], {"days": ["required"]})
+
+    def test_create_rejects_date_out_of_range(self):
+        bad = {**DAY, "date": "9999-12-31"}
+        resp = self.as_user(self.creator).post(
+            BASE, self.new_event_data(days=[bad]), format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.json(), {"code": "invalid", "fields": {"days": ["date_range"]}}
+        )
+
+    def test_create_rejects_off_grid(self):
+        bad = {**DAY, "start_time": "09:10"}
+        resp = self.as_user(self.creator).post(
+            BASE, self.new_event_data(days=[bad]), format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.json(), {"code": "invalid", "fields": {"days": ["start_grid"]}}
+        )
+        self.assertFalse(Event.objects.filter(title_de="Tag der offenen Tür").exists())
+
+    def test_location_text_2000(self):
+        self.as_user(self.creator)
+        resp = self.client.post(
+            BASE, self.new_event_data(location_text="x" * 2000), format="json"
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        resp = self.client.post(
+            BASE, self.new_event_data(location_text="x" * 2001), format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"location_text": ["max_length"]})
 
     def test_create_in_english_session_with_only_german_title(self):
         data = {k: v for k, v in self.new_event_data().items() if not k.endswith("_en")}
@@ -259,12 +317,6 @@ class EventDetailTests(EventSetup):
         self.assertEqual(self.event.title_de, "Sommerfest")
         self.assertEqual(self.event.venue, self.aula)
         self.assertEqual(resp.json()["ics_sequence"], 1)
-        resp = self.client.patch(
-            self.url(), {"ends_at": iso(self.event.starts_at - timedelta(minutes=1))},
-            format="json",
-        )
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json()["fields"], {"ends_at": ["ends_before_start"]})
         resp = self.client.patch(self.url(), {"venue": self.km_saal.pk}, format="json")
         self.assertEqual(resp.json()["fields"], {"venue": ["invalid"]})
         # An inactive venue already set stays valid when not sent again.
@@ -272,6 +324,129 @@ class EventDetailTests(EventSetup):
         self.aula.save()
         resp = self.client.patch(self.url(), {"summary_de": "Neu"}, format="json")
         self.assertEqual(resp.status_code, 200, resp.content)
+
+    def _published_with_registration(self):
+        self.event.status = Event.Status.PUBLISHED
+        self.event.save()
+        add_registration(self.event, self.quota, "confirmed")
+
+    def _change_mails(self):
+        return [
+            t.data["changes"]
+            for t in TimelineEntry.objects.filter(
+                registration__event=self.event, kind=TimelineEntry.Kind.EVENT_CHANGED
+            )
+        ]
+
+    def _days_payload(self):
+        return [
+            {"date": d.date.isoformat(), "start_time": d.start_time.strftime("%H:%M"),
+             "duration_minutes": d.duration_minutes}
+            for d in self.event.days.all()
+        ]
+
+    def test_patch_days_sends_change_mail(self):
+        self._published_with_registration()
+        first = self.event.days.get()
+        day1 = {"date": first.date.isoformat(), "start_time": "10:00", "duration_minutes": 60}
+        day2 = {"date": (first.date + timedelta(days=1)).isoformat(),
+                "start_time": "09:00", "duration_minutes": 60}
+        self.as_user(self.member)
+        resp = self.client.patch(self.url(), {"days": [day1, day2]}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(self._change_mails(), [["time"]])
+        # Same days again: nothing changes, no mail.
+        resp = self.client.patch(self.url(), {"days": [day1, day2]}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(len(self._change_mails()), 1)
+
+    def test_patch_middle_day_keeps_bounds_but_sends_mail(self):
+        self._published_with_registration()
+        first = self.event.days.get().date
+        days = [
+            {"date": (first + timedelta(days=i)).isoformat(), "start_time": "10:00",
+             "duration_minutes": 60}
+            for i in range(3)
+        ]
+        self.as_user(self.member)
+        self.assertEqual(
+            self.client.patch(self.url(), {"days": days}, format="json").status_code, 200
+        )
+        self.event.refresh_from_db()
+        bounds, sequence = (self.event.starts_at, self.event.ends_at), self.event.ics_sequence
+        days[1]["start_time"] = "11:00"  # outer bounds stay identical
+        resp = self.client.patch(self.url(), {"days": days}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.event.refresh_from_db()
+        self.assertEqual((self.event.starts_at, self.event.ends_at), bounds)
+        self.assertGreater(self.event.ics_sequence, sequence)
+        self.assertEqual(self._change_mails(), [["time"], ["time"]])
+
+    def test_patch_incomplete_day_400(self):
+        resp = self.as_user(self.member).patch(
+            self.url(), {"days": [{"date": "2030-06-03"}]}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"days": ["required"]}})
+
+    def test_patch_unchanged_legacy_days_ok(self):
+        day = self.event.days.get()
+        EventDay.objects.filter(pk=day.pk).update(
+            start_time=time(14, 7), duration_minutes=165
+        )
+        resp = self.as_user(self.member).patch(
+            self.url(), {"title_de": "Neu", "days": self._days_payload()}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def test_patch_days_with_place_sends_one_mail(self):
+        self._published_with_registration()
+        first = self.event.days.get()
+        day1 = {"date": first.date.isoformat(), "start_time": "10:00", "duration_minutes": 60}
+        resp = self.as_user(self.member).patch(
+            self.url(), {"days": [day1], "venue": self.aula.pk}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(self._change_mails(), [["time", "place"]])
+
+    def test_patch_days_errors(self):
+        self.as_user(self.member)
+        resp = self.client.patch(self.url(), {"days": []}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"days": ["required"]}})
+        bad = {**self._days_payload()[0], "start_time": "10:00", "duration_minutes": 725}
+        resp = self.client.patch(self.url(), {"days": [bad]}, format="json")
+        self.assertEqual(resp.json()["fields"], {"days": ["duration_grid", "duration_range"]})
+
+    def test_patch_without_days_keeps_legacy_day(self):
+        self._published_with_registration()
+        day = self.event.days.get()
+        EventDay.objects.filter(pk=day.pk).update(
+            start_time=time(14, 7), duration_minutes=165
+        )
+        before = self._days_payload()
+        resp = self.as_user(self.member).patch(
+            self.url(), {"title_de": "Neu"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(
+            resp.json()["days"],
+            [{"date": day.date.isoformat(), "start_time": "14:07", "duration_minutes": 165}],
+        )
+        self.assertEqual(self._days_payload(), before)
+        self.assertEqual(self._change_mails(), [])
+
+    def test_starts_at_is_read_only(self):
+        before = (self.event.starts_at, self.event.ends_at)
+        resp = self.as_user(self.member).patch(
+            self.url(),
+            {"starts_at": iso(self.event.starts_at + timedelta(days=1)), "title_de": "X"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)  # silently ignored
+        self.event.refresh_from_db()
+        self.assertEqual((self.event.starts_at, self.event.ends_at), before)
+        self.assertEqual(self.event.title_de, "X")
 
     def test_foreign_organizer_gets_404_everywhere(self):
         question = Question.objects.create(event=self.km_event, label_de="Essen?", kind="bool")
@@ -593,6 +768,10 @@ class CopyTests(EventSetup):
         self.assertEqual(copy.summary_en, "Short")
         self.assertEqual(copy.description_de, "<p>Beschreibung</p>")
         self.assertEqual(copy.starts_at, self.event.starts_at)
+        self.assertEqual(
+            list(copy.days.values_list("date", "start_time", "duration_minutes")),
+            list(self.event.days.values_list("date", "start_time", "duration_minutes")),
+        )
         self.assertEqual(copy.venue, self.aula)
         self.assertEqual(copy.max_companions, 2)
         self.assertEqual(copy.ics_sequence, 0)

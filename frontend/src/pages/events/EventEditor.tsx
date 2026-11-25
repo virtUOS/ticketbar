@@ -12,6 +12,7 @@ import { RichTextEditor } from "@basicbar/ui/rich-text-editor";
 import { ApiError } from "../../api/client";
 import { getEvent, listVenues, patchEvent } from "../../api/manage";
 import type { Event, Venue, Whoami } from "../../api/types";
+import { DaysEditor } from "../../components/DaysEditor";
 import { LifecycleActions } from "../../components/LifecycleActions";
 import { NoPermission } from "../../components/RequireRole";
 import {
@@ -22,6 +23,7 @@ import { formatDateRange } from "../../lib/format";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { localized } from "../../lib/i18nFields";
+import { daysParams, sameDays, validateDays } from "../../lib/schedule";
 import { useApi } from "../../lib/useApi";
 import { EmbedCode } from "./EmbedCode";
 import { hasRole, useSession } from "../../session";
@@ -175,9 +177,15 @@ export function EventOverview() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const venues = useApi(() => listVenues(event.organizer.slug), [event.organizer.slug]);
+  const session = useSession();
+  const limits = session.state === "user" ? session.whoami.schedule : null;
   const fields = errorFields(error);
   const patch = useMemo(() => overviewPatch(initial, form), [initial, form]);
   const dirty = Object.keys(patch).length > 0;
+  // Server errors, else the same checks right away, but only for days the user changed.
+  const clientDayCodes = !limits || sameDays(initial.days, form.days) ? [] : validateDays(form.days, limits);
+  const daysError = !limits ? undefined : fieldError(fields, "days", t, daysParams(limits))
+    ?? (clientDayCodes.length ? fieldError({ days: clientDayCodes }, "days", t, daysParams(limits)) : undefined);
   const set = (p: Partial<OverviewForm>) => { setSaved(false); setForm((f) => ({ ...f, ...p })); };
 
   // Active venues, plus the event's current one even if it was deactivated since.
@@ -218,6 +226,8 @@ export function EventOverview() {
   const readOnlyInput = ({ value, id }: { value: string; id: string }) => <TextInput id={id} value={value} readOnly />;
   const readOnlyText = ({ value, id }: { value: string; id: string }) => <TextArea id={id} rows={2} value={value} readOnly />;
 
+  if (!limits) return null; // the editor is only reachable when signed in
+
   return (
     <form className="max-w-4xl space-y-5" onSubmit={save} noValidate>
       <ErrorNote error={error} shownFields={OVERVIEW_FIELDS} />
@@ -252,16 +262,10 @@ export function EventOverview() {
             {t("If you change the time or place, confirmed and provisional participants receive an e-mail with an updated calendar entry.")}
           </p>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("Start")} error={fieldError(fields, "starts_at", t)}>
-            <TextInput type="datetime-local" required value={form.starts_at} disabled={readOnly}
-                       onChange={(e) => set({ starts_at: e.target.value })} />
-          </Field>
-          <Field label={t("End")} error={fieldError(fields, "ends_at", t)}>
-            <TextInput type="datetime-local" required value={form.ends_at} disabled={readOnly}
-                       onChange={(e) => set({ ends_at: e.target.value })} />
-          </Field>
-        </div>
+        <DaysEditor label={t("Dates")} error={daysError}
+                    hint={t("Each day has a date, a start time and a duration. Each day appears as its own calendar entry.")}
+                    days={form.days} onChange={(days) => set({ days })} limits={limits}
+                    disabled={readOnly} allowAdd />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("Venue")} error={fieldError(fields, "venue", t)}
                  hint={venuesUnavailable ? t("The venues of the organizer are not available to you; please describe the place as free text.") : t("Venues are maintained under Setup → Venues.")}>
@@ -281,8 +285,8 @@ export function EventOverview() {
           <Field label={form.venue === null ? t("Place (free text)") : t("Additional place details")}
                  error={fieldError(fields, "location_text", t)}
                  hint={form.venue === null ? t("E.g. address and room.") : t("Optional, e.g. \"Foyer\".")}>
-            <TextInput maxLength={300} value={form.location_text} disabled={readOnly}
-                       onChange={(e) => set({ location_text: e.target.value })} />
+            <TextArea rows={3} maxLength={2000} value={form.location_text} disabled={readOnly}
+                      onChange={(e) => set({ location_text: e.target.value })} />
           </Field>
         </div>
         <Field label={t("Online link")} error={fieldError(fields, "online_url", t)}

@@ -2,7 +2,8 @@
 
 {% blocktranslate %}you are invited to the event "{{ title }}".{% endblocktranslate %}
 
-{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" %}When: {{ start }}{% endblocktranslate %}{% if location %}
+{% if days|length > 1 %}{% translate "Dates:" %}{% for d in days %}
+{% if d.same_day %}{{ d.starts_at|date:"DATETIME_FORMAT" }} – {{ d.ends_at|date:"TIME_FORMAT" }}{% else %}{{ d.starts_at|date:"DATETIME_FORMAT" }} – {{ d.ends_at|date:"DATETIME_FORMAT" }}{% endif %}{% endfor %}{% else %}{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" %}When: {{ start }}{% endblocktranslate %}{% endif %}{% if location %}
 {% blocktranslate %}Where: {{ location }}{% endblocktranslate %}{% endif %}
 
 {% blocktranslate %}Your invitation code: {{ code }}{% endblocktranslate %}

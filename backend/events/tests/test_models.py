@@ -127,7 +127,7 @@ class EventTests(TestCase):
             city="Osnabrück",
         )
         self.ev.venue = venue
-        self.assertEqual(self.ev.location_line(), venue.one_line())
+        self.assertEqual(self.ev.location_line(), venue.one_line() + "\nHörsaal 1")
 
     def test_time_change_bumps_ics_sequence(self):
         ev = self.ev

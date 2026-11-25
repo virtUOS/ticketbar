@@ -8,10 +8,15 @@ import icalendar
 from django.core import mail
 from django.db import transaction
 from django.test import TestCase, override_settings
+from django.utils import translation
+from django.utils.formats import date_format
 from django.utils.timezone import now
 
+from events.models import EventDay, InviteCode
+from events.schedule import day_bounds
 from events.testing import make_event, make_organizer
 from mailing import notify
+from mailing.invite_codes import send_invite_code
 from mailing.models import SentMail
 from mailing.send import retry_pending, send_once
 from mailing.tests.backends import FailOnceBackend
@@ -357,3 +362,164 @@ class CatchUpTests(TestCase):
         self.assertEqual(notify.catch_up(), 0)
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(SentMail.objects.exists())
+
+
+def add_second_day(ev):
+    """A second day (the next one, same time) for the event made by make_event."""
+    first = ev.days.get()
+    EventDay.objects.create(
+        event=ev,
+        date=first.date + timedelta(days=1),
+        start_time=first.start_time,
+        duration_minutes=first.duration_minutes,
+    )
+
+
+@override_settings(TICKETBAR_PUBLIC_BASE_URL=BASE)
+class MultiDayTests(TestCase):
+    def register(self, ev, email):
+        with self.captureOnCommitCallbacks(execute=True):
+            return reg(ev, email)
+
+    def vevents(self, message):
+        _, cal, _ = ics_of(message)
+        return [c for c in cal.walk() if c.name == "VEVENT"]
+
+    def test_ics_one_vevent_per_day(self):
+        venue = Venue.objects.create(
+            organizer=make_organizer(), name="Schloss", room="E01", street="Neuer Graben 29",
+            postal_code="49074", city="Osnabrück",
+        )
+        ev = make_event(
+            venue=venue, location_text="Hinterhof", require_email_verification=False
+        )
+        add_second_day(ev)
+        self.register(ev, "a@x.de")
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(
+            [str(e["UID"]) for e in events],
+            [f"{ev.uuid}@tickets.example.org", f"{ev.uuid}-2@tickets.example.org"],
+        )
+        self.assertEqual({int(e["SEQUENCE"]) for e in events}, {ev.ics_sequence})
+        first, second = ev.days.all()
+        self.assertEqual(events[0].decoded("DTSTART").date(), first.date)
+        self.assertEqual(events[1].decoded("DTSTART").date(), second.date)
+        for e in events:
+            self.assertIn("Schloss", str(e["LOCATION"]))
+            self.assertIn("Hinterhof", str(e["LOCATION"]))
+
+    def test_ics_single_day_keeps_uid(self):
+        ev = make_event(require_email_verification=False)
+        self.register(ev, "a@x.de")
+        (e,) = self.vevents(mail.outbox[0])
+        self.assertEqual(str(e["UID"]), f"{ev.uuid}@tickets.example.org")
+
+    def test_ics_cancelled_all_days(self):
+        ev = make_event(require_email_verification=False)
+        add_second_day(ev)
+        self.register(ev, "a@x.de")
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel_event(ev, actor=None)
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(len(events), 2)
+        for e in events:
+            self.assertEqual(str(e["STATUS"]), "CANCELLED")
+            self.assertEqual(int(e["SEQUENCE"]), ev.ics_sequence + 1)
+
+    def test_ics_removed_day_is_cancelled(self):
+        ev = make_event(require_email_verification=False)
+        add_second_day(ev)
+        ev.ics_day_count = 3  # a third day existed once
+        ev.save()
+        self.register(ev, "a@x.de")
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(
+            [str(e["UID"]) for e in events],
+            [f"{ev.uuid}@tickets.example.org", f"{ev.uuid}-2@tickets.example.org",
+             f"{ev.uuid}-3@tickets.example.org"],
+        )
+        self.assertNotIn("STATUS", events[0])
+        self.assertNotIn("STATUS", events[1])
+        self.assertEqual(str(events[2]["STATUS"]), "CANCELLED")
+        self.assertEqual(int(events[2]["SEQUENCE"]), ev.ics_sequence + 1)
+        self.assertEqual(str(events[2]["SUMMARY"]), ev.title)
+
+    def test_ics_cancelled_event_covers_all_ever_used_uids(self):
+        ev = make_event(require_email_verification=False)
+        ev.ics_day_count = 3
+        ev.save()
+        self.register(ev, "a@x.de")
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel_event(ev, actor=None)
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(len(events), 3)
+        self.assertTrue(all(str(e["STATUS"]) == "CANCELLED" for e in events))
+
+    def test_ics_copied_event_cancels_removed_day(self):
+        from datetime import date, time
+
+        from accounts.testing import make_user
+        from events.schedule import set_days
+
+        src = make_event(require_email_verification=False)
+        days = [
+            {"date": date(2030, 6, 3 + i), "start_time": time(9, 0), "duration_minutes": 60}
+            for i in range(3)
+        ]
+        with transaction.atomic():
+            set_days(src, days)
+        actor = make_user()
+        copy = services.copy_event(src, actor=actor)
+        self.assertEqual(copy.ics_day_count, 0)  # bulk-created days
+        with transaction.atomic():
+            copy = type(copy).objects.select_for_update().get(pk=copy.pk)
+            set_days(copy, days[:2])
+        self.assertEqual(copy.ics_day_count, 3)
+        copy.status = copy.Status.PUBLISHED
+        copy.save()
+        self.register(copy, "a@x.de")
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(len(events), 3)
+        self.assertEqual(str(events[2]["UID"]), f"{copy.uuid}-3@tickets.example.org")
+        self.assertEqual(str(events[2]["STATUS"]), "CANCELLED")
+
+    def test_details_lists_days(self):
+        # Fixed daytime: the expected same-day format must not depend on the clock.
+        start = datetime(2030, 6, 3, 10, 0, tzinfo=BERLIN)
+        ev = make_event(
+            require_email_verification=False, location_text="Raum 1\nHinterhof",
+            starts_at=start, ends_at=start + timedelta(hours=3),
+        )
+        add_second_day(ev)
+        self.register(ev, "a@x.de")
+        body = mail.outbox[0].body
+        self.assertIn("Termine:", body)
+        self.assertNotIn("Wann:", body)
+        first, second = ev.days.all()
+        for day in (first, second):
+            start, end = day_bounds(
+                {"date": day.date, "start_time": day.start_time,
+                 "duration_minutes": day.duration_minutes}
+            )
+            with translation.override("de"):
+                expected = (
+                    f"{date_format(start, 'DATETIME_FORMAT')} – "
+                    f"{date_format(end, 'TIME_FORMAT')}"
+                )
+            self.assertIn(expected, body)
+        self.assertIn("Raum 1", body)
+        self.assertIn("Hinterhof", body)
+
+    def test_invite_code_lists_days(self):
+        ev = make_event()
+        add_second_day(ev)
+        invite = InviteCode.objects.create(
+            quota=ev.quotas.get(), code="ABC123", email="g@x.de",
+            kind=InviteCode.Kind.PERSONAL,
+        )
+        send_invite_code(invite, None)
+        body = mail.outbox[0].body
+        self.assertIn("Termine:", body)
+        self.assertNotIn("Wann:", body)

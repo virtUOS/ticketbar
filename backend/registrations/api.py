@@ -103,6 +103,7 @@ class OrganizerEventsView(_PublicView):
         now = timezone.now()
         events = (
             _public_events()
+            .prefetch_related("days")
             .filter(organizer=organizer, ends_at__gt=now)
             .order_by("starts_at", "id")[: self.LIMIT]
         )

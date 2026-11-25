@@ -9,6 +9,7 @@ validate input: writes go through ``registrations.services``.
 """
 from django.conf import settings
 from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail
 
 from events.models import Event, Question, Quota
 from registrations.queries import usage_of
@@ -81,6 +82,24 @@ class QuotaUsageSerializer(serializers.Serializer):
         return {"id": quota.pk, "name": quota.name, "seats": quota.seats, **_usage(self, quota)}
 
 
+class EventDaySerializer(serializers.Serializer):
+    """One day: ``{"date": "YYYY-MM-DD", "start_time": "HH:MM", "duration_minutes": n}``.
+
+    Grid and range rules are checked in ``events.schedule`` (stable codes)."""
+
+    date = serializers.DateField()
+    start_time = serializers.TimeField(format="%H:%M", input_formats=["%H:%M"])
+    duration_minutes = serializers.IntegerField()
+
+    def validate(self, attrs):
+        # A PATCH makes DRF treat nested children as partial: a day is always whole.
+        if any(key not in attrs for key in self.fields):
+            raise serializers.ValidationError(
+                [ErrorDetail("A day needs date, start_time and duration_minutes.", code="required")]
+            )
+        return attrs
+
+
 class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
     TRANSLATED = {"title": 200, "summary": None, "description": None}
 
@@ -92,6 +111,7 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
         min_value=0, max_value=720, allow_null=True, required=False
     )
     quotas = serializers.SerializerMethodField()
+    days = EventDaySerializer(many=True, required=False)
 
     class Meta:
         model = Event
@@ -109,6 +129,7 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "online_url",
             "starts_at",
             "ends_at",
+            "days",
             "registration_opens_at",
             "registration_closes_at",
             "require_email_verification",
@@ -126,6 +147,8 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "status",
             "locked_by_admin",
             "ics_sequence",
+            "starts_at",
+            "ends_at",
             "personal_data_deleted_at",
         ]
 

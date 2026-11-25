@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
 import { formatEventWhen } from "../lib/format";
+import { WhenList } from "../components/WhenList";
 import { actionsFor, formatAnswer, loadRegistration, mailUnverified, statusHeading, type MyRegistration } from "../lib/registration";
 
 const link = "text-brand-700 underline dark:text-brand-300";
@@ -200,8 +201,8 @@ export function MyRegistrationPage({ token }: { token: string }) {
         <h2 id="event-h" className="text-xl font-semibold">{ev.title}</h2>
         {ev.summary && <p className="mt-1 text-slate-600 dark:text-slate-300">{ev.summary}</p>}
         <dl className="mt-3 space-y-2">
-          {row(t("Date"), formatEventWhen(ev, lang))}
-          {ev.location_line && row(t("Location"), ev.location_line)}
+          {row(t("Date"), <WhenList lines={formatEventWhen(ev, lang)} />)}
+          {ev.location_line && row(t("Location"), <span className="whitespace-pre-line">{ev.location_line}</span>)}
           {ev.directions && row(t("Directions"), <span className="whitespace-pre-line">{ev.directions}</span>)}
           {ev.accessibility && row(t("Accessibility"), <span className="whitespace-pre-line">{ev.accessibility}</span>)}
           {ev.map_url &&

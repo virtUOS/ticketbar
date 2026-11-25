@@ -27,6 +27,7 @@ export type MyRegistration = {
     summary: string;
     starts_at: string;
     ends_at: string;
+    days?: { starts_at: string; ends_at: string }[];
     location_line: string;
     directions: string;
     accessibility: string;

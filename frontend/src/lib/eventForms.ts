@@ -7,6 +7,7 @@
  *  published event mails every participant). */
 import type { Event, EventPatch } from "../api/types";
 import { fromLocalInput, toLocalInput } from "./datetime";
+import { sameDays, type DayForm } from "./schedule";
 import { changedFields } from "./events";
 
 /** Rich-text HTML without text or image (like @basicbar/ui's isEmptyHtml, without DOM). */
@@ -19,13 +20,13 @@ export type OverviewForm = {
   title_de: string; title_en: string;
   summary_de: string; summary_en: string;
   description_de: string; description_en: string;
-  /** datetime-local values (Europe/Berlin). */
-  starts_at: string; ends_at: string;
+  /** Sent only when changed, so events with legacy (off-grid) days stay saveable. */
+  days: DayForm[];
   venue: number | null; location_text: string; online_url: string;
 };
 export const OVERVIEW_FIELDS: (keyof OverviewForm)[] = [
   "title_de", "title_en", "summary_de", "summary_en", "description_de", "description_en",
-  "starts_at", "ends_at", "venue", "location_text", "online_url",
+  "days", "venue", "location_text", "online_url",
 ];
 
 export function overviewForm(e: Event): OverviewForm {
@@ -33,20 +34,19 @@ export function overviewForm(e: Event): OverviewForm {
     title_de: e.title_de, title_en: e.title_en,
     summary_de: e.summary_de, summary_en: e.summary_en,
     description_de: e.description_de, description_en: e.description_en,
-    starts_at: toLocalInput(e.starts_at), ends_at: toLocalInput(e.ends_at),
+    days: e.days.map((d) => ({ date: d.date, start_time: d.start_time.slice(0, 5), duration_minutes: d.duration_minutes })),
     venue: e.venue, location_text: e.location_text, online_url: e.online_url,
   };
 }
 
 export function overviewPatch(initial: OverviewForm, form: OverviewForm): EventPatch {
-  const { starts_at, ends_at, ...rest } = changedFields(initial, form);
+  const { days, ...rest } = changedFields(initial, form);
   const patch: EventPatch = rest;
   // The rich-text editor turns an emptied text into "<p></p>": still empty.
   for (const key of ["description_de", "description_en"] as const) {
     if (patch[key] !== undefined && isEmptyRichText(patch[key]) && isEmptyRichText(initial[key])) delete patch[key];
   }
-  if (starts_at !== undefined) patch.starts_at = fromLocalInput(starts_at) ?? "";
-  if (ends_at !== undefined) patch.ends_at = fromLocalInput(ends_at) ?? "";
+  if (days !== undefined && !sameDays(initial.days, days)) patch.days = days;
   return patch;
 }
 

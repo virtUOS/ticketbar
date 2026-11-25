@@ -2,7 +2,7 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 """Demo data for local development (idempotent, DEBUG only)."""
-from datetime import datetime, time, timedelta
+from datetime import time, timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -10,7 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
 from django.utils import timezone, translation
 
-from events import codes
+from events import codes, schedule
 from events.models import Event, InviteCode, Question, Quota, TeamMember
 from organizers.models import GroupGrant, Organizer, OrganizerAdmin
 from registrations import services
@@ -60,22 +60,15 @@ class Command(BaseCommand):
         _repair_german(venue, "name")
 
         day = timezone.localdate() + timedelta(days=21)
-        starts = timezone.make_aware(datetime.combine(day, time(14, 0)))
-        event, _ = Event.objects.get_or_create(
-            slug="design-thinking-basics",
-            defaults={
-                "organizer": organizer,
-                "title_de": "Design Thinking Basics",
-                "title_en": "Design Thinking Basics",
-                "summary_de": "Einführung in Design Thinking.",
-                "summary_en": "Introduction to design thinking.",
-                "starts_at": starts,
-                "ends_at": starts + timedelta(hours=3),
-                "venue": venue,
-                "status": Event.Status.PUBLISHED,
-            },
+        event = _demo_event(
+            organizer,
+            "design-thinking-basics",
+            "Design Thinking Basics",
+            "Einführung in Design Thinking.",
+            "Introduction to design thinking.",
+            venue,
+            [{"date": day, "start_time": time(14, 0), "duration_minutes": 180}],
         )
-        _repair_german(event, "title", "summary")
 
         general, _ = Quota.objects.get_or_create(
             event=event,
@@ -132,9 +125,30 @@ class Command(BaseCommand):
             codes.generate(vip, kind=InviteCode.Kind.SHARED, count=2, max_uses=3)
         for invite in vip.invite_codes.all():
             self.stdout.write(f"VIP code: {invite.code}")
-        self.stdout.write(f"Demo event: /{event.slug}")
+        self.stdout.write(f"Demo event: /e/{event.slug}")
         self.stdout.write(f"Public page: /e/{event.slug}")
         self.stdout.write(f"Embed (organizer): /embed?organizer={organizer.slug}")
+
+        sprint_start = _next_weekday(timezone.localdate() + timedelta(days=21))
+        sprint = _demo_event(
+            organizer,
+            "design-sprint",
+            "Design Sprint",
+            "Zwei Tage vom Problem zum Prototyp.",
+            "Two days from problem to prototype.",
+            venue,
+            [
+                {"date": sprint_start + timedelta(days=i), "start_time": time(9, 0),
+                 "duration_minutes": 450}
+                for i in range(2)
+            ],
+        )
+        Quota.objects.get_or_create(
+            event=sprint,
+            name="Allgemein",
+            defaults={"position": 0, "seats": 12, "access": Quota.Access.PUBLIC},
+        )
+        self.stdout.write(f"Demo event (two days): /e/{sprint.slug}")
 
         self._memberships(organizer, event)
         self._registrations(event, vip)
@@ -149,7 +163,7 @@ class Command(BaseCommand):
         demo = users.filter(username="demo").first()
         if demo:
             TeamMember.objects.get_or_create(event=event, user=demo)
-            self.stdout.write(f"demo is team member of /{event.slug}.")
+            self.stdout.write(f"demo is team member of /e/{event.slug}.")
         self.stdout.write(
             "Note: demo and admin-demo must log in once before running this seed "
             "again to get their memberships."
@@ -180,6 +194,38 @@ class Command(BaseCommand):
             )
             services.verify(registration)
             self.stdout.write(f"Demo registration: {email} ({registration.status})")
+
+
+def _next_weekday(day):
+    """``day`` itself, or the following Monday when it falls on a weekend."""
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    return day
+
+
+def _demo_event(organizer, slug, title, summary_de, summary_en, venue, days):
+    """Create the demo event once (days via ``set_days``); later runs keep it."""
+    event = Event.objects.filter(slug=slug).first()
+    if event is None:
+        starts_at, ends_at = schedule.event_bounds(days)
+        event = Event.objects.create(
+            slug=slug,
+            organizer=organizer,
+            title_de=title,
+            title_en=title,
+            summary_de=summary_de,
+            summary_en=summary_en,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            venue=venue,
+            status=Event.Status.PUBLISHED,
+        )
+        schedule.set_days(event, days)
+        Event.objects.filter(pk=event.pk).update(ics_sequence=0)  # nothing to update yet
+    elif not event.days.exists():
+        schedule.set_days(event, days)
+    _repair_german(event, "title", "summary")
+    return event
 
 
 def _repair_german(obj, *fields):

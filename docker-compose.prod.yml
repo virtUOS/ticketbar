@@ -97,6 +97,9 @@ services:
       TICKETBAR_THROTTLE_WRITE: ${TICKETBAR_THROTTLE_WRITE:-60/hour}
       TICKETBAR_THROTTLE_READ: ${TICKETBAR_THROTTLE_READ:-300/hour}
       NUM_PROXIES: ${NUM_PROXIES:-0}
+      # Selectable start hours for event days (see README, "Tage und Startzeiten").
+      TICKETBAR_START_HOUR_MIN: ${TICKETBAR_START_HOUR_MIN:-6}
+      TICKETBAR_START_HOUR_MAX: ${TICKETBAR_START_HOUR_MAX:-22}
       # Optional AI features (LiteLLM). Off unless all four are set.
       AI_PROVIDER: ${AI_PROVIDER:-none}
       AI_BASE_URL: ${AI_BASE_URL:-}

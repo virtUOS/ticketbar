@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from events.models import Event, Quota
+from events.schedule import event_day_bounds
 from registrations.engine.allocation import is_open
 from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
 from registrations.models import Registration
@@ -86,6 +87,14 @@ def _public_quota_states(event, now):
     ]
 
 
+def _days(event):
+    dt = serializers.DateTimeField()
+    return [
+        {"starts_at": dt.to_representation(s), "ends_at": dt.to_representation(e)}
+        for s, e in event_day_bounds(event)
+    ]
+
+
 def _organizer(event):
     return {"slug": event.organizer.slug, "name": event.organizer.name}
 
@@ -99,6 +108,7 @@ def public_event_list_item(event, now):
         "summary": event.summary,
         "starts_at": serializers.DateTimeField().to_representation(event.starts_at),
         "ends_at": serializers.DateTimeField().to_representation(event.ends_at),
+        "days": _days(event),
         "location_line": event.location_line(),
         "registration_open": event.is_open_for_registration(now),
         "state": state,
@@ -130,6 +140,7 @@ def public_event(event, now=None):
         "description": event.description,
         "starts_at": serializers.DateTimeField().to_representation(event.starts_at),
         "ends_at": serializers.DateTimeField().to_representation(event.ends_at),
+        "days": _days(event),
         **_venue_fields(event),
         "contact_email": event.effective_contact_email(),
         "max_companions": event.max_companions,
@@ -187,6 +198,7 @@ def my_registration(registration, now=None):
             "summary": event.summary,
             "starts_at": dt.to_representation(event.starts_at),
             "ends_at": dt.to_representation(event.ends_at),
+            "days": _days(event),
             **_venue_fields(event),
             # Only for a confirmed, verified registration.
             "online_url": event.online_url if status == CONFIRMED and not unverified else "",
