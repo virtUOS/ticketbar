@@ -56,7 +56,7 @@ class OrganizerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Organizer
-        fields = ["id", "slug", "name", "contact_email", "consent_label", "is_admin"]
+        fields = ["id", "slug", "name", "contact_email", "consent_label", "retention_days", "is_admin"]
 
     def get_is_admin(self, organizer):
         return organizer.pk in self.context.get("admin_ids", ())

@@ -60,6 +60,8 @@ class Event(models.Model):
     promote_until_hours_before = models.PositiveIntegerField(null=True, blank=True)
     contact_email = models.EmailField(blank=True)
     ics_sequence = models.PositiveIntegerField(default=0)
+    # Set when the retention period purged the event's personal data.
+    personal_data_deleted_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.title
@@ -132,6 +134,28 @@ class Event(models.Model):
                 )
         if bump:
             self.refresh_from_db(fields=["ics_sequence"])
+
+
+class EventStats(models.Model):
+    """Anonymous counts of an event, written right before its personal data is
+    deleted (see ``registrations.retention``)."""
+
+    event = models.OneToOneField(Event, on_delete=models.CASCADE, related_name="stats")
+    created_at = models.DateTimeField(default=timezone.now)
+    registrations_total = models.PositiveIntegerField(default=0)
+    seats_total = models.PositiveIntegerField(default=0)
+    confirmed = models.PositiveIntegerField(default=0)
+    pending = models.PositiveIntegerField(default=0)
+    waitlisted = models.PositiveIntegerField(default=0)
+    cancelled = models.PositiveIntegerField(default=0)
+    rejected = models.PositiveIntegerField(default=0)
+    # Registrations that have an ``expired`` timeline entry.
+    expired = models.PositiveIntegerField(default=0)
+    companions_total = models.PositiveIntegerField(default=0)
+    verified_total = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"Stats of {self.event}"
 
 
 class Quota(models.Model):

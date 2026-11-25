@@ -116,9 +116,18 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "max_companions",
             "promote_until_hours_before",
             "contact_email",
+            "personal_data_deleted_at",
             "quotas",
         ]
-        read_only_fields = ["id", "uuid", "slug", "status", "locked_by_admin", "ics_sequence"]
+        read_only_fields = [
+            "id",
+            "uuid",
+            "slug",
+            "status",
+            "locked_by_admin",
+            "ics_sequence",
+            "personal_data_deleted_at",
+        ]
 
     def get_organizer(self, event):
         return {"slug": event.organizer.slug, "name": event.organizer.name}

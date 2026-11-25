@@ -67,6 +67,17 @@ wird auf dem Server per `up -d --build` aus dem Checkout gebaut.
 Die Settings verweigern den Start mit dem Entwicklungs-`SECRET_KEY`, sobald
 `DJANGO_DEBUG=0` ist.
 
+## Datenschutz / Löschfristen
+
+Personendaten einer Veranstaltung (Anmeldungen samt Verlauf und Mails,
+Team-Einladungen, E-Mail-Adressen an Einladungscodes) werden
+`retention_days` Tage nach Veranstaltungsende gelöscht. Die Frist
+(Standard 180, erlaubt 30 bis 3650) pflegen die Veranstalter-Admins am
+Veranstalter. Vor dem Löschen schreibt `registrations/retention.py` einen
+anonymen Zahlen-Snapshot (`EventStats`); den Lauf übernimmt der Schritt
+`retention` von `manage.py tick`. Die Teilnehmerliste zeigt danach einen
+Hinweis mit dem Löschdatum.
+
 ## Betrieb
 
 Der Hintergrundlauf (Kontingente freigeben, unbestätigte Anmeldungen

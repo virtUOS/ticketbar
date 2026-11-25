@@ -3,6 +3,7 @@
 
 """Organizers (event hosts), their admins and OIDC group grants."""
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -12,6 +13,10 @@ class Organizer(models.Model):
     contact_email = models.EmailField()
     # Name used in consent texts, e.g. "HOI".
     consent_label = models.CharField(max_length=200)
+    # Personal data of an event is deleted this many days after it ends.
+    retention_days = models.PositiveIntegerField(
+        default=180, validators=[MinValueValidator(30), MaxValueValidator(3650)]
+    )
 
     class Meta:
         ordering = ["name"]

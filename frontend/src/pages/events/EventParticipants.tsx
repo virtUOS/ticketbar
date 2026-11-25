@@ -162,6 +162,13 @@ export function EventParticipants() {
           </Button>
         </div>
       </div>
+      {event.personal_data_deleted_at && (
+        <p role="status" className="rounded-md border border-neutral-200 p-3 text-sm">
+          {t("Personal data was deleted on {{date}}. Only anonymous counts remain.", {
+            date: formatDateTime(event.personal_data_deleted_at, i18n.language),
+          })}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-[1fr_12rem_12rem]">
         <Field label={t("Search")} singleLine>
           <TextInput type="search" value={search} placeholder={t("Name or e-mail")}
