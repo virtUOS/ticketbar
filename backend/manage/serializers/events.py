@@ -81,6 +81,16 @@ class QuotaUsageSerializer(serializers.Serializer):
         return {"id": quota.pk, "name": quota.name, "seats": quota.seats, **_usage(self, quota)}
 
 
+class EventDaySerializer(serializers.Serializer):
+    """One day: ``{"date": "YYYY-MM-DD", "start_time": "HH:MM", "duration_minutes": n}``.
+
+    Grid and range rules are checked in ``events.schedule`` (stable codes)."""
+
+    date = serializers.DateField()
+    start_time = serializers.TimeField(format="%H:%M", input_formats=["%H:%M"])
+    duration_minutes = serializers.IntegerField()
+
+
 class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
     TRANSLATED = {"title": 200, "summary": None, "description": None}
 
@@ -92,6 +102,7 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
         min_value=0, max_value=720, allow_null=True, required=False
     )
     quotas = serializers.SerializerMethodField()
+    days = EventDaySerializer(many=True, required=False)
 
     class Meta:
         model = Event
@@ -109,6 +120,7 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "online_url",
             "starts_at",
             "ends_at",
+            "days",
             "registration_opens_at",
             "registration_closes_at",
             "require_email_verification",
@@ -126,6 +138,8 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "status",
             "locked_by_admin",
             "ics_sequence",
+            "starts_at",
+            "ends_at",
             "personal_data_deleted_at",
         ]
 

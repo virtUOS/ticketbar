@@ -13,6 +13,7 @@ from django.conf import settings
 from django.http import JsonResponse
 
 from accounts.roles import admin_organizers, creatable_organizers, is_system_admin
+from events import schedule
 
 
 def _organizer_list(qs):
@@ -44,6 +45,7 @@ def whoami(request):
         {
             **whoami_payload(request),
             **role_payload(request.user),
+            "schedule": schedule.limits(),
             "ai_enabled": ai.is_enabled(),
             # Content-i18n config: the default/canonical authoring language and
             # whether machine-translation drafts are available, so the SPA can

@@ -16,8 +16,8 @@ from django.db.models import F, Q, Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
-from events import codes
-from events.models import Event, InviteCode, Question, Quota, TeamMember
+from events import codes, schedule
+from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from mailing import notify
 from registrations.engine.allocation import (
     QuotaState,
@@ -655,12 +655,32 @@ def _save_new_event(event):
     raise RegistrationError("slug_conflict")
 
 
+def _apply_days(event, days):
+    """``set_days`` with its errors as ``RegistrationError("invalid", {"days": ...})``."""
+    try:
+        return schedule.set_days(event, days)
+    except schedule.ScheduleError as exc:
+        raise RegistrationError("invalid", {"days": exc.codes}) from exc
+
+
 def create_event(organizer, data, *, actor):
-    """Create a draft event of ``organizer``; ``actor`` joins its team."""
+    """Create a draft event of ``organizer``; ``actor`` joins its team.
+
+    ``data["days"]`` (at least one day) defines the schedule."""
+    data = dict(data)
+    days = data.pop("days", None) or []
+    errors = schedule.validate_days(days)
+    if errors:
+        raise RegistrationError("invalid", {"days": errors})
+    data["starts_at"], data["ends_at"] = schedule.event_bounds(days)
     with transaction.atomic():
         event = Event(organizer=organizer, status=Event.Status.DRAFT, **data)
         event.full_clean(exclude=["slug"])
         _save_new_event(event)
+        _apply_days(event, days)
+        # A new event has no calendar history: set_days counted its first days.
+        Event.objects.filter(pk=event.pk).update(ics_sequence=0)
+        event.ics_sequence = 0
         TeamMember.objects.create(event=event, user=actor)
     return event
 
@@ -673,6 +693,8 @@ def update_event(event, data, *, actor):
     forbidden = {"status", "slug", "locked_by_admin", "organizer", "ics_sequence"}
     if forbidden & set(data):
         raise ValueError(f"not editable: {sorted(forbidden & set(data))}")
+    data = dict(data)
+    days = data.pop("days", None)
     with transaction.atomic():
         locked = _lock_event(event.pk)
         old_sequence = locked.ics_sequence
@@ -681,12 +703,15 @@ def update_event(event, data, *, actor):
             setattr(locked, name, value)
         locked.full_clean()
         locked.save()
+        days_changed = _apply_days(locked, days) if days is not None else False
         if locked.ics_sequence > old_sequence and locked.status in (
             Event.Status.PUBLISHED,
             Event.Status.PAUSED,
         ):
             changes = []
-            if any(old[f] != getattr(locked, f) for f in ("starts_at", "ends_at")):
+            if days_changed or any(
+                old[f] != getattr(locked, f) for f in ("starts_at", "ends_at")
+            ):
                 changes.append("time")
             if any(old[f] != getattr(locked, f) for f in ("venue_id", "location_text")):
                 changes.append("place")
@@ -788,6 +813,15 @@ def copy_event(event, *, actor):
         if copy.venue_id is not None and not event.venue.is_active:
             copy.venue = None  # location_text stays; the organizer picks a venue
         _save_new_event(copy)
+        EventDay.objects.bulk_create(
+            EventDay(
+                event=copy,
+                date=d.date,
+                start_time=d.start_time,
+                duration_minutes=d.duration_minutes,
+            )
+            for d in event.days.all()
+        )
         originals = list(event.quotas.order_by("position", "id"))
         mapping = {}
         for quota in originals:

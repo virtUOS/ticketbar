@@ -13,8 +13,8 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 
 from accounts.roles import creatable_organizers, managed_events
-from events.models import Event, Question, Quota
-from manage.errors import ApiError
+from events.models import Event, EventDay, Question, Quota
+from manage.errors import ApiError, invalid
 from manage.permissions import (
     check_event_admin,
     check_may_create_for,
@@ -33,13 +33,14 @@ from registrations import services
 from registrations.models import Registration
 from registrations.queries import quota_usage
 
+DAYS_IN_ORDER = Prefetch("days", queryset=EventDay.objects.order_by("date"))
 QUOTAS_IN_ORDER = Prefetch("quotas", queryset=Quota.objects.order_by("position", "id"))
 
 
 def _event_response(event, status=http.HTTP_200_OK):
     event = (
         Event.objects.select_related("organizer")
-        .prefetch_related(QUOTAS_IN_ORDER)
+        .prefetch_related(QUOTAS_IN_ORDER, DAYS_IN_ORDER)
         .get(pk=event.pk)
     )
     context = {"usage": quota_usage([event.pk])}
@@ -67,7 +68,7 @@ class EventListView(ManageAPIView):
             )
         events = list(
             events.select_related("organizer")
-            .prefetch_related(QUOTAS_IN_ORDER)
+            .prefetch_related(QUOTAS_IN_ORDER, DAYS_IN_ORDER)
             .order_by("starts_at", "pk")
         )
         context = {"usage": quota_usage(e.pk for e in events)}
@@ -79,6 +80,8 @@ class EventListView(ManageAPIView):
         if not creatable_organizers(request.user).filter(pk=organizer.pk).exists():
             raise PermissionDenied
         data = _validated(EventSerializer, request.data, organizer=organizer)
+        if "days" not in data:
+            return invalid({"days": ["required"]})
         event = services.create_event(organizer, data, actor=request.user)
         return _event_response(event, http.HTTP_201_CREATED)
 

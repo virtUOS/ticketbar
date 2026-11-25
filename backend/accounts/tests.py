@@ -54,6 +54,19 @@ class WhoamiTests(TestCase):
             [{"slug": "hoi", "name": "HOI"}, {"slug": "km", "name": "KM"}],
         )
 
+    def test_whoami_exposes_schedule_limits(self):
+        payload = self.client.get("/api/whoami/").json()
+        self.assertEqual(
+            payload["schedule"],
+            {
+                "start_hour_min": 6,
+                "start_hour_max": 22,
+                "step_minutes": 15,
+                "max_duration_minutes": 720,
+                "max_days": 14,
+            },
+        )
+
     def test_whoami_flags_participant_and_sysadmin(self):
         Organizer.objects.create(
             name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
