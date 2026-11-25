@@ -1,36 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
-/** "Neue Veranstaltung": organizer, title, start and end → creates a draft
+/** "Neue Veranstaltung": organizer, title, day, start and duration → creates a draft
  *  and opens the editor. */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { createEvent } from "../../api/manage";
-import type { OrganizerRef } from "../../api/types";
+import type { OrganizerRef, ScheduleLimits } from "../../api/types";
 import { NoPermission } from "../../components/RequireRole";
 import { Button, Card, ErrorNote, Field, Narrow, PageHeader, Select, TextInput } from "../../components/ui";
-import { fromLocalInput } from "../../lib/datetime";
+import { DaysEditor } from "../../components/DaysEditor";
 import { errorFields, fieldError } from "../../lib/errors";
+import { daysParams, tomorrow, type DayForm } from "../../lib/schedule";
 import { useSession } from "../../session";
 
-const FORM_FIELDS = ["organizer", "title_de", "starts_at", "ends_at"];
+const FORM_FIELDS = ["organizer", "title_de", "days"];
 
 export function EventNew() {
   const session = useSession();
   if (session.state !== "user") return null;
   const organizers = session.whoami.creatable_organizers;
   if (organizers.length === 0) return <NoPermission />;
-  return <NewEventForm organizers={organizers} />;
+  return <NewEventForm organizers={organizers} limits={session.whoami.schedule} />;
 }
 
-function NewEventForm({ organizers }: { organizers: OrganizerRef[] }) {
+function NewEventForm({ organizers, limits }: { organizers: OrganizerRef[]; limits: ScheduleLimits }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [organizer, setOrganizer] = useState(organizers.length === 1 ? organizers[0].slug : "");
   const [title, setTitle] = useState("");
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
+  const [days, setDays] = useState<DayForm[]>(() => [{ date: tomorrow(), start_time: "10:00", duration_minutes: 120 }]);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const fields = errorFields(error);
@@ -42,8 +42,7 @@ function NewEventForm({ organizers }: { organizers: OrganizerRef[] }) {
       const created = await createEvent({
         organizer,
         title_de: title.trim(),
-        starts_at: fromLocalInput(startsAt) ?? "",
-        ends_at: fromLocalInput(endsAt) ?? "",
+        days,
       });
       navigate(`/veranstaltungen/${created.id}`, { replace: true });
     } catch (err) {
@@ -71,15 +70,9 @@ function NewEventForm({ organizers }: { organizers: OrganizerRef[] }) {
                  hint={t("You can add the English title and the description afterwards.")}>
             <TextInput required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("Start")} error={fieldError(fields, "starts_at", t)}>
-              <TextInput type="datetime-local" required value={startsAt}
-                         onChange={(e) => setStartsAt(e.target.value)} />
-            </Field>
-            <Field label={t("End")} error={fieldError(fields, "ends_at", t)}>
-              <TextInput type="datetime-local" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
-            </Field>
-          </div>
+          <DaysEditor label={t("Date and time")} error={fieldError(fields, "days", t, daysParams(limits))}
+                      hint={t("More days can be added once the event exists.")}
+                      days={days} onChange={setDays} limits={limits} allowAdd={false} />
           <div className="flex justify-end gap-2">
             <Button onClick={() => navigate("/veranstaltungen")}>{t("Cancel")}</Button>
             <Button type="submit" variant="primary" disabled={saving || !organizer}>{t("Create draft")}</Button>

@@ -93,6 +93,18 @@ export const FIELD_ERROR_TEXTS: Readonly<Record<string, string>> = {
   release_at_required: "Please enter when the seats are released.",
 };
 
+/** Wording of codes that only make sense at one field (`<field>:<code>`). `{{min}}`/`{{max}}` come from
+ *  the `options` of `fieldError`. */
+const FIELD_SPECIFIC_TEXTS: Readonly<Record<string, string>> = {
+  "days:required": "Please enter at least one day.",
+  "days:too_many": "At most 14 days.",
+  "days:duplicate_date": "Each date only once.",
+  "days:start_grid": "Please choose the start time on the 15-minute grid.",
+  "days:start_hours": "Start time between {{min}} and {{max}} o'clock.",
+  "days:duration_grid": "Please choose the duration in 15-minute steps.",
+  "days:duration_range": "Duration between 15 minutes and 12 hours.",
+};
+
 const own = (table: Readonly<Record<string, string>>, code: string) =>
   Object.prototype.hasOwnProperty.call(table, code) ? table[code] : undefined;
 
@@ -111,7 +123,9 @@ export function errorText(code: string, t: Translate): string {
   return t("Something went wrong ({{code}}).", { code });
 }
 
-function fieldCodeText(code: string, t: Translate): string {
+function fieldCodeText(code: string, t: Translate, name?: string, options?: Record<string, unknown>): string {
+  const specific = name === undefined ? undefined : own(FIELD_SPECIFIC_TEXTS, `${name}:${code}`);
+  if (specific) return t(specific, options);
   const known = own(FIELD_ERROR_TEXTS, code);
   return known ? t(known) : errorText(code, t);
 }
@@ -121,10 +135,11 @@ export function fieldError(
   fields: Record<string, string[]> | undefined,
   name: string,
   t: Translate,
+  options?: Record<string, unknown>,
 ): string | undefined {
   const codes = fields?.[name];
   if (!codes?.length) return undefined;
-  return codes.map((c) => fieldCodeText(c, t)).join(" ");
+  return codes.map((c) => fieldCodeText(c, t, name, options)).join(" ");
 }
 
 /** `fields` of an `invalid` ApiError, else undefined. */
@@ -142,7 +157,7 @@ export function errorMessage(error: unknown, t: Translate, shownFields: readonly
   const parts = [errorText(error.code, t)];
   for (const [name, codes] of Object.entries(error.fields ?? {})) {
     if (shownFields.includes(name) || !codes?.length) continue;
-    const text = codes.map((c) => fieldCodeText(c, t)).join(" ");
+    const text = codes.map((c) => fieldCodeText(c, t, name)).join(" ");
     parts.push(name === NON_FIELD ? text : `${name}: ${text}`);
   }
   return parts.join(" ");

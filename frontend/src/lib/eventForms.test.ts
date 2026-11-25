@@ -10,6 +10,7 @@ const event = {
   description_de: "<p>Hallo</p>", description_en: "",
   // Seconds and an offset: an untouched form must not send them back.
   starts_at: "2027-02-12T14:00:30+01:00", ends_at: "2027-02-12T16:00:00Z",
+  days: [{ date: "2027-02-12", start_time: "14:07", duration_minutes: 100 }],
   venue: 3, location_text: "", online_url: "",
   registration_opens_at: null, registration_closes_at: "2027-02-10T12:00:00Z",
   require_email_verification: true, verification_hours: 24, max_companions: 0,
@@ -21,9 +22,11 @@ describe("overviewPatch", () => {
     const f = overviewForm(event);
     expect(overviewPatch(f, { ...f })).toEqual({});
   });
-  it("sends changed times as UTC instants (Berlin wall time)", () => {
+  it("sends days only when they changed (legacy off-grid days stay untouched)", () => {
     const f = overviewForm(event);
-    expect(overviewPatch(f, { ...f, starts_at: "2027-02-12T15:00" })).toEqual({ starts_at: "2027-02-12T14:00:00.000Z" });
+    expect(overviewPatch(f, { ...f, days: f.days.map((d) => ({ ...d })) })).toEqual({});
+    const days = [...f.days, { date: "2027-02-13", start_time: "10:00", duration_minutes: 120 }];
+    expect(overviewPatch(f, { ...f, days })).toEqual({ days });
   });
   it("treats an emptied rich text as unchanged when it was empty", () => {
     const f = overviewForm(event);

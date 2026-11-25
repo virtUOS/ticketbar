@@ -15,6 +15,7 @@ const base: Whoami = {
   is_system_admin: false,
   admin_organizers: [],
   creatable_organizers: [],
+  schedule: { start_hour_min: 6, start_hour_max: 22, step_minutes: 15, max_duration_minutes: 720, max_days: 14 },
 };
 const org = (slug: string) => ({ slug, name: slug.toUpperCase() });
 

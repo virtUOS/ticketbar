@@ -27,6 +27,16 @@ export interface Whoami {
   is_system_admin: boolean;
   admin_organizers: OrganizerRef[];
   creatable_organizers: OrganizerRef[];
+  /** Limits of the days editor (`backend/events/schedule.py`). */
+  schedule: ScheduleLimits;
+}
+
+export interface ScheduleLimits {
+  start_hour_min: number;
+  start_hour_max: number;
+  step_minutes: number;
+  max_duration_minutes: number;
+  max_days: number;
 }
 
 // --- Organizers, admins, grants, users ---------------------------------------
@@ -101,6 +111,13 @@ export interface QuotaSummary extends QuotaUsage {
   seats: number;
 }
 
+/** One day of an event: calendar date and start time (Europe/Berlin), duration in minutes. */
+export interface EventDay {
+  date: string;
+  start_time: string;
+  duration_minutes: number;
+}
+
 export interface Event {
   id: number;
   uuid: string;
@@ -118,8 +135,10 @@ export interface Event {
   venue: number | null;
   location_text: string;
   online_url: string;
+  /** Read-only: first start and last end, derived from `days`. */
   starts_at: string;
   ends_at: string;
+  days: EventDay[];
   registration_opens_at: string | null;
   registration_closes_at: string | null;
   require_email_verification: boolean;
@@ -130,13 +149,12 @@ export interface Event {
   personal_data_deleted_at: string | null;
   quotas: QuotaSummary[];
 }
-type EventReadOnly = "id" | "uuid" | "slug" | "organizer" | "status" | "locked_by_admin" | "ics_sequence" | "personal_data_deleted_at" | "quotas";
+type EventReadOnly = "id" | "uuid" | "slug" | "organizer" | "status" | "locked_by_admin" | "ics_sequence" | "personal_data_deleted_at" | "quotas" | "starts_at" | "ends_at";
 export type EventPatch = Partial<Omit<Event, EventReadOnly>>;
 export type EventInput = EventPatch & {
   organizer: string;
   title_de: string;
-  starts_at: string;
-  ends_at: string;
+  days: EventDay[];
 };
 
 export interface EventFilter {
