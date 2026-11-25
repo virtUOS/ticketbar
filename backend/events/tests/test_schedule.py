@@ -173,3 +173,27 @@ class LegacyResendTests(TestCase):
             self.assertFalse(set_days(event, [legacy]))
         with self.assertRaises(ScheduleError):
             set_days(event, [{**legacy, "duration_minutes": 170}])
+
+
+class DayCountTests(TestCase):
+    def test_high_water_mark_survives_removal(self):
+        ev = make_event()
+        days = [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")]
+        with transaction.atomic():
+            ev = Event.objects.select_for_update().get(pk=ev.pk)
+            set_days(ev, days)
+            self.assertEqual(ev.ics_day_count, 3)
+            set_days(ev, days[:2])
+        self.assertEqual(Event.objects.get(pk=ev.pk).ics_day_count, 3)
+
+    def test_date_range(self):
+        self.assertEqual(validate_days([day("9999-12-31")]), ["date_range"])
+        self.assertEqual(validate_days([day("1999-12-31")]), ["date_range"])
+        self.assertEqual(validate_days([day("2100-12-31")]), [])
+
+    def test_single_day_bounds_are_exact(self):
+        ev = make_event()
+        ev.starts_at = ev.starts_at.replace(second=30)
+        self.assertEqual(
+            schedule.event_day_bounds(ev), [(ev.starts_at, ev.ends_at)]
+        )

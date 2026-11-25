@@ -140,10 +140,9 @@ class NotifyTests(TestCase):
         self.assertEqual(str(e["SUMMARY"]), ev.title)
         self.assertEqual(str(e["URL"]), f"{BASE}/r/{r.token}")
         self.assertIn(f"{BASE}/r/{r.token}", str(e["DESCRIPTION"]))
-        # The entry follows the event's day (make_event's start has seconds).
-        self.assertEqual(e.decoded("DTSTART"), ev.starts_at.replace(second=0, microsecond=0))
+        self.assertEqual(e.decoded("DTSTART"), ev.starts_at.replace(microsecond=0))
         self.assertEqual(e.decoded("DTSTART").utcoffset(), timedelta(0))
-        self.assertEqual(e.decoded("DTEND"), ev.ends_at.replace(second=0, microsecond=0))
+        self.assertEqual(e.decoded("DTEND"), ev.ends_at.replace(microsecond=0))
         self.assertNotIn("STATUS", e)
 
     def test_mail_language_follows_registration(self):
@@ -427,6 +426,36 @@ class MultiDayTests(TestCase):
         for e in events:
             self.assertEqual(str(e["STATUS"]), "CANCELLED")
             self.assertEqual(int(e["SEQUENCE"]), ev.ics_sequence + 1)
+
+    def test_ics_removed_day_is_cancelled(self):
+        ev = make_event(require_email_verification=False)
+        add_second_day(ev)
+        ev.ics_day_count = 3  # a third day existed once
+        ev.save()
+        self.register(ev, "a@x.de")
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(
+            [str(e["UID"]) for e in events],
+            [f"{ev.uuid}@tickets.example.org", f"{ev.uuid}-2@tickets.example.org",
+             f"{ev.uuid}-3@tickets.example.org"],
+        )
+        self.assertNotIn("STATUS", events[0])
+        self.assertNotIn("STATUS", events[1])
+        self.assertEqual(str(events[2]["STATUS"]), "CANCELLED")
+        self.assertEqual(int(events[2]["SEQUENCE"]), ev.ics_sequence + 1)
+        self.assertEqual(str(events[2]["SUMMARY"]), ev.title)
+
+    def test_ics_cancelled_event_covers_all_ever_used_uids(self):
+        ev = make_event(require_email_verification=False)
+        ev.ics_day_count = 3
+        ev.save()
+        self.register(ev, "a@x.de")
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            services.cancel_event(ev, actor=None)
+        events = self.vevents(mail.outbox[0])
+        self.assertEqual(len(events), 3)
+        self.assertTrue(all(str(e["STATUS"]) == "CANCELLED" for e in events))
 
     def test_details_lists_days(self):
         ev = make_event(require_email_verification=False, location_text="Raum 1\nHinterhof")

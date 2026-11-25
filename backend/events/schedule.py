@@ -19,6 +19,8 @@ DayInput = TypedDict(
 STEP_MINUTES = 15
 MAX_DURATION_MINUTES = 720
 MAX_DAYS = 14
+MIN_DATE = date(2000, 1, 1)
+MAX_DATE = date(2100, 12, 31)
 
 
 class ScheduleError(Exception):
@@ -51,6 +53,8 @@ def validate_days(days):
     if len(days) > lim["max_days"]:
         add("too_many")
     dates = [d["date"] for d in days]
+    if any(not MIN_DATE <= d <= MAX_DATE for d in dates):
+        add("date_range")
     if len(set(dates)) != len(dates):
         add("duplicate_date")
     if any(
@@ -102,7 +106,10 @@ def event_day_bounds(event):
         )
         for d in event.days.all()
     ]
-    return days or [(event.starts_at, event.ends_at)]
+    if len(days) <= 1:
+        # Legacy single-day events: starts_at/ends_at are exact (seconds).
+        return [(event.starts_at, event.ends_at)]
+    return days
 
 
 def event_bounds(days):
@@ -142,6 +149,7 @@ def set_days(event, days):
     starts_at, ends_at = event_bounds(days)
     bounds_changed = (event.starts_at, event.ends_at) != (starts_at, ends_at)
     event.starts_at, event.ends_at = starts_at, ends_at
+    event.ics_day_count = max(event.ics_day_count, len(new))
     event.save()  # bumps ics_sequence itself when the bounds changed
     if not bounds_changed:
         Event.objects.filter(pk=event.pk).update(ics_sequence=F("ics_sequence") + 1)

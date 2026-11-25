@@ -89,7 +89,8 @@ export function formatEventShort(event: When, lang: string): string {
   const days = daysOf(event);
   if (days.length === 1) return formatDateRange(days[0].starts_at, days[0].ends_at, lang);
   const a = pieces(days[0].starts_at);
-  const b = pieces(days[days.length - 1].ends_at);
+  // The range ends on the last day's start date: a night running past midnight must not extend it.
+  const b = pieces(days[days.length - 1].starts_at);
   const en = lang.startsWith("en");
   let range: string;
   if (en || a.year !== b.year) range = `${dateOf(a, lang)}–${dateOf(b, lang)}`;

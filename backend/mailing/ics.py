@@ -46,13 +46,20 @@ def build_ics(registration, *, cancelled=False):
     host = ics_host()
     bounds = event_day_bounds(event)
     location = event.location_line()
-    for n, (start, end) in enumerate(bounds, start=1):
+    # Days that were removed later keep their UID in the calendars of everyone
+    # who got an earlier ICS: cancel them (up to the high-water mark).
+    slots = [(n, b, cancelled) for n, b in enumerate(bounds, start=1)]
+    slots += [
+        (n, bounds[-1], True)
+        for n in range(len(bounds) + 1, event.ics_day_count + 1)
+    ]
+    for n, (start, end), is_cancelled in slots:
         vevent = icalendar.Event()
         # The first day always keeps the plain UID, so an entry created while
         # the event had one day is updated, not duplicated, when days are added.
         suffix = f"-{n}" if n > 1 else ""
         vevent.add("uid", f"{event.uuid}{suffix}@{host}")
-        vevent.add("sequence", event.ics_sequence + (1 if cancelled else 0))
+        vevent.add("sequence", event.ics_sequence + (1 if is_cancelled else 0))
         vevent.add("dtstamp", timezone.now().astimezone(UTC))
         vevent.add("dtstart", start.astimezone(UTC))
         vevent.add("dtend", end.astimezone(UTC))
@@ -61,7 +68,7 @@ def build_ics(registration, *, cancelled=False):
             vevent.add("location", location)
         vevent.add("description", description)
         vevent.add("url", url)
-        if cancelled:
+        if is_cancelled:
             vevent.add("status", "CANCELLED")
         cal.add_component(vevent)
     return cal.to_ical().decode()

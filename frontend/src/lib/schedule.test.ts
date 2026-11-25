@@ -39,6 +39,12 @@ describe("formatDuration", () => {
 describe("endTime", () => {
   it("same day", () => expect(endTime(day("2027-01-01", "10:00", 90))).toEqual({ time: "11:30", nextDay: false }));
   it("over midnight", () => expect(endTime(day("2027-01-01", "22:00", 240))).toEqual({ time: "02:00", nextDay: true }));
+  it("DST: autumn night is one hour longer", () => {
+    expect(endTime(day("2026-10-24", "22:00", 360))).toEqual({ time: "03:00", nextDay: true });
+  });
+  it("DST: spring night is one hour shorter", () => {
+    expect(endTime(day("2026-03-28", "22:00", 360))).toEqual({ time: "05:00", nextDay: true });
+  });
   it("exactly midnight counts as next day", () => {
     expect(endTime(day("2027-01-01", "22:00", 120))).toEqual({ time: "00:00", nextDay: true });
   });
@@ -57,7 +63,10 @@ describe("nextDay", () => {
 });
 
 describe("tomorrow", () => {
-  it("is the next local calendar day", () => expect(tomorrow(new Date(2027, 11, 31, 23, 30))).toBe("2028-01-01"));
+  it("uses the Berlin calendar day regardless of the browser zone", () => {
+    expect(tomorrow(new Date("2027-12-31T23:30:00Z"))).toBe("2028-01-02"); // already 1 Jan in Berlin
+    expect(tomorrow(new Date("2027-07-01T21:59:00Z"))).toBe("2027-07-02"); // still 1 Jul in Berlin
+  });
 });
 
 describe("validateDays", () => {
@@ -68,6 +77,16 @@ describe("validateDays", () => {
     expect(validateDays(many, limits)).toEqual(["too_many"]);
   });
   it("duplicate_date", () => expect(validateDays([day("2027-01-01"), day("2027-01-01")], limits)).toEqual(["duplicate_date"]));
+  it("empty date is required", () => expect(validateDays([day("")], limits)).toEqual(["required"]));
+  it("date_range", () => {
+    expect(validateDays([day("9999-12-31")], limits)).toEqual(["date_range"]);
+    expect(validateDays([day("1999-12-31")], limits)).toEqual(["date_range"]);
+    expect(validateDays([day("2100-12-31")], limits)).toEqual([]);
+  });
+  it("combines codes like the backend", () => {
+    expect(validateDays([day("2027-01-01", "05:10", 7)], limits)).toEqual(["start_grid", "start_hours", "duration_grid"]);
+    expect(validateDays([day("2027-01-01", "10:00", 735 + 1)], limits)).toEqual(["duration_grid", "duration_range"]);
+  });
   it("start_grid", () => expect(validateDays([day("2027-01-01", "14:07")], limits)).toEqual(["start_grid"]));
   it("start_hours", () => {
     expect(validateDays([day("2027-01-01", "05:45")], limits)).toEqual(["start_hours"]);

@@ -43,9 +43,45 @@ export function formatDuration(minutes: number): string {
   return `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`;
 }
 
-/** End of a day; `nextDay` when it falls after midnight. */
-export function endTime(day: Pick<DayForm, "start_time" | "duration_minutes">): { time: string; nextDay: boolean } {
-  const total = toMinutes(day.start_time) + day.duration_minutes;
+const berlinFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+/** Berlin wall-clock fields of an instant. */
+function berlinFields(ms: number) {
+  const m: Record<string, number> = {};
+  for (const p of berlinFmt.formatToParts(new Date(ms))) if (p.type !== "literal") m[p.type] = Number(p.value);
+  return m;
+}
+
+/** Berlin wall-clock minus UTC wall-clock at an instant, in ms. */
+function berlinOffset(ms: number): number {
+  const f = berlinFields(ms);
+  return Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute) - Math.floor(ms / 60000) * 60000;
+}
+
+/** The instant of a Berlin wall-clock date and time ("YYYY-MM-DD", minutes since midnight). */
+function berlinInstant(date: string, minutes: number): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const guess = Date.UTC(y, m - 1, d, 0, minutes);
+  const first = guess - berlinOffset(guess);
+  return guess - berlinOffset(first);
+}
+
+/** End of a day; `nextDay` when it falls on a later Berlin date. Computed on real
+ *  instants (like the backend), so a day crossing a DST change ends at the right
+ *  wall-clock time. Without a valid date it falls back to plain clock arithmetic. */
+export function endTime(
+  day: Pick<DayForm, "start_time" | "duration_minutes"> & { date?: string },
+): { time: string; nextDay: boolean } {
+  const start = toMinutes(day.start_time);
+  if (day.date && /^\d{4}-\d{2}-\d{2}$/.test(day.date) && !Number.isNaN(start)) {
+    const end = berlinFields(berlinInstant(day.date, start) + day.duration_minutes * 60000);
+    const endDate = `${end.year}-${pad(end.month)}-${pad(end.day)}`;
+    return { time: `${pad(end.hour)}:${pad(end.minute)}`, nextDay: endDate > day.date };
+  }
+  const total = start + day.duration_minutes;
   return { time: hhmm(total % 1440), nextDay: total >= 1440 };
 }
 
@@ -59,26 +95,31 @@ export function nextDay(days: DayForm[]): DayForm {
   return { date, start_time: last.start_time, duration_minutes: last.duration_minutes };
 }
 
-/** Tomorrow in the browser's local calendar, as YYYY-MM-DD. */
+/** Tomorrow in Europe/Berlin (the events' zone), as YYYY-MM-DD. */
 export function tomorrow(now: Date = new Date()): string {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const f = berlinFields(now.getTime());
+  const next = new Date(Date.UTC(f.year, f.month - 1, f.day + 1));
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 }
 
-/** Same codes as the backend, each at most once. */
+export const MIN_DATE = "2000-01-01";
+export const MAX_DATE = "2100-12-31";
+
+/** Same codes as the backend (an empty date counts as `required`), each at most once. */
 export function validateDays(days: DayForm[], limits: ScheduleLimits): string[] {
   const codes = new Set<string>();
-  if (days.length === 0) codes.add("required");
+  if (days.length === 0 || days.some((d) => !d.date)) codes.add("required");
   if (days.length > limits.max_days) codes.add("too_many");
+  if (days.some((d) => d.date && (d.date < MIN_DATE || d.date > MAX_DATE))) codes.add("date_range");
   if (new Set(days.map((d) => d.date)).size !== days.length) codes.add("duplicate_date");
   for (const d of days) {
     const start = toMinutes(d.start_time);
     if (Number.isNaN(start) || start % limits.step_minutes !== 0) codes.add("start_grid");
-    else if (start < limits.start_hour_min * 60 || start > limits.start_hour_max * 60) codes.add("start_hours");
-    if (d.duration_minutes % limits.step_minutes !== 0) codes.add("duration_grid");
-    else if (d.duration_minutes < limits.step_minutes || d.duration_minutes > limits.max_duration_minutes) {
-      codes.add("duration_range");
+    if (!Number.isNaN(start) && (start < limits.start_hour_min * 60 || start > limits.start_hour_max * 60)) {
+      codes.add("start_hours");
     }
+    if (d.duration_minutes % limits.step_minutes !== 0) codes.add("duration_grid");
+    if (d.duration_minutes <= 0 || d.duration_minutes > limits.max_duration_minutes) codes.add("duration_range");
   }
   return [...codes];
 }

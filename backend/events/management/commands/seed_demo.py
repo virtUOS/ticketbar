@@ -125,7 +125,7 @@ class Command(BaseCommand):
             codes.generate(vip, kind=InviteCode.Kind.SHARED, count=2, max_uses=3)
         for invite in vip.invite_codes.all():
             self.stdout.write(f"VIP code: {invite.code}")
-        self.stdout.write(f"Demo event: /{event.slug}")
+        self.stdout.write(f"Demo event: /e/{event.slug}")
         self.stdout.write(f"Public page: /e/{event.slug}")
         self.stdout.write(f"Embed (organizer): /embed?organizer={organizer.slug}")
 
@@ -148,7 +148,7 @@ class Command(BaseCommand):
             name="Allgemein",
             defaults={"position": 0, "seats": 12, "access": Quota.Access.PUBLIC},
         )
-        self.stdout.write(f"Demo event (two days): /{sprint.slug}")
+        self.stdout.write(f"Demo event (two days): /e/{sprint.slug}")
 
         self._memberships(organizer, event)
         self._registrations(event, vip)
@@ -163,7 +163,7 @@ class Command(BaseCommand):
         demo = users.filter(username="demo").first()
         if demo:
             TeamMember.objects.get_or_create(event=event, user=demo)
-            self.stdout.write(f"demo is team member of /{event.slug}.")
+            self.stdout.write(f"demo is team member of /e/{event.slug}.")
         self.stdout.write(
             "Note: demo and admin-demo must log in once before running this seed "
             "again to get their memberships."

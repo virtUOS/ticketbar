@@ -98,6 +98,7 @@ export const FIELD_ERROR_TEXTS: Readonly<Record<string, string>> = {
 const FIELD_SPECIFIC_TEXTS: Readonly<Record<string, string>> = {
   "days:required": "Please enter at least one day.",
   "days:too_many": "At most 14 days.",
+  "days:date_range": "Please choose a date between 2000 and 2100.",
   "days:duplicate_date": "Each date only once.",
   "days:start_grid": "Please choose the start time on the 15-minute grid.",
   "days:start_hours": "Start time between {{min}} and {{max}} o'clock.",

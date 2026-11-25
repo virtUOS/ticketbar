@@ -205,6 +205,16 @@ class EventCreateTests(EventSetup):
         resp = self.client.post(BASE, self.new_event_data(days=[]), format="json")
         self.assertEqual(resp.json()["fields"], {"days": ["required"]})
 
+    def test_create_rejects_date_out_of_range(self):
+        bad = {**DAY, "date": "9999-12-31"}
+        resp = self.as_user(self.creator).post(
+            BASE, self.new_event_data(days=[bad]), format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.json(), {"code": "invalid", "fields": {"days": ["date_range"]}}
+        )
+
     def test_create_rejects_off_grid(self):
         bad = {**DAY, "start_time": "09:10"}
         resp = self.as_user(self.creator).post(

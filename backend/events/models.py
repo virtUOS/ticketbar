@@ -60,6 +60,9 @@ class Event(models.Model):
     promote_until_hours_before = models.PositiveIntegerField(null=True, blank=True)
     contact_email = models.EmailField(blank=True)
     ics_sequence = models.PositiveIntegerField(default=0)
+    # High-water mark of days ever saved: calendar UIDs are positional, so
+    # removed days must be cancelled in the ICS (see mailing/ics.py).
+    ics_day_count = models.PositiveIntegerField(default=0)
     # Set when the retention period purged the event's personal data.
     personal_data_deleted_at = models.DateTimeField(null=True, blank=True)
 

@@ -77,6 +77,11 @@ describe("formatDays / formatEventWhen / formatEventShort", () => {
     expect(formatEventShort(ev, "de")).toBe("02.12.2026, 09:00–12:30");
   });
 
+  it("short form: a last day running past midnight does not extend the range", () => {
+    const d = (day: string) => ({ starts_at: `2026-12-${day}T21:00:00Z`, ends_at: `2026-12-${String(Number(day) + 1).padStart(2, "0")}T01:00:00Z` });
+    expect(formatEventShort({ ...base, days: [d("02"), d("03")] }, "de")).toBe("02.–03.12.2026 (2 Tage)");
+  });
+
   it("short form: same month, month change, year change", () => {
     expect(formatEventShort({ ...base, days: [D1, D2] }, "de")).toBe("02.–03.12.2026 (2 Tage)");
     const nov = { starts_at: "2026-11-30T08:00:00Z", ends_at: "2026-11-30T09:00:00Z" };

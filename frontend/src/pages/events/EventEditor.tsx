@@ -164,8 +164,6 @@ export function SavedNote({ show }: { show: boolean }) {
 
 // --- Übersicht ----------------------------------------------------------------------
 
-const DEFAULT_LIMITS = { start_hour_min: 6, start_hour_max: 22, step_minutes: 15, max_duration_minutes: 720, max_days: 14 };
-
 function venueName(v: Venue, lang: string) {
   return localized(v.name_de, v.name_en, lang);
 }
@@ -180,13 +178,13 @@ export function EventOverview() {
   const [saved, setSaved] = useState(false);
   const venues = useApi(() => listVenues(event.organizer.slug), [event.organizer.slug]);
   const session = useSession();
-  const limits = (session.state === "user" ? session.whoami : null)?.schedule ?? DEFAULT_LIMITS;
+  const limits = session.state === "user" ? session.whoami.schedule : null;
   const fields = errorFields(error);
   const patch = useMemo(() => overviewPatch(initial, form), [initial, form]);
   const dirty = Object.keys(patch).length > 0;
   // Server errors, else the same checks right away, but only for days the user changed.
-  const clientDayCodes = sameDays(initial.days, form.days) ? [] : validateDays(form.days, limits);
-  const daysError = fieldError(fields, "days", t, daysParams(limits))
+  const clientDayCodes = !limits || sameDays(initial.days, form.days) ? [] : validateDays(form.days, limits);
+  const daysError = !limits ? undefined : fieldError(fields, "days", t, daysParams(limits))
     ?? (clientDayCodes.length ? fieldError({ days: clientDayCodes }, "days", t, daysParams(limits)) : undefined);
   const set = (p: Partial<OverviewForm>) => { setSaved(false); setForm((f) => ({ ...f, ...p })); };
 
@@ -228,6 +226,8 @@ export function EventOverview() {
   const readOnlyInput = ({ value, id }: { value: string; id: string }) => <TextInput id={id} value={value} readOnly />;
   const readOnlyText = ({ value, id }: { value: string; id: string }) => <TextArea id={id} rows={2} value={value} readOnly />;
 
+  if (!limits) return null; // the editor is only reachable when signed in
+
   return (
     <form className="max-w-4xl space-y-5" onSubmit={save} noValidate>
       <ErrorNote error={error} shownFields={OVERVIEW_FIELDS} />
@@ -263,7 +263,7 @@ export function EventOverview() {
           </p>
         )}
         <DaysEditor label={t("Dates")} error={daysError}
-                    hint={t("Each day has a date, a start time and a duration. Several days are shown together in the calendar entry.")}
+                    hint={t("Each day has a date, a start time and a duration. Each day appears as its own calendar entry.")}
                     days={form.days} onChange={(days) => set({ days })} limits={limits}
                     disabled={readOnly} allowAdd />
         <div className="grid gap-4 sm:grid-cols-2">
