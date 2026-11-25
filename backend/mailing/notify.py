@@ -19,6 +19,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
+from events.schedule import event_day_bounds
 from mailing.ics import ICS_FILENAME, ICS_MIMETYPE, build_ics
 from mailing.links import manage_url, verify_url
 from mailing.models import SentMail
@@ -183,6 +184,21 @@ def _change_labels(entry):
     return [labels[c] for c in entry.data.get("changes", []) if c in labels]
 
 
+def mail_days(event):
+    """The event's days for mail texts (local times)."""
+    days = []
+    for start, end in event_day_bounds(event):
+        start, end = timezone.localtime(start), timezone.localtime(end)
+        days.append(
+            {
+                "starts_at": start,
+                "ends_at": end,
+                "same_day": start.date() == end.date(),
+            }
+        )
+    return days
+
+
 def on_timeline(entry):
     """Send the mail for ``entry`` (at most once per entry)."""
     template = choose_template(entry)
@@ -200,6 +216,7 @@ def on_timeline(entry):
             "ends_at": timezone.localtime(event.ends_at),
             "same_day": timezone.localdate(event.starts_at)
             == timezone.localdate(event.ends_at),
+            "days": mail_days(event),
             "location": event.location_line(),
             "manage_url": manage_url(registration),
             "verify_url": verify_url(registration),

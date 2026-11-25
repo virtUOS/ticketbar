@@ -89,6 +89,22 @@ def day_bounds(day):
     return start, end
 
 
+def event_day_bounds(event):
+    """(start, end) of each of the event's days in date order (uses a
+    prefetched ``days``); an event without days counts as one day."""
+    days = [
+        day_bounds(
+            {
+                "date": d.date,
+                "start_time": d.start_time,
+                "duration_minutes": d.duration_minutes,
+            }
+        )
+        for d in event.days.all()
+    ]
+    return days or [(event.starts_at, event.ends_at)]
+
+
 def event_bounds(days):
     bounds = [day_bounds(d) for d in days]
     return min(b[0] for b in bounds), max(b[1] for b in bounds)

@@ -1,6 +1,7 @@
 {# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% blocktranslate %}Status: {{ status_line }}{% endblocktranslate %}
 
 {{ title }}
-{% if same_day %}{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" end=ends_at|date:"TIME_FORMAT" %}When: {{ start }} – {{ end }}{% endblocktranslate %}{% else %}{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" end=ends_at|date:"DATETIME_FORMAT" %}When: {{ start }} – {{ end }}{% endblocktranslate %}{% endif %}{% if location %}
+{% if days|length > 1 %}{% translate "Dates:" %}{% for d in days %}
+{% if d.same_day %}{{ d.starts_at|date:"DATETIME_FORMAT" }} – {{ d.ends_at|date:"TIME_FORMAT" }}{% else %}{{ d.starts_at|date:"DATETIME_FORMAT" }} – {{ d.ends_at|date:"DATETIME_FORMAT" }}{% endif %}{% endfor %}{% else %}{% if same_day %}{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" end=ends_at|date:"TIME_FORMAT" %}When: {{ start }} – {{ end }}{% endblocktranslate %}{% else %}{% blocktranslate with start=starts_at|date:"DATETIME_FORMAT" end=ends_at|date:"DATETIME_FORMAT" %}When: {{ start }} – {{ end }}{% endblocktranslate %}{% endif %}{% endif %}{% if location %}
 {% blocktranslate %}Where: {{ location }}{% endblocktranslate %}{% endif %}
 {% endautoescape %}

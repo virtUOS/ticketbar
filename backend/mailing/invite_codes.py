@@ -8,7 +8,7 @@ from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 
 from mailing.invitations import _language
-from mailing.notify import _tidy
+from mailing.notify import _tidy, mail_days
 from mailing.send import send_once
 
 
@@ -28,6 +28,7 @@ def send_invite_code(invite, sender):
         context = {
             "title": event.title,
             "starts_at": timezone.localtime(event.starts_at),
+            "days": mail_days(event),
             "location": event.location_line(),
             "code": invite.code,
             "url": code_url(invite),

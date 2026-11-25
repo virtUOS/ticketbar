@@ -218,6 +218,11 @@ msgid "Status: %(status_line)s"
 msgstr "Status: %(status_line)s"
 
 #: mailing/templates/mailing/_details.txt:4
+#: mailing/templates/mailing/invite_code.txt:5
+msgid "Dates:"
+msgstr "Termine:"
+
+#: mailing/templates/mailing/_details.txt:4
 #, python-format
 msgid "When: %(start)s – %(end)s"
 msgstr "Wann: %(start)s – %(end)s"

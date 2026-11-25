@@ -10,7 +10,7 @@ from django.utils.timezone import now
 from rest_framework.test import APIClient
 
 from events.codes import generate
-from events.models import Event, InviteCode, Question, Quota
+from events.models import Event, EventDay, InviteCode, Question, Quota
 from events.testing import make_event, make_quota
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
 from registrations.models import Registration
@@ -68,12 +68,22 @@ class OrganizerListTests(ApiTestCase):
         item = body["events"][0]
         self.assertEqual(
             set(item),
-            {"slug", "title", "summary", "starts_at", "ends_at", "location_line",
+            {"slug", "title", "summary", "starts_at", "ends_at", "days", "location_line",
              "registration_open", "state", "opens_at"},
         )
         self.assertEqual((item["registration_open"], item["state"]), (False, "closed"))
         self.assertEqual(paused.slug, item["slug"])
         self.assertEqual(later.slug, body["events"][2]["slug"])
+
+    def test_public_list_has_days(self):
+        day = self.ev.days.get()
+        EventDay.objects.create(
+            event=self.ev, date=day.date + timedelta(days=1),
+            start_time=day.start_time, duration_minutes=60,
+        )
+        (item,) = self.client.get(self.url()).json()["events"]
+        self.assertEqual(len(item["days"]), 2)
+        self.assertLess(item["days"][0]["starts_at"], item["days"][1]["starts_at"])
 
     def test_organizer_list_is_capped_at_50(self):
         org = self.ev.organizer
@@ -157,6 +167,20 @@ class OrganizerListTests(ApiTestCase):
 
 
 class PublicEventTests(ApiTestCase):
+    def test_public_detail_has_days(self):
+        day = self.ev.days.get()
+        EventDay.objects.create(
+            event=self.ev, date=day.date + timedelta(days=1),
+            start_time=day.start_time, duration_minutes=60,
+        )
+        days = self.client.get("/api/public/events/sommerfest/").json()["days"]
+        self.assertEqual(len(days), 2)
+        self.assertLess(days[0]["starts_at"], days[1]["starts_at"])
+        self.assertEqual(
+            parse_datetime(days[1]["ends_at"]) - parse_datetime(days[1]["starts_at"]),
+            timedelta(hours=1),
+        )
+
     def test_event_detail_has_description_and_organizer(self):
         Event.objects.filter(pk=self.ev.pk).update(
             description_de="<p>Hallo</p>", contact_email="x@example.org"
@@ -464,6 +488,16 @@ class MyRegistrationTests(ApiTestCase):
             self.assertEqual(resp.status_code, 404)
         resp = self.client.get("/api/public/registrations/unknown-token/calendar.ics")
         self.assertEqual(resp.status_code, 404)
+
+    def test_my_registration_has_days(self):
+        day = self.ev.days.get()
+        EventDay.objects.create(
+            event=self.ev, date=day.date + timedelta(days=1),
+            start_time=day.start_time, duration_minutes=60,
+        )
+        r = reg(self.ev)
+        days = self.client.get(self.url(r)).json()["event"]["days"]
+        self.assertEqual(len(days), 2)
 
     def test_get_does_not_change_state(self):
         r = reg(self.ev)
