@@ -70,7 +70,7 @@ export function AcceptInvitation() {
         <p>{t("To accept the invitation, please sign in with your university account first.")}</p>
         <a
           href={loginUrlFor(window.location.href)}
-          className="mt-3 inline-block rounded-lg bg-brand-400 px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-brand-500"
+          className="mt-3 inline-block rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700"
         >
           {t("Sign in with university account")}
         </a>

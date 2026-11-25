@@ -22,7 +22,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
   variant?: "primary" | "secondary" | "danger" | "destructive" | "ghost";
 }>(function Button({ variant = "secondary", className = "", ...props }, ref) {
   const styles = {
-    primary: "bg-brand-400 text-slate-900 hover:bg-brand-500 font-semibold",
+    primary: "bg-brand-600 text-white hover:bg-brand-700 font-semibold",
     secondary:
       "border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900/60 font-medium",
     danger: "text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 font-medium",

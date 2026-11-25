@@ -71,7 +71,7 @@ export function UserMenu({ whoami }: { whoami: Whoami }) {
         aria-label={t("User menu")}
         className="flex items-center rounded-full p-1 transition-colors duration-150 hover:bg-slate-100 dark:hover:bg-slate-800"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-400 text-sm font-bold text-slate-900">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
           {displayName[0].toUpperCase()}
         </span>
       </button>

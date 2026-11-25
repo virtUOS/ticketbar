@@ -20,7 +20,7 @@ import { SessionContext, useSession, type Session } from "./session";
 
 /** The "Sign in" pill of the guest header (same look in every -bar tool). */
 const signInPill =
-  "rounded-full bg-brand-400 px-4 py-1.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-brand-500";
+  "rounded-full bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700";
 
 /** "/": signed-in users go to their events; guests see the landing card
  *  (the "login screen" of every -bar tool: centred card, tool name,
@@ -40,7 +40,7 @@ export function Home() {
       </p>
       <a
         href={loginUrl}
-        className="mt-6 inline-block rounded-full bg-brand-400 px-5 py-2 text-sm font-bold text-slate-900 transition-colors hover:bg-brand-500"
+        className="mt-6 inline-block rounded-full bg-brand-600 px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
       >
         {t("Sign in")}
       </a>
