@@ -159,3 +159,17 @@ class MigrationTests(TestCase):
             (date(2026, 12, 2), time(14, 7), 165),
         )
         self.assertEqual((ev.starts_at, ev.ends_at, ev.ics_sequence), (start, start + timedelta(minutes=165), 3))
+
+
+class LegacyResendTests(TestCase):
+    def test_unchanged_legacy_day_is_not_validated(self):
+        event = make_event()
+        EventDay.objects.filter(event=event).update(
+            start_time=time(14, 7), duration_minutes=165
+        )
+        d = event.days.get()
+        legacy = {"date": d.date, "start_time": time(14, 7), "duration_minutes": 165}
+        with transaction.atomic():
+            self.assertFalse(set_days(event, [legacy]))
+        with self.assertRaises(ScheduleError):
+            set_days(event, [{**legacy, "duration_minutes": 170}])

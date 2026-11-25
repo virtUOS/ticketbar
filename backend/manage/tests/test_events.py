@@ -345,15 +345,49 @@ class EventDetailTests(EventSetup):
         resp = self.client.patch(self.url(), {"days": [day1, day2]}, format="json")
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(self._change_mails(), [["time"]])
-        # Move only day 2 within the same overall bounds change: still a "time" change.
-        day2["start_time"] = "11:00"
-        resp = self.client.patch(self.url(), {"days": [day1, day2]}, format="json")
-        self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(self._change_mails(), [["time"], ["time"]])
         # Same days again: nothing changes, no mail.
         resp = self.client.patch(self.url(), {"days": [day1, day2]}, format="json")
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertEqual(len(self._change_mails()), 2)
+        self.assertEqual(len(self._change_mails()), 1)
+
+    def test_patch_middle_day_keeps_bounds_but_sends_mail(self):
+        self._published_with_registration()
+        first = self.event.days.get().date
+        days = [
+            {"date": (first + timedelta(days=i)).isoformat(), "start_time": "10:00",
+             "duration_minutes": 60}
+            for i in range(3)
+        ]
+        self.as_user(self.member)
+        self.assertEqual(
+            self.client.patch(self.url(), {"days": days}, format="json").status_code, 200
+        )
+        self.event.refresh_from_db()
+        bounds, sequence = (self.event.starts_at, self.event.ends_at), self.event.ics_sequence
+        days[1]["start_time"] = "11:00"  # outer bounds stay identical
+        resp = self.client.patch(self.url(), {"days": days}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.event.refresh_from_db()
+        self.assertEqual((self.event.starts_at, self.event.ends_at), bounds)
+        self.assertGreater(self.event.ics_sequence, sequence)
+        self.assertEqual(self._change_mails(), [["time"], ["time"]])
+
+    def test_patch_incomplete_day_400(self):
+        resp = self.as_user(self.member).patch(
+            self.url(), {"days": [{"date": "2030-06-03"}]}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"days": ["required"]}})
+
+    def test_patch_unchanged_legacy_days_ok(self):
+        day = self.event.days.get()
+        EventDay.objects.filter(pk=day.pk).update(
+            start_time=time(14, 7), duration_minutes=165
+        )
+        resp = self.as_user(self.member).patch(
+            self.url(), {"title_de": "Neu", "days": self._days_payload()}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
 
     def test_patch_days_with_place_sends_one_mail(self):
         self._published_with_registration()

@@ -9,6 +9,7 @@ validate input: writes go through ``registrations.services``.
 """
 from django.conf import settings
 from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail
 
 from events.models import Event, Question, Quota
 from registrations.queries import usage_of
@@ -89,6 +90,14 @@ class EventDaySerializer(serializers.Serializer):
     date = serializers.DateField()
     start_time = serializers.TimeField(format="%H:%M", input_formats=["%H:%M"])
     duration_minutes = serializers.IntegerField()
+
+    def validate(self, attrs):
+        # A PATCH makes DRF treat nested children as partial: a day is always whole.
+        if any(key not in attrs for key in self.fields):
+            raise serializers.ValidationError(
+                [ErrorDetail("A day needs date, start_time and duration_minutes.", code="required")]
+            )
+        return attrs
 
 
 class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):

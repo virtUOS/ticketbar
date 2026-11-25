@@ -106,13 +106,13 @@ def set_days(event, days):
 
     Call inside an open transaction with the event row locked. Returns True if
     the days changed."""
+    old = [(d.date, d.start_time, d.duration_minutes) for d in event.days.all()]
+    if old == _as_tuples(days):
+        return False  # unchanged (legacy days stay valid): not a change
     codes = validate_days(days)
     if codes:
         raise ScheduleError(codes)
-    old = [(d.date, d.start_time, d.duration_minutes) for d in event.days.all()]
     new = _as_tuples(days)
-    if old == new:
-        return False
     event.days.all().delete()
     EventDay.objects.bulk_create(
         EventDay(
