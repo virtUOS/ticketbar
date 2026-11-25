@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PublicError, register } from "../api";
+import { scrollParentTo } from "../embed";
+import { useLang, useT } from "../layout";
+import { publicErrorText } from "../lib/errors";
+import {
+  buildBody,
+  emptyValues,
+  fieldErrorsFromServer,
+  validate,
+  type AnswerValue,
+  type FormValues,
+  type PublicEvent,
+  type RegisterResult,
+} from "../lib/form";
+import { FieldError, INPUT, QuestionField, RequiredMark } from "./QuestionField";
+
+/** Form field key to the id of its input/group. */
+function fieldId(key: string): string {
+  return key.startsWith("q") ? `q-${key.slice(1)}` : `f-${key}`;
+}
+
+export function RegistrationForm({
+  event,
+  code,
+  embed,
+  onDone,
+}: {
+  event: PublicEvent;
+  code: string;
+  embed: boolean;
+  onDone: (result: RegisterResult) => void;
+}) {
+  const t = useT();
+  const lang = useLang();
+  const [values, setValues] = useState<FormValues>(() => emptyValues(event, code));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [summary, setSummary] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const [summaryTick, setSummaryTick] = useState(0);
+
+  // Focus the summary whenever a submit produced one (also for repeated failures).
+  useEffect(() => {
+    const el = summaryRef.current;
+    if (!el || summaryTick === 0) return;
+    el.focus();
+    if (embed) scrollParentTo(el.getBoundingClientRect().top + window.scrollY);
+  }, [summaryTick, embed]);
+
+  const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
+    setValues((v) => ({ ...v, [key]: value }));
+  const setAnswer = (id: number, value: AnswerValue) =>
+    setValues((v) => ({ ...v, answers: { ...v.answers, [String(id)]: value } }));
+
+  const fail = (text: string, fields: Record<string, string>) => {
+    setSummary(text);
+    setErrors(fields);
+    setSummaryTick((n) => n + 1);
+  };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const found = validate(values, event);
+    if (Object.keys(found).length > 0) {
+      fail(t("Please check your entries."), Object.fromEntries(Object.entries(found).map(([k, m]) => [k, t(m)])));
+      return;
+    }
+    setBusy(true);
+    setSummary(null);
+    setErrors({});
+    try {
+      const result = await register<RegisterResult>(event.slug, buildBody(values, event, lang));
+      onDone(result);
+    } catch (err) {
+      if (err instanceof PublicError && err.code === "invalid") {
+        const mapped = fieldErrorsFromServer(err.fields);
+        fail(
+          t("Please check your entries."),
+          Object.fromEntries(Object.entries(mapped.fields).map(([k, m]) => [k, t(m)])),
+        );
+      } else if (err instanceof PublicError) {
+        fail(publicErrorText(err.code, t, err.retryAfter), {});
+      } else {
+        fail(publicErrorText("network", t), {});
+      }
+      setBusy(false);
+    }
+  }
+
+  const labelFor = (key: string): string => {
+    if (key === "name") return t("Name");
+    if (key === "email") return t("E-mail");
+    if (key === "companions") return t("Companions");
+    const q = event.questions.find((x) => `q${x.id}` === key);
+    return q ? q.label : key;
+  };
+  const errorKeys = Object.keys(errors);
+
+  return (
+    <form onSubmit={submit} noValidate className="mt-4">
+      <div aria-live="polite">
+        {summary && (
+          <div
+            ref={summaryRef}
+            tabIndex={-1}
+            className="mb-4 rounded-md border border-red-700 bg-red-50 p-3 text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-100"
+          >
+            <p className="font-medium">{summary}</p>
+            {errorKeys.length > 0 && (
+              <ul className="mt-1 list-disc pl-5">
+                {errorKeys.map((key) => (
+                  <li key={key}>
+                    <a href={`#${fieldId(key)}`} className="underline">
+                      {labelFor(key)}
+                    </a>
+                    : {errors[key]}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
+      <p className="text-sm text-slate-600 dark:text-slate-300">{t("Fields marked with * are required.")}</p>
+
+      <div className="mt-3">
+        <label htmlFor="f-name" className="font-medium">
+          {t("Name")}
+          <RequiredMark />
+        </label>
+        <input
+          id="f-name"
+          type="text"
+          autoComplete="name"
+          value={values.name}
+          onChange={(e) => set("name", e.target.value)}
+          aria-required="true"
+          aria-invalid={errors.name ? true : undefined}
+          aria-describedby={errors.name ? "f-name-err" : undefined}
+          className={INPUT}
+        />
+        <FieldError id="f-name-err" message={errors.name} />
+      </div>
+
+      <div className="mt-4">
+        <label htmlFor="f-email" className="font-medium">
+          {t("E-mail")}
+          <RequiredMark />
+        </label>
+        <input
+          id="f-email"
+          type="email"
+          autoComplete="email"
+          value={values.email}
+          onChange={(e) => set("email", e.target.value)}
+          aria-required="true"
+          aria-invalid={errors.email ? true : undefined}
+          aria-describedby={errors.email ? "f-email-err" : undefined}
+          className={INPUT}
+        />
+        <FieldError id="f-email-err" message={errors.email} />
+      </div>
+
+      {event.max_companions > 0 && (
+        <div className="mt-4">
+          <label htmlFor="f-companions" className="font-medium">
+            {t("Number of companions")}
+          </label>
+          <input
+            id="f-companions"
+            type="number"
+            min={0}
+            max={event.max_companions}
+            inputMode="numeric"
+            value={values.companions}
+            onChange={(e) => set("companions", e.target.value)}
+            aria-invalid={errors.companions ? true : undefined}
+            aria-describedby={errors.companions ? "f-companions-err f-companions-hint" : "f-companions-hint"}
+            className={`${INPUT} sm:w-32`}
+          />
+          <p id="f-companions-hint" className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {t("At most {{max}}.", { max: event.max_companions })}
+          </p>
+          <FieldError id="f-companions-err" message={errors.companions} />
+          {Number(values.companions) > 0 && (
+            <div className="mt-3">
+              <label htmlFor="f-companion-names" className="font-medium">
+                {t("Names of your companions")}
+              </label>
+              <textarea
+                id="f-companion-names"
+                rows={2}
+                value={values.companionNames}
+                onChange={(e) => set("companionNames", e.target.value)}
+                className={INPUT}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {event.questions.map((q) => (
+        <QuestionField
+          key={q.id}
+          question={q}
+          value={values.answers[String(q.id)]}
+          error={errors[`q${q.id}`]}
+          onChange={(v) => setAnswer(q.id, v)}
+        />
+      ))}
+
+      {/* Honeypot: hidden from sight and assistive tech, skipped by keyboard. */}
+      <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+        <label>
+          Website
+          <input
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            value={values.website}
+            onChange={(e) => set("website", e.target.value)}
+          />
+        </label>
+      </div>
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="mt-6 rounded-md bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
+      >
+        {busy ? t("Sending …") : t("Register")}
+      </button>
+    </form>
+  );
+}

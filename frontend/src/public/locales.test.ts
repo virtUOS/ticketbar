@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import de from "./locales/de.json";
 import { GENERIC, TEXTS, THROTTLED_TEXTS } from "./lib/errors";
 
-const sources = import.meta.glob<string>(["./layout.tsx", "./router.tsx", "./pages/*.tsx"], {
+const sources = import.meta.glob<string>(["./layout.tsx", "./router.tsx", "./pages/*.tsx", "./components/*.tsx"], {
   query: "?raw",
   import: "default",
   eager: true,
@@ -21,11 +21,21 @@ function collectKeys(): string[] {
   return [...keys];
 }
 
+const formSource = import.meta.glob<string>("./lib/form.ts", { query: "?raw", import: "default", eager: true });
+
 describe("public German dictionary", () => {
   const dictionary = de as Record<string, string>;
 
   it("has an entry for every error text", () => {
     const keys = [...Object.values(TEXTS), GENERIC, ...THROTTLED_TEXTS];
+    expect(keys.filter((k) => !dictionary[k])).toEqual([]);
+  });
+
+  it("has an entry for every text returned by lib/form.ts", () => {
+    // Texts there are plain English sentences/phrases (capitalised, with a space).
+    const code = Object.values(formSource)[0];
+    const keys = [...code.matchAll(/"([A-Z][^"\n]* [^"\n]*[.–…]?)"/g)].map((m) => m[1]);
+    expect(keys.length).toBeGreaterThan(10);
     expect(keys.filter((k) => !dictionary[k])).toEqual([]);
   });
 

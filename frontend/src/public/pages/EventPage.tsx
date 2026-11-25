@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { PublicError, checkCode, getEvent } from "../api";
+import { RegistrationForm } from "../components/RegistrationForm";
+import { ResultPanel } from "../components/ResultPanel";
+import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
+import { publicErrorText } from "../lib/errors";
+import type { CodeInfo, PublicEvent, RegisterResult } from "../lib/form";
+import { formatDateTime, formatEventWhen } from "../lib/format";
+
+type Variant = "page" | "embed";
+type CodeState = { code: string; info: CodeInfo | null; error: string | null };
+
+/** Route wrapper: `/e/:slug`. The embed route (Task 8) renders `EventPage` directly. */
+export function EventRoute() {
+  const { slug = "" } = useParams();
+  return <EventPage slug={slug} variant="page" />;
+}
+
+function Notice({ tone, children }: { tone: "info" | "warn"; children: ReactNode }) {
+  const cls =
+    tone === "warn"
+      ? "border-amber-700 bg-amber-50 text-amber-950 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-100"
+      : "border-slate-400 bg-slate-50 dark:border-slate-500 dark:bg-slate-900";
+  return <p className={`mt-4 rounded-md border p-3 ${cls}`}>{children}</p>;
+}
+
+function Facts({ event }: { event: PublicEvent }) {
+  const t = useT();
+  const lang = useLang();
+  const row = (label: string, value: ReactNode) => (
+    <div className="sm:flex sm:gap-3">
+      <dt className="font-semibold sm:w-40 sm:shrink-0">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+  return (
+    <dl className="mt-3 space-y-2">
+      {row(t("Date"), formatEventWhen(event, lang))}
+      {event.location_line && row(t("Location"), event.location_line)}
+      {event.directions && row(t("Directions"), <span className="whitespace-pre-line">{event.directions}</span>)}
+      {event.accessibility &&
+        row(t("Accessibility"), <span className="whitespace-pre-line">{event.accessibility}</span>)}
+      {event.map_url &&
+        row(
+          t("Map"),
+          <a href={event.map_url} target="_blank" rel="noopener" className="text-brand-700 underline dark:text-brand-300">
+            {t("Show on map")}
+            <span className="sr-only"> ({t("Opens in a new tab")})</span>
+          </a>,
+        )}
+      {row(t("Organizer"), event.organizer.name)}
+      {event.contact_email &&
+        row(
+          t("Contact"),
+          <a href={`mailto:${event.contact_email}`} className="text-brand-700 underline dark:text-brand-300">
+            {event.contact_email}
+          </a>,
+        )}
+    </dl>
+  );
+}
+
+export function EventPage({ slug, variant }: { slug: string; variant: Variant }) {
+  const t = useT();
+  const lang = useLang();
+  const embed = variant === "embed";
+  const [params] = useSearchParams();
+  const codeParam = (params.get("code") ?? "").trim();
+
+  const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [codeState, setCodeState] = useState<CodeState | null>(null);
+  const [result, setResult] = useState<RegisterResult | null>(null);
+
+  // The event is re-fetched on language change; the previous one stays on screen meanwhile.
+  useEffect(() => {
+    let alive = true;
+    getEvent<PublicEvent>(slug, lang).then(
+      (data) => {
+        if (!alive) return;
+        setEvent(data);
+        setLoadError(null);
+      },
+      (err: unknown) => {
+        if (!alive) return;
+        const code = err instanceof PublicError ? err.code : "network";
+        setLoadError(publicErrorText(code, t, err instanceof PublicError ? err.retryAfter : undefined));
+      },
+    );
+    return () => {
+      alive = false;
+    };
+    // `t` changes with `lang` only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, lang]);
+
+  useEffect(() => {
+    if (!codeParam) {
+      setCodeState({ code: "", info: null, error: null });
+      return;
+    }
+    let alive = true;
+    checkCode<CodeInfo>(codeParam).then(
+      (info) => {
+        if (!alive) return;
+        // A code of another event is as good as unknown.
+        if (info.event_slug !== slug) setCodeState({ code: "", info: null, error: "code_unknown" });
+        else setCodeState({ code: codeParam, info, error: null });
+      },
+      (err: unknown) => {
+        if (!alive) return;
+        setCodeState({ code: "", info: null, error: err instanceof PublicError ? err.code : "network" });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [codeParam, slug]);
+
+  useEffect(() => {
+    document.title = `${event?.title ?? t("Event")} – ticketBAR`;
+  }, [event?.title, t]);
+
+  const wrap = (children: ReactNode) =>
+    embed ? <EmbedLayout>{children}</EmbedLayout> : <PageLayout organizer={event?.organizer.name}>{children}</PageLayout>;
+
+  if (loadError && !event) {
+    return wrap(
+      <>
+        <h1 className="text-2xl font-semibold">{t("Event")}</h1>
+        <p role="alert" className="mt-3">{loadError}</p>
+      </>,
+    );
+  }
+  if (!event || !codeState) {
+    return wrap(<p role="status">{t("Loading …")}</p>);
+  }
+
+  const invited = codeState.info !== null;
+  const showForm = event.state === "open" || event.state === "waitlist" || (event.state === "full" && invited);
+
+  let offer: ReactNode = null;
+  if (result) {
+    offer = <ResultPanel result={result} embed={embed} />;
+  } else if (showForm) {
+    offer = (
+      <section aria-labelledby="register-h" className="mt-6">
+        <h2 id="register-h" className="text-xl font-semibold">{t("Registration")}</h2>
+        {event.state === "waitlist" && !invited && (
+          <Notice tone="warn">{t("This event is fully booked. You will be put on the waiting list.")}</Notice>
+        )}
+        <RegistrationForm event={event} code={codeState.code} embed={embed} onDone={setResult} />
+      </section>
+    );
+  } else {
+    let text: string;
+    if (event.state === "not_yet") {
+      text = event.opens_at
+        ? t("Registration opens on {{date}}.", { date: formatDateTime(event.opens_at, lang) })
+        : t("Registration has not opened yet.");
+    } else if (event.state === "full") {
+      text = t("This event is fully booked.");
+    } else {
+      text = t("Registration for this event has ended.");
+    }
+    offer = <Notice tone="warn">{text}</Notice>;
+  }
+
+  return wrap(
+    <>
+      <h1 className="text-2xl font-semibold">{event.title}</h1>
+      {event.summary && <p className="mt-1 text-slate-600 dark:text-slate-300">{event.summary}</p>}
+      <Facts event={event} />
+      {event.description && (
+        // Already sanitized by the backend (nh3); no extra parsing in the browser.
+        <div className="rich-text mt-4" dangerouslySetInnerHTML={{ __html: event.description }} />
+      )}
+      {codeState.info && !result && (
+        <Notice tone="info">{t("Invitation for {{quota}}", { quota: codeState.info.quota_name })}</Notice>
+      )}
+      {codeState.error && !result && (
+        <p role="alert" className="mt-4 rounded-md border border-red-700 bg-red-50 p-3 text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-100">
+          {publicErrorText(codeState.error, t)}
+        </p>
+      )}
+      {offer}
+    </>,
+  );
+}
