@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils.dateparse import parse_datetime
 from django.utils.timezone import now
 from rest_framework.test import APIClient
 
@@ -68,7 +69,7 @@ class OrganizerListTests(ApiTestCase):
         self.assertEqual(
             set(item),
             {"slug", "title", "summary", "starts_at", "ends_at", "location_line",
-             "registration_open", "state"},
+             "registration_open", "state", "opens_at"},
         )
         self.assertEqual((item["registration_open"], item["state"]), (False, "closed"))
         self.assertEqual(paused.slug, item["slug"])
@@ -108,6 +109,35 @@ class OrganizerListTests(ApiTestCase):
             {"offen": "open", "warte": "waitlist", "voll": "full", "bald": "not_yet",
              "ohne": "closed", "code": "closed", "zu": "closed", "gemischt": "open"},
         )
+
+    def test_not_yet_variants_expose_opens_at(self):
+        org = self.ev.organizer
+        t = now()
+        window = t + timedelta(days=2)
+        quota_open = t + timedelta(days=3)
+        make_event(org, slug="fenster", registration_opens_at=window)
+        q = make_event(org, slug="quote")
+        q.quotas.all().delete()
+        make_quota(q, opens_at=quota_open)
+        make_quota(q, opens_at=quota_open + timedelta(days=1))
+        items = {
+            e["slug"]: e for e in self.client.get(self.url()).json()["events"]
+        }
+        self.assertEqual(items["fenster"]["state"], "not_yet")
+        self.assertEqual(items["quote"]["state"], "not_yet")
+        self.assertIsNone(items["sommerfest"]["opens_at"])
+        for slug, expected in (("fenster", window), ("quote", quota_open)):
+            self.assertEqual(
+                parse_datetime(items[slug]["opens_at"]), expected, slug
+            )
+            detail = self.client.get(f"/api/public/events/{slug}/").json()
+            self.assertEqual((detail["state"], detail["opens_at"]),
+                             ("not_yet", items[slug]["opens_at"]))
+        paused = make_event(
+            org, slug="p", status=Event.Status.PAUSED, registration_opens_at=window
+        )
+        detail = self.client.get(f"/api/public/events/{paused.slug}/").json()
+        self.assertEqual((detail["state"], detail["opens_at"]), ("closed", None))
 
     def test_unknown_organizer_404(self):
         resp = self.client.get(self.url("gibt-es-nicht"))

@@ -49,24 +49,38 @@ def quota_state(state, now):
     return "waitlist" if state.when_full == Quota.WhenFull.WAITLIST else "full"
 
 
-def event_state(event, quota_state_names, now):
-    """Public state of an event: open|waitlist|full|closed|not_yet.
+def event_state(event, quota_infos, now):
+    """Public ``(state, opens_at)`` of an event: open|waitlist|full|closed|not_yet.
 
-    ``quota_state_names`` are the quota_state() values of its public quotas.
+    ``quota_infos`` are ``(quota_state, quota opens_at)`` of its public quotas.
+    ``opens_at`` is only set for ``not_yet``: the event's own window start if
+    it lies ahead, else the earliest opening of its public quotas.
     """
-    if not event.is_open_for_registration(now):
-        return "closed"
-    names = set(quota_state_names)
-    for state in ("open", "waitlist", "full", "not_yet"):
+    if event.status != Event.Status.PUBLISHED or event.locked_by_admin:
+        return "closed", None
+    if (
+        event.registration_closes_at and now >= event.registration_closes_at
+    ) or now >= event.starts_at:
+        return "closed", None
+    if event.registration_opens_at and now < event.registration_opens_at:
+        return "not_yet", event.registration_opens_at
+    names = {n for n, _ in quota_infos}
+    for state in ("open", "waitlist", "full"):
         if state in names:
-            return state
-    return "closed"
+            return state, None
+    if "not_yet" in names:
+        return "not_yet", min(o for n, o in quota_infos if n == "not_yet")
+    return "closed", None
+
+
+def _iso(value):
+    return serializers.DateTimeField().to_representation(value) if value else None
 
 
 def _public_quota_states(event, now):
     names = dict(event.quotas.values_list("id", "name"))
     return [
-        (names[s.id], quota_state(s, now))
+        (names[s.id], quota_state(s, now), s.opens_at)
         for s in quota_states(event, lock=False)
         if s.access == Quota.Access.PUBLIC
     ]
@@ -78,6 +92,7 @@ def _organizer(event):
 
 def public_event_list_item(event, now):
     states = _public_quota_states(event, now)
+    state, opens_at = event_state(event, [(st, o) for _, st, o in states], now)
     return {
         "slug": event.slug,
         "title": event.title,
@@ -86,7 +101,8 @@ def public_event_list_item(event, now):
         "ends_at": serializers.DateTimeField().to_representation(event.ends_at),
         "location_line": event.location_line(),
         "registration_open": event.is_open_for_registration(now),
-        "state": event_state(event, [s for _, s in states], now),
+        "state": state,
+        "opens_at": _iso(opens_at),
     }
 
 
@@ -104,7 +120,8 @@ def public_event(event, now=None):
     """Event data for the public registration page."""
     now = now or timezone.now()
     states = _public_quota_states(event, now)
-    quotas = [{"name": n, "state": s} for n, s in states]
+    quotas = [{"name": n, "state": st} for n, st, _ in states]
+    state, opens_at = event_state(event, [(st, o) for _, st, o in states], now)
     return {
         "slug": event.slug,
         "organizer": _organizer(event),
@@ -118,7 +135,8 @@ def public_event(event, now=None):
         "max_companions": event.max_companions,
         "require_email_verification": event.require_email_verification,
         "registration_open": event.is_open_for_registration(now),
-        "state": event_state(event, [s for _, s in states], now),
+        "state": state,
+        "opens_at": _iso(opens_at),
         "questions": [
             {
                 "id": q.id,
