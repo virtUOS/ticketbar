@@ -4,7 +4,7 @@
 import type { TFn } from "../i18n";
 
 /** English texts (= i18n keys) per public error code. */
-const TEXTS: Record<string, string> = {
+export const TEXTS: Record<string, string> = {
   already_registered:
     "You are already registered for this event. You will find the link to your registration in the confirmation e-mail.",
   closed: "Registration for this event has ended.",
@@ -25,18 +25,18 @@ const TEXTS: Record<string, string> = {
   invalid: "Please check your entries.",
   network: "The server could not be reached. Please check your connection and try again.",
 };
-const GENERIC = "Something went wrong. Please try again later.";
+/** Singular and plural text for the `throttled` code. */
+export const THROTTLED_TEXTS = [
+  "Too many requests. Please try again in {{minutes}} minute.",
+  "Too many requests. Please try again in {{minutes}} minutes.",
+] as const;
+export const GENERIC = "Something went wrong. Please try again later.";
 
 /** User-facing text for a public API error code; never the raw code. */
 export function publicErrorText(code: string, t: TFn, retryAfter?: number): string {
   if (code === "throttled") {
     const minutes = Math.max(1, Math.ceil((retryAfter ?? 60) / 60));
-    return t(
-      minutes === 1
-        ? "Too many requests. Please try again in {{minutes}} minute."
-        : "Too many requests. Please try again in {{minutes}} minutes.",
-      { minutes },
-    );
+    return t(minutes === 1 ? THROTTLED_TEXTS[0] : THROTTLED_TEXTS[1], { minutes });
   }
   return t(TEXTS[code] ?? GENERIC);
 }

@@ -3,6 +3,7 @@
 
 import { Outlet, createBrowserRouter } from "react-router-dom";
 import { EmbedLayout, LangProvider, PageLayout, useT } from "./layout";
+import { LegalPage } from "./pages/LegalPage";
 
 function Root() {
   return (
@@ -12,7 +13,7 @@ function Root() {
   );
 }
 
-/** Placeholder until the real pages arrive (event page, "Meine Anmeldung", embed, legal). */
+/** Placeholder until the real pages arrive (event page, "My registration", embed). */
 function Placeholder({ title, embed = false }: { title: string; embed?: boolean }) {
   const t = useT();
   const body = (
@@ -43,8 +44,8 @@ export const router = createBrowserRouter([
       { path: "/e/:slug", element: <Placeholder title="Event" /> },
       { path: "/r/:token", element: <Placeholder title="My registration" /> },
       { path: "/embed", element: <Placeholder title="Events by this organizer" embed /> },
-      { path: "/datenschutz", element: <Placeholder title="Privacy policy" /> },
-      { path: "/barrierefreiheit", element: <Placeholder title="Accessibility statement" /> },
+      { path: "/datenschutz", element: <LegalPage doc="datenschutz" /> },
+      { path: "/barrierefreiheit", element: <LegalPage doc="barrierefreiheit" /> },
       { path: "*", element: <NotFound /> },
     ],
   },

@@ -1,0 +1,61 @@
+**Entwurf – vor Veröffentlichung durch Datenschutz/Barrierefreiheit prüfen lassen.**
+
+# Datenschutzerklärung
+
+Diese Erklärung beschreibt, wie ticketBAR personenbezogene Daten verarbeitet, wenn Sie sich zu einer Veranstaltung anmelden. Mit [[…]] markierte Stellen sind Platzhalter und werden vor der Veröffentlichung ergänzt.
+
+## Verantwortliche Stelle
+
+[[VERANTWORTLICHE STELLE]]
+
+Datenschutzbeauftragte: [[DSB-KONTAKT]]
+
+Für die einzelne Veranstaltung ist der jeweilige Veranstalter zuständig, der auf der Veranstaltungsseite genannt wird: [[ROLLENVERTEILUNG VERANSTALTER / BETREIBER]]
+
+## Welche Daten wir verarbeiten
+
+- Name und E-Mail-Adresse
+- Antworten auf die Fragen des Veranstalters
+- Angaben zu Begleitpersonen
+- Der Verlauf Ihrer Anmeldung (angemeldet, bestätigt, Warteliste, abgesagt, eingecheckt) mit Zeitpunkten
+- Die zu Ihrer Anmeldung versendeten E-Mails (Zeitpunkt und Art)
+
+Für die Anmeldung ist kein Benutzerkonto nötig. Wir setzen keine Cookies zur Wiedererkennung ein.
+
+## Zweck und Rechtsgrundlage
+
+Zweck ist die Planung und Durchführung der Veranstaltung: Platzvergabe, Bestätigung, Benachrichtigung über Änderungen und, falls nötig, Nachrücken von der Warteliste.
+
+Rechtsgrundlage: [[RECHTSGRUNDLAGE]]
+
+## Empfänger
+
+Ihre Daten sind nur für das Team der jeweiligen Veranstaltung und die Administration von ticketBAR sichtbar. Eine Weitergabe an Dritte findet nicht statt, außer: [[WEITERE EMPFÄNGER, FALLS VORHANDEN]]
+
+## Trennung nach Veranstaltung
+
+Ihre Daten gehören zu der Veranstaltung, für die Sie sich angemeldet haben. Sie werden nicht mit Anmeldungen zu anderen Veranstaltungen zusammengeführt.
+
+Nur wenn Sie bei einer Anmeldung ausdrücklich einwilligen, dürfen Ihre Daten veranstaltungsübergreifend verwendet werden (zum Beispiel für Hinweise auf Folgeveranstaltungen). Diese Einwilligung ist freiwillig und kann jederzeit mit Wirkung für die Zukunft widerrufen werden.
+
+## Speicherdauer
+
+Personenbezogene Daten werden gelöscht, sobald die Frist des Veranstalters abgelaufen ist. Standard ist 180 Tage nach dem Ende der Veranstaltung; der Veranstalter kann eine andere Frist festlegen: [[LÖSCHFRIST]]
+
+Danach bleiben nur anonyme Zahlen (zum Beispiel die Anzahl der Anmeldungen) erhalten.
+
+## Technische Daten, Protokolle und Tracking
+
+- Es gibt keine Tracker, keine Webanalyse und keine eingebundenen Schriften, Skripte oder Inhalte fremder Anbieter.
+- Die Server-Protokolle des Webservers enthalten keine IP-Adressen.
+- Zum Schutz vor Missbrauch kann die Anzahl der Anfragen begrenzt werden: [[ANGABEN ZUR MISSBRAUCHSABWEHR]]
+
+## Ihre Rechte
+
+Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Erteilte Einwilligungen können Sie jederzeit widerrufen. Wenden Sie sich dazu an den Veranstalter oder an [[KONTAKT FÜR BETROFFENENRECHTE]].
+
+Sie haben außerdem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren: [[AUFSICHTSBEHÖRDE]]
+
+## Stand
+
+[[STAND DER ERKLÄRUNG]]

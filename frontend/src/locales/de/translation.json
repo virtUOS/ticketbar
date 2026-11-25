@@ -489,5 +489,6 @@
   "Organizer: {{name}}": "Veranstalter: {{name}}",
   "Retention period (days)": "Löschfrist (Tage)",
   "Personal data of an event is deleted this many days after it ends (30 to 3650). Only anonymous counts remain.": "Personendaten einer Veranstaltung werden so viele Tage nach ihrem Ende gelöscht (30 bis 3650). Es bleiben nur anonyme Zahlen.",
-  "Personal data was deleted on {{date}}. Only anonymous counts remain.": "Personendaten wurden am {{date}} gelöscht. Es bleiben nur anonyme Zahlen."
+  "Personal data was deleted on {{date}}. Only anonymous counts remain.": "Personendaten wurden am {{date}} gelöscht. Es bleiben nur anonyme Zahlen.",
+  "Privacy": "Datenschutz"
 }
