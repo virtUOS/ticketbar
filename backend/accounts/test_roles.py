@@ -12,7 +12,6 @@ from accounts.roles import (
     is_organizer_admin,
     is_system_admin,
     managed_events,
-    member_organizers,
     membership_role,
 )
 from accounts.testing import make_user
@@ -86,19 +85,15 @@ class RolesTests(TestCase):
         u.save()
         self.assertEqual(list(creatable_organizers(u)), [])
 
-    def test_member_organizers_lists_role(self):
+    def test_membership_role_levels(self):
         u = make_user()
         Membership.objects.create(organizer=self.hoi, user=u, role="member")
         Membership.objects.create(organizer=self.km, user=u, role="admin")
-        self.assertEqual(set(member_organizers(u)), {self.hoi, self.km})
         self.assertEqual(membership_role(u, self.km), "admin")
         sysadmin = make_user(is_staff=True)
-        self.assertEqual(list(member_organizers(sysadmin)), [])
         self.assertEqual(membership_role(sysadmin, self.hoi), "admin")
         Membership.objects.create(organizer=self.hoi, user=sysadmin, role="member")
         self.assertEqual(membership_role(sysadmin, self.hoi), "member")
-        self.assertEqual(list(member_organizers(sysadmin)), [self.hoi])
-        self.assertEqual(list(member_organizers(AnonymousUser())), [])
         self.assertIsNone(membership_role(AnonymousUser(), self.hoi))
 
     def test_non_oidc_account_gets_nothing(self):

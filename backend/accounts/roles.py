@@ -81,14 +81,6 @@ def admin_organizers(user):
     ).distinct()
 
 
-def member_organizers(user):
-    """Organizers the user belongs to at any level (system admin: only real
-    memberships)."""
-    if not getattr(user, "is_authenticated", False):
-        return Organizer.objects.none()
-    return Organizer.objects.filter(memberships__user=user).distinct()
-
-
 def can_manage_event(user, event) -> bool:
     """System admin, admin of the event's organizer, or team member."""
     if not _is_active(user):

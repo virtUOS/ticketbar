@@ -92,6 +92,12 @@ class VisibilityTests(MembersSetup):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["my_role"], "admin")
 
+    def test_system_admin_with_lower_membership_sees_admin_role(self):
+        Membership.objects.create(organizer=self.hoi, user=self.sysadmin, role="member")
+        resp = self.as_user(self.sysadmin).get(self.url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["my_role"], "admin")
+
     def test_list_for_admin(self):
         open_inv = self.make_invitation(email="a@example.org")
         self.make_invitation(email="old@example.org", expires_at=now() - timedelta(days=1))
@@ -442,6 +448,22 @@ class RoleAndRemoveTests(MembersSetup):
         self.assertEqual(resp.status_code, 400)
         resp = self.client.patch(self.member_url(self.other), {"role": "member"}, format="json")
         self.assertEqual(resp.status_code, 404)
+
+    def test_inactive_admin_does_not_count_for_last_admin(self):
+        other_admin = self.make_user(username="zweit")
+        Membership.objects.create(organizer=self.hoi, user=other_admin, role="admin")
+        client = self.as_user(self.admin)
+        resp = client.patch(self.member_url(self.admin), {"role": "member"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        Membership.objects.filter(user=self.admin).update(role="admin")
+        other_admin.is_active = False
+        other_admin.save()
+        resp = client.delete(self.member_url(self.admin))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "last_admin"})
+        resp = client.patch(self.member_url(self.admin), {"role": "editor"}, format="json")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(Membership.objects.get(user=self.admin).role, "admin")
 
     def test_last_admin_guard_covers_demote_and_leave(self):
         client = self.as_user(self.admin)

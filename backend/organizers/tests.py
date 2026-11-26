@@ -136,5 +136,24 @@ class PurgeOldInvitationsTests(TestCase):
         self.assertFalse(old_done.pk in OrganizerInvitation.objects.values_list("pk", flat=True))
         self.assertEqual(
             set(SentMail.objects.values_list("key", flat=True)),
-            {f"org-invite:{recent.pk}", f"org-invite:{old.pk}0"},
+            {f"org-invite:{recent.pk}"},  # "<old.pk>0" names no invitation: orphan
+        )
+
+    def test_purge_removes_orphan_mails_of_deleted_invitations(self):
+        from mailing.models import SentMail
+        from organizers.invitations import purge_old
+
+        org = Organizer.objects.create(
+            name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
+        )
+        live = OrganizerInvitation.objects.create(organizer=org, email="a@x.de", role="member")
+        gone = live.pk + 100
+        keys = [f"org-invite:{gone}", f"org-invite:{gone}:2",
+                f"org-invite:{live.pk}", f"org-invite:{live.pk}:1", "other:1"]
+        for key in keys:
+            SentMail.objects.create(key=key, recipient="x@x.de", subject="s", body_text="b")
+        purge_old()
+        self.assertEqual(
+            set(SentMail.objects.values_list("key", flat=True)),
+            {f"org-invite:{live.pk}", f"org-invite:{live.pk}:1", "other:1"},
         )

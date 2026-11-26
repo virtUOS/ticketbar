@@ -232,6 +232,8 @@ class InvitationAcceptView(ManageAPIView):
             raise NotFound
         try:
             invitation = organizer_invitations.accept(found, user)
+        except organizer_invitations.InvitationGone:
+            raise NotFound from None
         except organizer_invitations.InvitationUsed:
             raise ApiError("invitation_used", status=http.HTTP_409_CONFLICT) from None
         except organizer_invitations.InvitationExpired:

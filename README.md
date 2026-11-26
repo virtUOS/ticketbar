@@ -32,7 +32,10 @@ docker compose exec backend python manage.py test
     sieht alle Veranstaltungen der Einrichtung.
   - **Redaktion:** darf Mitglieder hinzufügen oder einladen, aber nur als Mitglied.
   - **Mitglied:** sieht die Einrichtung (Mitgliederliste mit maskierten Adressen) und
-    legt Veranstaltungen an; sieht nur Veranstaltungen, in deren Team es ist.
+    legt Veranstaltungen an; sieht nur Veranstaltungen, in deren Team es ist. Darf
+    ebenfalls weitere Personen hinzufügen oder einladen, aber nur als Mitglied.
+  - Der letzte Admin kann nicht austreten oder herabgestuft werden (nur aktive Konten
+    zählen); ein Systemadmin darf diesen Schutz übergehen.
 - **Gruppenfreigabe:** Mitglieder einer IdP-Gruppe (oder `*` für alle Uni-Angehörigen)
   dürfen für den Veranstalter Veranstaltungen anlegen.
 - **Team:** Wer eine Veranstaltung angelegt hat oder per Einladungslink beigetreten ist,

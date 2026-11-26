@@ -98,7 +98,12 @@ def _would_lose_last_admin(organizer, membership, new_role, actor):
         return False
     if is_system_admin(actor):
         return False
-    return organizer.memberships.filter(role=Membership.Role.ADMIN).count() == 1
+    return (
+        organizer.memberships.filter(
+            role=Membership.Role.ADMIN, user__is_active=True
+        ).count()
+        == 1
+    )
 
 
 def _check_may_renew(invitation, is_admin):
@@ -130,7 +135,7 @@ class MemberListView(ManageAPIView):
         )
         return Response(
             {
-                "my_role": my_role,
+                "my_role": "admin" if is_admin else my_role,
                 "members": [_member_entry(m, request.user, is_admin) for m in members],
                 "invitations": [
                     _invitation_entry(i, request.user, is_admin) for i in invitations

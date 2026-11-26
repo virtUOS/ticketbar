@@ -3,14 +3,17 @@
 
 """Organizer invitations behind the shared ``invitations/<token>/`` endpoints."""
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import transaction
 from django.utils.timezone import now
 
 from events.models import TeamInvitation
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
+from organizers import invitations as organizer_invitations
 from organizers.models import Membership, OrganizerInvitation
 
 INV = "/api/manage/invitations/"
@@ -146,3 +149,21 @@ class AcceptTests(OrganizerInvitationSetup):
         )
         resp = self.accept(self.other, invitation)
         self.assertEqual(resp.json(), {"kind": "team", "event_id": event.pk})
+
+
+class WithdrawnDuringAcceptTests(OrganizerInvitationSetup):
+    def test_accept_of_deleted_invitation_raises_gone(self):
+        invitation = self.make_invitation()
+        pk = invitation.pk
+        invitation.delete()
+        with transaction.atomic(), self.assertRaises(organizer_invitations.InvitationGone):
+            organizer_invitations.accept(pk, self.other)
+
+    def test_withdrawn_between_lookup_and_lock_is_404(self):
+        invitation = self.make_invitation()
+        with mock.patch.object(
+            organizer_invitations, "accept", side_effect=organizer_invitations.InvitationGone
+        ):
+            resp = self.accept(self.other, invitation)
+        self.assertEqual(resp.status_code, 404)
+        self.assertFalse(Membership.objects.filter(user=self.other).exists())
