@@ -14,7 +14,8 @@ import { AcceptInvitation } from "./pages/AcceptInvitation";
 import { NotFound } from "./pages/ComingSoon";
 import { Organizers } from "./pages/admin/Organizers";
 import { Groups } from "./pages/setup/Groups";
-import { OrganizerAdmins } from "./pages/setup/OrganizerAdmins";
+import { Members } from "./pages/setup/Members";
+import { OrgLanding } from "./pages/setup/OrgLanding";
 import { SetupHome } from "./pages/setup/SetupHome";
 import { Venues } from "./pages/setup/Venues";
 import { EventEditor, EventOverview } from "./pages/events/EventEditor";
@@ -51,11 +52,12 @@ const router = createBrowserRouter([
           { path: "*", element: <NotFound /> },
         ],
       },
-      { path: "einrichtung", element: <RequireRole role="orgAdmin"><SetupHome /></RequireRole> },
-      { path: "einrichtung/:org", element: <Navigate to="orte" replace /> },
+      { path: "einrichtung", element: <RequireRole role="orgMember"><SetupHome /></RequireRole> },
+      { path: "einrichtung/:org", element: <RequireRole role="orgMember"><OrgLanding /></RequireRole> },
       { path: "einrichtung/:org/orte", element: <RequireRole role="orgAdmin"><Venues /></RequireRole> },
       { path: "einrichtung/:org/gruppen", element: <RequireRole role="orgAdmin"><Groups /></RequireRole> },
-      { path: "einrichtung/:org/admins", element: <RequireRole role="orgAdmin"><OrganizerAdmins /></RequireRole> },
+      { path: "einrichtung/:org/mitglieder", element: <RequireRole role="orgMember"><Members /></RequireRole> },
+      { path: "einrichtung/:org/admins", element: <Navigate to="../mitglieder" relative="path" replace /> },
       { path: "admin/veranstalter", element: <RequireRole role="systemAdmin"><Organizers /></RequireRole> },
       // Public: the invitation info needs no login; accepting does (that page asks for it).
       { path: "einladung/:token", element: <AcceptInvitation /> },

@@ -22,7 +22,7 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
     return <ErrorNote error={t("The server could not be reached. Please try again later.")} />;
   }
   if (session.state !== "user") return null;
-  if (!hasRole(session.whoami, role, role === "orgAdmin" ? org : undefined)) return <NoPermission />;
+  if (!hasRole(session.whoami, role, role === "orgAdmin" || role === "orgMember" ? org : undefined)) return <NoPermission />;
   return <>{children}</>;
 }
 

@@ -2,8 +2,9 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Frame of the setup pages of one organizer (`/einrichtung/:org/…`): sub-navigation
- *  (venues, groups, admins), page header and — for people who administer several
- *  organizers, and for system admins — an organizer picker that keeps the sub-page. */
+ *  (venues and groups for admins, members for everyone), page header and — for people
+ *  with several organizers, and for system admins — an organizer picker that keeps the
+ *  sub-page (on admin pages only among the organizers the user administers). */
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -11,19 +12,23 @@ import { listOrganizers } from "../../api/manage";
 import type { Organizer } from "../../api/types";
 import { PageHeader, Select } from "../../components/ui";
 import { useApi } from "../../lib/useApi";
+import { hasRole, useSession } from "../../session";
 
-/** Organizers the signed-in user may set up (system admins: all), fresh from the API. */
-export function useSetupOrganizers() {
+/** Organizers the signed-in user belongs to (`adminOnly`: administers; system
+ *  admins: all), fresh from the API. Group-only access (role null) does not count. */
+export function useSetupOrganizers(adminOnly = false) {
   const { data, error, loading } = useApi(listOrganizers, []);
-  const organizers: Organizer[] | null = data ? data.filter((o) => o.is_admin) : null;
+  const organizers: Organizer[] | null = data
+    ? data.filter((o) => (adminOnly ? o.is_admin : o.role !== null || o.is_admin))
+    : null;
   return { organizers, error, loading };
 }
 
-// t("Venues") t("Groups") t("Admins")
+// t("Venues") t("Groups") t("Members")
 const TABS = [
-  { path: "orte", label: "Venues" },
-  { path: "gruppen", label: "Groups" },
-  { path: "admins", label: "Admins" },
+  { path: "orte", label: "Venues", adminOnly: true },
+  { path: "gruppen", label: "Groups", adminOnly: true },
+  { path: "mitglieder", label: "Members", adminOnly: false },
 ] as const;
 
 const tab = ({ isActive }: { isActive: boolean }) =>
@@ -40,8 +45,10 @@ export function SetupShell({ title, intro, actions, children }: {
   const org = useParams().org ?? "";
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { organizers } = useSetupOrganizers();
+  const session = useSession();
+  const isAdmin = session.state === "user" && hasRole(session.whoami, "orgAdmin", org);
   const sub = pathname.split("/").filter(Boolean).pop() ?? "orte";
+  const { organizers } = useSetupOrganizers(sub !== "mitglieder");
   const current = organizers?.find((o) => o.slug === org);
   const base = `/einrichtung/${encodeURIComponent(org)}`;
 
@@ -58,7 +65,7 @@ export function SetupShell({ title, intro, actions, children }: {
   return (
     <>
       <nav aria-label={t("Setup")} className="mb-6 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
-        {TABS.map((x) => (
+        {TABS.filter((x) => isAdmin || !x.adminOnly).map((x) => (
           <NavLink key={x.path} to={`${base}/${x.path}`} className={tab}>{t(x.label)}</NavLink>
         ))}
       </nav>

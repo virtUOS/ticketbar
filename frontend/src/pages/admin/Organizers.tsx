@@ -74,7 +74,7 @@ export function Organizers() {
                   <RowActions onEdit={() => setEditing(o)} onDelete={() => void remove(o)}>
                     <KebabMenu items={[
                       { label: t("Open setup"), icon: Settings, onClick: () => navigate(`/einrichtung/${encodeURIComponent(o.slug)}/orte`) },
-                      { label: t("Manage admins"), icon: UserCog, onClick: () => navigate(`/einrichtung/${encodeURIComponent(o.slug)}/admins`) },
+                      { label: t("Manage members"), icon: UserCog, onClick: () => navigate(`/einrichtung/${encodeURIComponent(o.slug)}/mitglieder`) },
                     ]} />
                   </RowActions>
                 </td>

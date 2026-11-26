@@ -2,11 +2,11 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Main navigation: Events for every signed-in user (team members included),
- *  Setup for organizer admins, Admin for system admins. */
+ *  Setup for organizer admins ("My organizers" for other members), Admin for system admins. */
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router-dom";
 import type { Whoami } from "../api/types";
-import { setupHome } from "../session";
+import { hasRole, setupHome } from "../session";
 
 const link = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${
@@ -27,7 +27,7 @@ export function Nav({ whoami }: { whoami: Whoami }) {
       {setup && (
         // Active on every setup page, also when it links straight to one organizer.
         <NavLink to={setup} className={(s) => link({ isActive: s.isActive || isSetup })}>
-          {t("Setup")}
+          {hasRole(whoami, "orgAdmin") ? t("Setup") : t("My organizers")}
         </NavLink>
       )}
       {whoami.is_system_admin && (

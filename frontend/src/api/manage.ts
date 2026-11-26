@@ -17,8 +17,11 @@ import type {
   InvitationInfo,
   InviteCode,
   InviteCodeInput,
+  MemberRole,
+  MembersPage,
   Organizer,
-  OrganizerAdmin,
+  OrganizerInvitation,
+  OrganizerMember,
   OrganizerInput,
   OrganizerPatch,
   Page,
@@ -63,12 +66,21 @@ export const patchOrganizer = (slug: string, data: OrganizerPatch) =>
 export const deleteOrganizer = (slug: string) =>
   request<void>(`${BASE}/organizers/${enc(slug)}/`, json("DELETE"));
 
-export const listOrganizerAdmins = (slug: string) =>
-  request<OrganizerAdmin[]>(`${BASE}/organizers/${enc(slug)}/admins/`);
-export const addOrganizerAdmin = (slug: string, userId: number) =>
-  request<OrganizerAdmin>(`${BASE}/organizers/${enc(slug)}/admins/`, json("POST", { user_id: userId }));
-export const removeOrganizerAdmin = (slug: string, userId: number) =>
-  request<void>(`${BASE}/organizers/${enc(slug)}/admins/${userId}/`, json("DELETE"));
+export const getMembers = (slug: string) =>
+  request<MembersPage>(`${BASE}/organizers/${enc(slug)}/members/`);
+export const addMember = (slug: string, userId: number, role?: MemberRole) =>
+  request<OrganizerMember>(`${BASE}/organizers/${enc(slug)}/members/`, json("POST", { user_id: userId, ...(role ? { role } : {}) }));
+/** New invitation (201) or the renewed open one for this address (200). */
+export const inviteMember = (slug: string, email: string, role?: Exclude<MemberRole, "admin">) =>
+  request<OrganizerInvitation>(`${BASE}/organizers/${enc(slug)}/members/`, json("POST", { email, ...(role ? { role } : {}) }));
+export const changeMemberRole = (slug: string, userId: number, role: MemberRole) =>
+  request<OrganizerMember>(`${BASE}/organizers/${enc(slug)}/members/${userId}/`, json("PATCH", { role }));
+export const removeMember = (slug: string, userId: number) =>
+  request<void>(`${BASE}/organizers/${enc(slug)}/members/${userId}/`, json("DELETE"));
+export const withdrawOrganizerInvitation = (slug: string, id: number) =>
+  request<void>(`${BASE}/organizers/${enc(slug)}/invitations/${id}/`, json("DELETE"));
+export const resendOrganizerInvitation = (slug: string, id: number) =>
+  request<OrganizerInvitation>(`${BASE}/organizers/${enc(slug)}/invitations/${id}/resend/`, json("POST", {}));
 
 export const listGroupGrants = (slug: string) =>
   request<GroupGrant[]>(`${BASE}/organizers/${enc(slug)}/grants/`);
