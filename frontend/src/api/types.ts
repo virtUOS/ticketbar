@@ -276,12 +276,19 @@ export interface Team {
   invitations: TeamInvitation[];
 }
 
-export interface InvitationInfo {
-  event_title: string;
-  organizer: string;
+interface InvitationBase {
   expired: boolean;
   accepted: boolean;
 }
+/** What an invitation is about: a team seat for one event or a membership of an organizer. */
+export type InvitationInfo =
+  | (InvitationBase & { kind: "team"; event_title: string; organizer: string })
+  | (InvitationBase & { kind: "organizer"; organizer: string; role: MemberRole });
+
+/** Result of accepting: the event id (team) or the organizer slug (organizer). */
+export type AcceptResult =
+  | { kind: "team"; event_id: number }
+  | { kind: "organizer"; organizer: string };
 
 // --- Registrations ---------------------------------------------------------------
 

@@ -5,6 +5,7 @@
  *  Names: resource + verb. All writes are POST/PATCH/DELETE with CSRF. */
 import { downloadFile, json, request } from "./client";
 import type {
+  AcceptResult,
   BulkAction,
   BulkResults,
   CodeSendResult,
@@ -177,7 +178,7 @@ export const deleteTeamInvitation = (eventId: number, invitationId: number) =>
 export const getInvitation = (token: string) =>
   request<InvitationInfo>(`${BASE}/invitations/${enc(token)}/`);
 export const acceptInvitation = (token: string) =>
-  request<{ event_id: number }>(`${BASE}/invitations/${enc(token)}/accept/`, json("POST", {}));
+  request<AcceptResult>(`${BASE}/invitations/${enc(token)}/accept/`, json("POST", {}));
 
 // --- Registrations ----------------------------------------------------------------
 

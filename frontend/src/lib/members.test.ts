@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MemberRole } from "../api/types";
-import { canRemove, effectiveRole, orgLanding, roleOptions } from "./members";
+import { canRemove, effectiveRole, invitationTarget, orgLanding, roleOptions } from "./members";
 
 describe("roleOptions", () => {
   it.each<[MemberRole, "add" | "invite", MemberRole[]]>([
@@ -55,5 +55,15 @@ describe("effectiveRole", () => {
   it("is admin for system admins, also with a lower membership", () => {
     expect(effectiveRole("member", true)).toBe("admin");
     expect(effectiveRole("editor", true)).toBe("admin");
+  });
+});
+
+describe("invitationTarget", () => {
+  it("leads a team invitation to the event", () => {
+    expect(invitationTarget({ kind: "team", event_id: 7 })).toBe("/veranstaltungen/7");
+  });
+  it("leads an organizer invitation to its members, slug encoded", () => {
+    expect(invitationTarget({ kind: "organizer", organizer: "hoi" })).toBe("/einrichtung/hoi/mitglieder");
+    expect(invitationTarget({ kind: "organizer", organizer: "a b/c" })).toBe("/einrichtung/a%20b%2Fc/mitglieder");
   });
 });

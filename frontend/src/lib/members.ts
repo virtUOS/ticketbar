@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Pure rules of the members page of an organizer (the backend checks again). */
-import type { MemberRole, OrganizerMember } from "../api/types";
+import type { AcceptResult, MemberRole, OrganizerMember } from "../api/types";
 
 // t("Admin") t("Editor") t("Member")
 /** English i18n keys of the levels (German: Admin, Redaktion, Mitglied). */
@@ -35,4 +35,11 @@ export function orgLanding(slug: string, role: MemberRole | null | undefined): s
  *  also where their own membership is lower (the API reports that one). */
 export function effectiveRole(myRole: MemberRole, isSystemAdmin: boolean): MemberRole {
   return isSystemAdmin ? "admin" : myRole;
+}
+
+/** Where to go after accepting an invitation. */
+export function invitationTarget(result: AcceptResult): string {
+  return result.kind === "team"
+    ? `/veranstaltungen/${result.event_id}`
+    : `/einrichtung/${encodeURIComponent(result.organizer)}/mitglieder`;
 }

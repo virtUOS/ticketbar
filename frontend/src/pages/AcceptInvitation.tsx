@@ -9,6 +9,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ApiError, loginUrlFor } from "../api/client";
 import { acceptInvitation, getInvitation } from "../api/manage";
 import { Button, Card, ErrorNote, Narrow, PageHeader } from "../components/ui";
+import { ROLE_LABELS, invitationTarget } from "../lib/members";
 import { useApi } from "../lib/useApi";
 import { useSession } from "../session";
 
@@ -24,15 +25,20 @@ export function AcceptInvitation() {
   async function accept() {
     setBusy(true);
     try {
-      const { event_id } = await acceptInvitation(token);
-      navigate(`/veranstaltungen/${event_id}`);
+      const result = await acceptInvitation(token);
+      // An organizer membership changes the session's roles: reload so whoami is fresh.
+      if (result.kind === "organizer") window.location.assign(invitationTarget(result));
+      else navigate(invitationTarget(result));
     } catch (err) {
       setActionError(err);
       setBusy(false);
     }
   }
 
-  const intro = t("You have been invited to help manage an event.");
+  // The unknown/failed case does not know the kind yet: use the generic wording.
+  const intro = data?.kind === "organizer"
+    ? t("You have been invited to become a member of an organizer in ticketBAR.")
+    : t("You have been invited to help manage an event.");
   if (loading || session.state === "loading") return null;
   if (error) {
     const unknown = error instanceof ApiError && error.status === 404;
@@ -59,7 +65,7 @@ export function AcceptInvitation() {
         <p>{t("This invitation has already been accepted.")}</p>
         {signedIn && (
           <Button variant="primary" className="mt-3" disabled={busy} onClick={accept}>
-            {t("Go to the event")}
+            {data.kind === "organizer" ? t("Go to the organizer") : t("Go to the event")}
           </Button>
         )}
       </>
@@ -89,9 +95,19 @@ export function AcceptInvitation() {
       <PageHeader title={t("Invitation")} intro={intro} />
       <Card>
         <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-          {t("Event: {{title}}", { title: data.event_title })}
-          <br />
-          {t("Organizer: {{name}}", { name: data.organizer })}
+          {data.kind === "team" ? (
+            <>
+              {t("Event: {{title}}", { title: data.event_title })}
+              <br />
+              {t("Organizer: {{name}}", { name: data.organizer })}
+            </>
+          ) : (
+            <>
+              {t("Organization: {{name}}", { name: data.organizer })}
+              <br />
+              {t("Level: {{role}}", { role: t(ROLE_LABELS[data.role]) })}
+            </>
+          )}
         </p>
         {body}
         {actionError ? (
