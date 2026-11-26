@@ -20,6 +20,8 @@ from manage.errors import NON_FIELD_KEY, ApiError
 from manage.permissions import get_managed_event, get_writable_event, is_admin_of
 from manage.serializers.organizers import display_name, masked_user_entry, oidc_users
 from manage.views.base import ManageAPIView
+from organizers import invitations as organizer_invitations
+from organizers.models import OrganizerInvitation
 
 
 def _member_entry(user, viewer, viewer_is_admin):
@@ -166,10 +168,24 @@ class InvitationInfoView(ManageAPIView):
             TeamInvitation.objects.select_related("event__organizer").filter(token=token).first()
         )
         if invitation is None:
-            raise NotFound
+            org_invitation = (
+                OrganizerInvitation.objects.select_related("organizer").filter(token=token).first()
+            )
+            if org_invitation is None:
+                raise NotFound
+            return Response(
+                {
+                    "kind": "organizer",
+                    "organizer": org_invitation.organizer.name,
+                    "role": org_invitation.role,
+                    "expired": org_invitation.is_expired(),
+                    "accepted": org_invitation.accepted_at is not None,
+                }
+            )
         event = invitation.event
         return Response(
             {
+                "kind": "team",
                 "event_title": event.title,
                 "organizer": event.organizer.name,
                 "expired": invitation.is_expired(),
@@ -186,13 +202,13 @@ class InvitationAcceptView(ManageAPIView):
         with transaction.atomic():
             invitation = TeamInvitation.objects.select_for_update().filter(token=token).first()
             if invitation is None:
-                raise NotFound
+                return self._accept_organizer(user, token)
             if invitation.accepted_at is not None:
                 # Idempotent for the same user, without re-joining a team the
                 # user was removed from since.
                 if invitation.accepted_by_id != user.pk:
                     raise ApiError("invitation_used", status=http.HTTP_409_CONFLICT)
-                return Response({"event_id": invitation.event_id})
+                return Response({"kind": "team", "event_id": invitation.event_id})
             if invitation.is_expired():
                 raise ApiError("invitation_expired", status=http.HTTP_410_GONE)
             # A cancelled event takes no new team members; a locked one does
@@ -208,4 +224,16 @@ class InvitationAcceptView(ManageAPIView):
             invitation.accepted_by = user
             invitation.accepted_email = user.email
             invitation.save(update_fields=["accepted_at", "accepted_by", "accepted_email"])
-        return Response({"event_id": invitation.event_id})
+        return Response({"kind": "team", "event_id": invitation.event_id})
+
+    def _accept_organizer(self, user, token):
+        found = OrganizerInvitation.objects.filter(token=token).values_list("pk", flat=True).first()
+        if found is None:
+            raise NotFound
+        try:
+            invitation = organizer_invitations.accept(found, user)
+        except organizer_invitations.InvitationUsed:
+            raise ApiError("invitation_used", status=http.HTTP_409_CONFLICT) from None
+        except organizer_invitations.InvitationExpired:
+            raise ApiError("invitation_expired", status=http.HTTP_410_GONE) from None
+        return Response({"kind": "organizer", "organizer": invitation.organizer.slug})

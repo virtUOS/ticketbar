@@ -329,7 +329,7 @@ class AcceptTests(TeamSetup):
         invitation = self.make_invitation(email="other-address@example.org")
         resp = self.as_user(self.other).post(self.accept_url(invitation), {}, format="json")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {"event_id": self.event.pk})
+        self.assertEqual(resp.json(), {"kind": "team", "event_id": self.event.pk})
         self.assertTrue(TeamMember.objects.filter(event=self.event, user=self.other).exists())
         invitation.refresh_from_db()
         self.assertIsNotNone(invitation.accepted_at)
@@ -352,7 +352,7 @@ class AcceptTests(TeamSetup):
         accepted_at = TeamInvitation.objects.get().accepted_at
         resp = client.post(self.accept_url(invitation), {}, format="json")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {"event_id": self.event.pk})
+        self.assertEqual(resp.json(), {"kind": "team", "event_id": self.event.pk})
         self.assertEqual(TeamMember.objects.filter(user=self.other).count(), 1)
         self.assertEqual(TeamInvitation.objects.get().accepted_at, accepted_at)
 
@@ -415,7 +415,7 @@ class InvitationInfoTests(TeamSetup):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
             resp.json(),
-            {"event_title": "Sommerfest", "organizer": "HOI", "expired": False, "accepted": False},
+            {"kind": "team", "event_title": "Sommerfest", "organizer": "HOI", "expired": False, "accepted": False},
         )
         self.assertNotIn("geheim", resp.content.decode())
         invitation.refresh_from_db()

@@ -30,6 +30,7 @@ class TickTests(TestCase):
             "promote",
             "catch_up",
             "retention",
+            "organizer_invitations",
             "retry_pending",
         )
         self.assertEqual(

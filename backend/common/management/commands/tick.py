@@ -12,6 +12,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from events.models import Event
 from mailing import notify, send
+from organizers import invitations as organizer_invitations
 from registrations import retention, services
 from registrations.models import Registration
 
@@ -46,6 +47,7 @@ class Command(BaseCommand):
             ("promote", _promote_all),
             ("catch_up", lambda: notify.catch_up()),
             ("retention", lambda: retention.run()),
+            ("organizer_invitations", lambda: organizer_invitations.purge_old()),
             ("retry_pending", lambda: send.retry_pending()),
         )
         failed = []

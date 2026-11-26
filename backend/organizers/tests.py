@@ -95,3 +95,46 @@ class AdminMigrationTests(TransactionTestCase):
             sorted(old.get_model("organizers", "OrganizerAdmin").objects.values_list("user_id", flat=True)),
             sorted([u1.pk, u2.pk]),
         )
+
+
+class PurgeOldInvitationsTests(TestCase):
+    def test_purge_old_invitations(self):
+        from django.utils import timezone
+
+        from mailing.models import SentMail
+        from organizers.invitations import purge_old
+
+        org = Organizer.objects.create(
+            name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
+        )
+        now = timezone.now()
+
+        def make(email, **kw):
+            return OrganizerInvitation.objects.create(
+                organizer=org, email=email, role="member", **kw
+            )
+
+        recent = make("a@x.de", expires_at=now - timedelta(days=29))
+        old = make("b@x.de", expires_at=now - timedelta(days=31))
+        open_ = make("c@x.de", expires_at=now + timedelta(days=5))
+        old_done = make(
+            "d@x.de", expires_at=now - timedelta(days=60),
+            accepted_at=now - timedelta(days=31),
+        )
+        recent_done = make(
+            "e@x.de", expires_at=now - timedelta(days=60),
+            accepted_at=now - timedelta(days=29),
+        )
+        for key in (f"org-invite:{old.pk}", f"org-invite:{old.pk}:1",
+                    f"org-invite:{recent.pk}", f"org-invite:{old.pk}0"):
+            SentMail.objects.create(key=key, recipient="x@x.de", subject="s", body_text="b")
+        self.assertEqual(purge_old(now=now), 2)
+        self.assertEqual(
+            set(OrganizerInvitation.objects.values_list("pk", flat=True)),
+            {recent.pk, open_.pk, recent_done.pk},
+        )
+        self.assertFalse(old_done.pk in OrganizerInvitation.objects.values_list("pk", flat=True))
+        self.assertEqual(
+            set(SentMail.objects.values_list("key", flat=True)),
+            {f"org-invite:{recent.pk}", f"org-invite:{old.pk}0"},
+        )
