@@ -101,6 +101,13 @@ def _would_lose_last_admin(organizer, membership, new_role, actor):
     return organizer.memberships.filter(role=Membership.Role.ADMIN).count() == 1
 
 
+def _check_may_renew(invitation, is_admin):
+    """Only admins renew invitations above member level: someone demoted
+    since sending one must not keep an editor invitation alive."""
+    if not is_admin and invitation.role != OrganizerInvitation.Role.MEMBER:
+        raise PermissionDenied
+
+
 def _renew(invitation, inviter, at):
     invitation.resent_count += 1
     invitation.expires_at = at + timedelta(days=OrganizerInvitation.VALID_DAYS)
@@ -178,6 +185,7 @@ class MemberListView(ManageAPIView):
             elif not _may_manage(invitation, inviter, is_admin):
                 raise ApiError("already_invited", status=http.HTTP_409_CONFLICT)
             else:
+                _check_may_renew(invitation, is_admin)
                 _renew(invitation, inviter, at)
                 status = http.HTTP_200_OK
         # After commit: the mail never refers to a rolled-back invitation.
@@ -261,6 +269,7 @@ class MemberInvitationResendView(ManageAPIView):
             _lock(organizer)
             at = timezone.now()
             invitation = _get_manageable_invitation(organizer, iid, request.user, is_admin, at)
+            _check_may_renew(invitation, is_admin)
             _renew(invitation, request.user, at)
         send_organizer_invitation(invitation, request.user)
         return Response(_invitation_entry(invitation, request.user, is_admin))

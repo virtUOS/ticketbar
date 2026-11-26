@@ -479,8 +479,9 @@ class RoleAndRemoveTests(MembersSetup):
         resp = self.as_user(self.member).delete(self.member_url(self.member))
         self.assertEqual(resp.status_code, 204)
         self.assertFalse(Membership.objects.filter(user=self.member).exists())
+        # No membership and no group grant left: the organizer is invisible.
         resp = self.as_user(self.member).get(self.url())
-        self.assertIn(resp.status_code, (403, 404))
+        self.assertEqual(resp.status_code, 404)
 
     def test_member_cannot_remove_other(self):
         for target in (self.admin, self.editor):
@@ -577,6 +578,32 @@ class InvitationManageTests(MembersSetup):
         own.refresh_from_db()
         self.assertEqual((own.resent_count, own.invited_by), (2, self.admin))
         self.assertTrue(SentMail.objects.filter(key=f"org-invite:{own.pk}:2").exists())
+
+    def test_demoted_admin_cannot_renew_editor_invitation(self):
+        resp = self.post({"email": "x@example.org", "role": "editor"}, by=self.admin)
+        self.assertEqual(resp.status_code, 201)
+        invitation = OrganizerInvitation.objects.get()
+        Membership.objects.filter(user=self.editor).update(role="admin")
+        resp = self.as_user(self.editor).patch(
+            self.member_url(self.admin), {"role": "member"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200)
+        client = self.as_user(self.admin)
+        resp = client.post(self.inv_url(invitation, "resend/"))
+        self.assertEqual(resp.status_code, 403)
+        resp = client.post(self.url(), {"email": "x@example.org"}, format="json")
+        self.assertEqual(resp.status_code, 403)
+        invitation.refresh_from_db()
+        self.assertEqual(
+            (invitation.resent_count, invitation.role, invitation.invited_by),
+            (0, "editor", self.admin),
+        )
+        self.assertEqual(SentMail.objects.count(), 1)
+        # A member-level invitation of their own may still be renewed, and
+        # withdrawing the editor invitation (removing access) is fine.
+        own = self.make_invitation(email="y@example.org", by=self.admin)
+        self.assertEqual(client.post(self.inv_url(own, "resend/")).status_code, 200)
+        self.assertEqual(client.delete(self.inv_url(invitation)).status_code, 204)
 
     def test_resend_accepted_is_404(self):
         accepted = self.make_invitation(by=self.admin, accepted_at=now(), accepted_by=self.other)

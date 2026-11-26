@@ -343,9 +343,9 @@ msgid ""
 "level \"%(role)s\". As a member you can create events for %(organizer)s in "
 "ticketBAR."
 msgstr ""
-"%(inviter)s lädt Sie ein, in ticketBAR „%(organizer)s“ beizutreten, mit der "
-"Stufe „%(role)s“. Als Mitglied können Sie in ticketBAR Veranstaltungen für "
-"%(organizer)s anlegen."
+"%(inviter)s lädt Sie ein, „%(organizer)s“ in ticketBAR mit der Stufe "
+"„%(role)s“ beizutreten. Als Mitglied können Sie in ticketBAR Veranstaltungen "
+"für %(organizer)s anlegen."
 
 #: mailing/templates/mailing/organizer_invitation.txt:5
 #: mailing/templates/mailing/team_invitation.txt:5
