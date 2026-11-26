@@ -3,8 +3,8 @@
 
 """Access rules of the management API.
 
-An organizer is *visible* to a user who administers it or may create events
-for it (system admins see all). Not visible -> 404; visible but the user may
+An organizer is *visible* to a user who belongs to it, administers it or may
+create events for it (system admins see all). Not visible -> 404; visible but the user may
 not do this -> 403. Inactive users are treated as anonymous throughout.
 """
 from django.db.models import Q
@@ -19,6 +19,7 @@ from accounts.roles import (
     is_organizer_admin,
     is_system_admin,
     managed_events,
+    membership_role,
 )
 from events.models import Event
 from manage.errors import ApiError
@@ -86,6 +87,16 @@ def get_organizer_for_admin(user, slug):
     organizer = get_visible_organizer(user, slug)
     check_organizer_admin(user, organizer)
     return organizer
+
+
+def get_organizer_for_member(user, slug):
+    """``(organizer, role)`` for a member of any level; 404 if the organizer is
+    invisible, 403 if visible without a membership (e.g. only a group grant)."""
+    organizer = get_visible_organizer(user, slug)
+    role = membership_role(user, organizer)
+    if role is None:
+        raise PermissionDenied
+    return organizer, role
 
 
 def has_any_management_role(user) -> bool:

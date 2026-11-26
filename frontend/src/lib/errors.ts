@@ -24,10 +24,12 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   duplicate: "This entry already exists.",
   blank: "Please fill in the required fields.",
   query_too_short: "Please enter at least 3 characters.",
-  // Organizers, venues, admins, team
+  // Organizers, venues, members, team
   organizer_in_use: "The organizer still has events (or venues used by events) and cannot be deleted.",
   venue_in_use: "The venue is still used by events and cannot be deleted. You can deactivate it instead.",
-  last_admin: "The last admin of an organizer cannot be removed. Please add another admin first.",
+  last_admin: "The last admin cannot be removed or changed. Please make someone else an admin first.",
+  already_member: "This address already belongs to a member.",
+  already_invited: "This address has already been invited by someone else.",
   last_member: "The last team member cannot be removed.",
   invitation_expired: "This invitation has expired. Please ask for a new one.",
   invitation_used: "This invitation has already been used.",

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 20:32+0100\n"
+"POT-Creation-Date: 2026-11-26 18:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -37,63 +37,63 @@ msgstr "Beendet"
 msgid "Cancelled"
 msgstr "Abgesagt"
 
-#: events/models.py:85
+#: events/models.py:90
 msgid "The end must be after the start."
 msgstr "Das Ende muss nach dem Beginn liegen."
 
-#: events/models.py:139
+#: events/models.py:191
 msgid "Public"
 msgstr "Öffentlich"
 
-#: events/models.py:140
+#: events/models.py:192
 msgid "Code required"
 msgstr "Code erforderlich"
 
-#: events/models.py:143
+#: events/models.py:195
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: events/models.py:144
+#: events/models.py:196
 msgid "Manual review"
 msgstr "Manuelle Prüfung"
 
-#: events/models.py:145
+#: events/models.py:197
 msgid "Automatic up to a limit"
 msgstr "Automatisch bis zu einer Grenze"
 
-#: events/models.py:148
+#: events/models.py:200
 msgid "Waitlist"
 msgstr "Warteliste"
 
-#: events/models.py:149
+#: events/models.py:201
 msgid "Closed"
 msgstr "Geschlossen"
 
-#: events/models.py:195
+#: events/models.py:247
 msgid "Single choice"
 msgstr "Einfachauswahl"
 
-#: events/models.py:196
+#: events/models.py:248
 msgid "Multiple choice"
 msgstr "Mehrfachauswahl"
 
-#: events/models.py:197
+#: events/models.py:249
 msgid "Yes/No"
 msgstr "Ja/Nein"
 
-#: events/models.py:198
+#: events/models.py:250
 msgid "Free text"
 msgstr "Freitext"
 
-#: events/models.py:226
+#: events/models.py:278
 msgid "At least two options are required."
 msgstr "Mindestens zwei Optionen sind erforderlich."
 
-#: events/models.py:304
+#: events/models.py:356
 msgid "Personal"
 msgstr "Persönlich"
 
-#: events/models.py:305
+#: events/models.py:357
 msgid "Shared"
 msgstr "Gemeinsam"
 
@@ -119,96 +119,111 @@ msgid "A release time is required when a target quota is set."
 msgstr ""
 "Ein Freigabezeitpunkt ist erforderlich, wenn ein Zielkontingent gesetzt ist."
 
-#: mailing/ics.py:37
+#: mailing/ics.py:38
 msgid "My registration"
 msgstr "Meine Anmeldung"
 
-#: mailing/invitations.py:47
+#: mailing/invitations.py:49
 #, python-format
 msgid "Team invitation: %(title)s"
 msgstr "Einladung ins Team: %(title)s"
 
-#: mailing/invite_codes.py:41
+#: mailing/invitations.py:61
+msgctxt "organizer role"
+msgid "Editor"
+msgstr "Redaktion"
+
+#: mailing/invitations.py:62
+msgctxt "organizer role"
+msgid "Member"
+msgstr "Mitglied"
+
+#: mailing/invitations.py:85
+#, python-format
+msgid "Invitation: %(organizer)s in ticketBAR"
+msgstr "Einladung: %(organizer)s in ticketBAR"
+
+#: mailing/invite_codes.py:42
 #, python-format
 msgid "Your invitation: %(title)s"
 msgstr "Ihre Einladung: %(title)s"
 
-#: mailing/notify.py:80
+#: mailing/notify.py:81
 #, python-format
 msgid "Please confirm your registration: %(title)s"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
-#: mailing/notify.py:81
+#: mailing/notify.py:82
 #, python-format
 msgid "Registration confirmed: %(title)s"
 msgstr "Anmeldung bestätigt: %(title)s"
 
-#: mailing/notify.py:82
+#: mailing/notify.py:83
 #, python-format
 msgid "Registration received: %(title)s"
 msgstr "Anmeldung eingegangen: %(title)s"
 
-#: mailing/notify.py:83
+#: mailing/notify.py:84
 #, python-format
 msgid "Waiting list: %(title)s"
 msgstr "Nachrückerliste: %(title)s"
 
-#: mailing/notify.py:84
+#: mailing/notify.py:85
 #, python-format
 msgid "Registration declined: %(title)s"
 msgstr "Anmeldung abgelehnt: %(title)s"
 
-#: mailing/notify.py:85
+#: mailing/notify.py:86
 #, python-format
 msgid "Registration cancelled: %(title)s"
 msgstr "Anmeldung abgesagt: %(title)s"
 
-#: mailing/notify.py:86
+#: mailing/notify.py:87
 #, python-format
 msgid "Event cancelled: %(title)s"
 msgstr "Veranstaltung abgesagt: %(title)s"
 
-#: mailing/notify.py:87
+#: mailing/notify.py:88
 #, python-format
 msgid "Change: %(title)s"
 msgstr "Änderung: %(title)s"
 
-#: mailing/notify.py:111
+#: mailing/notify.py:112
 msgctxt "participant status"
 msgid "Email not confirmed"
 msgstr "Mail unbestätigt"
 
-#: mailing/notify.py:113
+#: mailing/notify.py:114
 msgctxt "participant status"
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: mailing/notify.py:115
+#: mailing/notify.py:116
 msgctxt "participant status"
 msgid "Provisional – under review by the team"
 msgstr "Vorläufig – wird vom Team geprüft"
 
-#: mailing/notify.py:117
+#: mailing/notify.py:118
 #, python-format
 msgctxt "participant status"
 msgid "Waiting list (position %(n)s)"
 msgstr "Nachrückerliste (Platz %(n)s)"
 
-#: mailing/notify.py:121
+#: mailing/notify.py:122
 msgctxt "participant status"
 msgid "Declined"
 msgstr "Abgelehnt"
 
-#: mailing/notify.py:122
+#: mailing/notify.py:123
 msgctxt "participant status"
 msgid "Cancelled"
 msgstr "Abgesagt"
 
-#: mailing/notify.py:182
+#: mailing/notify.py:183
 msgid "time"
 msgstr "Zeit"
 
-#: mailing/notify.py:182
+#: mailing/notify.py:183
 msgid "place"
 msgstr "Ort"
 
@@ -222,13 +237,13 @@ msgstr "Status: %(status_line)s"
 msgid "Dates:"
 msgstr "Termine:"
 
-#: mailing/templates/mailing/_details.txt:4
+#: mailing/templates/mailing/_details.txt:5
 #, python-format
 msgid "When: %(start)s – %(end)s"
 msgstr "Wann: %(start)s – %(end)s"
 
-#: mailing/templates/mailing/_details.txt:5
-#: mailing/templates/mailing/invite_code.txt:6
+#: mailing/templates/mailing/_details.txt:6
+#: mailing/templates/mailing/invite_code.txt:7
 #, python-format
 msgid "Where: %(location)s"
 msgstr "Wo: %(location)s"
@@ -284,9 +299,11 @@ msgid ""
 "the following has changed for the event: %(changed)s. Please note the "
 "current details below."
 msgstr ""
-"Folgendes hat sich bei der Veranstaltung geändert: %(changed)s. Bitte beachten Sie die aktuellen Angaben unten."
+"Folgendes hat sich bei der Veranstaltung geändert: %(changed)s. Bitte "
+"beachten Sie die aktuellen Angaben unten."
 
 #: mailing/templates/mailing/invite_code.txt:1
+#: mailing/templates/mailing/organizer_invitation.txt:1
 #: mailing/templates/mailing/team_invitation.txt:1
 msgid "Hello,"
 msgstr "Hallo,"
@@ -296,28 +313,58 @@ msgstr "Hallo,"
 msgid "you are invited to the event \"%(title)s\"."
 msgstr "Sie sind zur Veranstaltung \"%(title)s\" eingeladen."
 
-#: mailing/templates/mailing/invite_code.txt:5
+#: mailing/templates/mailing/invite_code.txt:6
 #, python-format
 msgid "When: %(start)s"
 msgstr "Wann: %(start)s"
 
-#: mailing/templates/mailing/invite_code.txt:8
+#: mailing/templates/mailing/invite_code.txt:9
 #, python-format
 msgid "Your invitation code: %(code)s"
 msgstr "Ihr Einladungscode: %(code)s"
 
-#: mailing/templates/mailing/invite_code.txt:10
+#: mailing/templates/mailing/invite_code.txt:11
 msgid "Register with this link:"
 msgstr "Melden Sie sich mit diesem Link an:"
 
-#: mailing/templates/mailing/invite_code.txt:14
+#: mailing/templates/mailing/invite_code.txt:15
 #, python-format
 msgid "The code is valid until %(expires)s."
 msgstr "Der Code gilt bis %(expires)s."
 
-#: mailing/templates/mailing/invite_code.txt:16
+#: mailing/templates/mailing/invite_code.txt:17
 msgid "Questions? Simply reply to this mail."
 msgstr "Fragen? Antworten Sie einfach auf diese Mail."
+
+#: mailing/templates/mailing/organizer_invitation.txt:3
+#, python-format
+msgid ""
+"%(inviter)s invites you to join \"%(organizer)s\" in ticketBAR with the "
+"level \"%(role)s\". As a member you can create events for %(organizer)s in "
+"ticketBAR."
+msgstr ""
+"%(inviter)s lädt Sie ein, „%(organizer)s“ in ticketBAR mit der Stufe "
+"„%(role)s“ beizutreten. Als Mitglied können Sie in ticketBAR Veranstaltungen "
+"für %(organizer)s anlegen."
+
+#: mailing/templates/mailing/organizer_invitation.txt:5
+#: mailing/templates/mailing/team_invitation.txt:5
+msgid "To accept the invitation, open this link and log in:"
+msgstr ""
+"Um die Einladung anzunehmen, öffnen Sie diesen Link und melden Sie sich an:"
+
+#: mailing/templates/mailing/organizer_invitation.txt:9
+#: mailing/templates/mailing/team_invitation.txt:9
+#, python-format
+msgid "The invitation is valid until %(expires)s."
+msgstr "Die Einladung gilt bis zum %(expires)s."
+
+#: mailing/templates/mailing/organizer_invitation.txt:11
+#: mailing/templates/mailing/team_invitation.txt:11
+#, python-format
+msgid "Questions? Simply reply to this mail to reach %(inviter)s."
+msgstr ""
+"Fragen? Antworten Sie einfach auf diese Mail, um %(inviter)s zu erreichen."
 
 #: mailing/templates/mailing/pending.txt:3
 msgid ""
@@ -341,22 +388,6 @@ msgstr ""
 "(%(organizer)s) ein. Als Teammitglied können Sie die Veranstaltung und ihre "
 "Anmeldungen in ticketBAR verwalten."
 
-#: mailing/templates/mailing/team_invitation.txt:5
-msgid "To accept the invitation, open this link and log in:"
-msgstr ""
-"Um die Einladung anzunehmen, öffnen Sie diesen Link und melden Sie sich an:"
-
-#: mailing/templates/mailing/team_invitation.txt:9
-#, python-format
-msgid "The invitation is valid until %(expires)s."
-msgstr "Die Einladung gilt bis zum %(expires)s."
-
-#: mailing/templates/mailing/team_invitation.txt:11
-#, python-format
-msgid "Questions? Simply reply to this mail to reach %(inviter)s."
-msgstr ""
-"Fragen? Antworten Sie einfach auf diese Mail, um %(inviter)s zu erreichen."
-
 #: mailing/templates/mailing/verify.txt:3
 msgid ""
 "thank you for registering. Please confirm your email address to complete "
@@ -377,52 +408,52 @@ msgstr ""
 "die Veranstaltung ist derzeit ausgebucht, Sie stehen daher auf der "
 "Nachrückerliste. Wir schreiben Ihnen, sobald ein Platz frei wird."
 
-#: manage/exports.py:37
+#: manage/exports.py:38
 msgctxt "export value"
 msgid "Yes"
 msgstr "Ja"
 
-#: manage/exports.py:37
+#: manage/exports.py:38
 msgctxt "export value"
 msgid "No"
 msgstr "Nein"
 
-#: manage/exports.py:67
+#: manage/exports.py:68
 msgctxt "export column"
 msgid "Name"
 msgstr "Name"
 
-#: manage/exports.py:68
+#: manage/exports.py:69
 msgctxt "export column"
 msgid "Email"
 msgstr "E-Mail"
 
-#: manage/exports.py:69
+#: manage/exports.py:70
 msgctxt "export column"
 msgid "Status"
 msgstr "Status"
 
-#: manage/exports.py:70
+#: manage/exports.py:71
 msgctxt "export column"
 msgid "Quota"
 msgstr "Kontingent"
 
-#: manage/exports.py:71
+#: manage/exports.py:72
 msgctxt "export column"
 msgid "Companions"
 msgstr "Begleitungen"
 
-#: manage/exports.py:72
+#: manage/exports.py:73
 msgctxt "export column"
 msgid "Companion names"
 msgstr "Namen der Begleitungen"
 
-#: manage/exports.py:74
+#: manage/exports.py:75
 msgctxt "export column"
 msgid "Registered at"
 msgstr "Angemeldet am"
 
-#: manage/exports.py:75
+#: manage/exports.py:76
 msgctxt "export column"
 msgid "Email confirmed"
 msgstr "Mail bestätigt"

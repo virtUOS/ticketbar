@@ -13,7 +13,7 @@ from events.models import EventStats, InviteCode, TeamInvitation
 from events.testing import make_event, make_organizer, make_quota
 from mailing.models import SentMail
 from manage.tests.base import ManageTestCase
-from organizers.models import OrganizerAdmin
+from organizers.models import Membership
 from registrations import retention
 from registrations.models import Registration, TimelineEntry
 
@@ -156,7 +156,7 @@ class ApiTests(ManageTestCase):
     def setUp(self):
         self.org = make_organizer(slug="hoi")
         self.admin = self.make_user()
-        OrganizerAdmin.objects.create(organizer=self.org, user=self.admin)
+        Membership.objects.create(organizer=self.org, user=self.admin, role="admin")
 
     def test_retention_days_validation(self):
         client = self.as_user(self.admin)

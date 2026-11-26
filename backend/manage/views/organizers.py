@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-"""Organizers, their admins and OIDC group grants."""
+"""Organizers and their OIDC group grants (members: ``manage.views.members``)."""
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from rest_framework import status as http
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
-from accounts.roles import admin_organizers, is_system_admin
+from accounts.roles import admin_organizers, is_system_admin, membership_role
 from events.models import Event
+from mailing.send import delete_mails
 from manage.errors import ApiError
 from manage.permissions import (
     get_organizer_for_admin,
@@ -19,24 +20,42 @@ from manage.permissions import (
     visible_organizers,
 )
 from manage.serializers.organizers import (
-    AdminAddSerializer,
     GroupGrantSerializer,
     OrganizerSerializer,
     OrganizerUpdateSerializer,
-    display_name,
 )
 from manage.views.base import ManageAPIView
-from organizers.models import Organizer, OrganizerAdmin
+from organizers.models import Organizer
 
 
 def _admin_ids(user):
     return set(admin_organizers(user).values_list("pk", flat=True))
 
 
+def _roles(user):
+    """``{organizer pk: role}`` of the user's own memberships."""
+    return dict(user.organizer_memberships.values_list("organizer_id", "role"))
+
+
+def _list_context(user, organizers):
+    roles = _roles(user)
+    # Like membership_role: a system admin without a membership counts as admin.
+    if is_system_admin(user):
+        roles = {o.pk: roles.get(o.pk, "admin") for o in organizers}
+    return {"admin_ids": _admin_ids(user), "roles": roles}
+
+
+def _detail_context(user, organizer):
+    return {
+        "admin_ids": {organizer.pk} if is_admin_of(user, organizer) else set(),
+        "roles": {organizer.pk: membership_role(user, organizer)},
+    }
+
+
 class OrganizerListView(ManageAPIView):
     def get(self, request):
-        organizers = visible_organizers(request.user).order_by("name", "pk")
-        context = {"admin_ids": _admin_ids(request.user)}
+        organizers = list(visible_organizers(request.user).order_by("name", "pk"))
+        context = _list_context(request.user, organizers)
         return Response(OrganizerSerializer(organizers, many=True, context=context).data)
 
     def post(self, request):
@@ -45,7 +64,7 @@ class OrganizerListView(ManageAPIView):
         serializer.is_valid(raise_exception=True)
         organizer = serializer.save()
         return Response(
-            OrganizerSerializer(organizer, context={"admin_ids": {organizer.pk}}).data,
+            OrganizerSerializer(organizer, context=_detail_context(request.user, organizer)).data,
             status=http.HTTP_201_CREATED,
         )
 
@@ -53,13 +72,16 @@ class OrganizerListView(ManageAPIView):
 class OrganizerDetailView(ManageAPIView):
     def get(self, request, slug):
         organizer = get_visible_organizer(request.user, slug)
-        context = {"admin_ids": {organizer.pk} if is_admin_of(request.user, organizer) else set()}
+        context = _detail_context(request.user, organizer)
         return Response(OrganizerSerializer(organizer, context=context).data)
 
     def patch(self, request, slug):
         organizer = get_organizer_for_admin(request.user, slug)
         serializer = OrganizerUpdateSerializer(
-            organizer, data=request.data, partial=True, context={"admin_ids": {organizer.pk}}
+            organizer,
+            data=request.data,
+            partial=True,
+            context=_detail_context(request.user, organizer),
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -75,54 +97,16 @@ class OrganizerDetailView(ManageAPIView):
             ).exists()
             if in_use:
                 raise ApiError("organizer_in_use", status=http.HTTP_409_CONFLICT)
+            # Invitation mails carry address and token; they go first.
+            delete_mails(
+                "org-invite", list(organizer.invitations.values_list("pk", flat=True))
+            )
             try:
                 # Unused venues go with their organizer (Venue.organizer is PROTECT).
                 organizer.venues.all().delete()
                 organizer.delete()
             except ProtectedError:
                 raise ApiError("organizer_in_use", status=http.HTTP_409_CONFLICT) from None
-        return Response(status=http.HTTP_204_NO_CONTENT)
-
-
-def _admin_entry(admin):
-    user = admin.user
-    return {"user_id": user.pk, "name": display_name(user), "email": user.email}
-
-
-class OrganizerAdminListView(ManageAPIView):
-    def get(self, request, slug):
-        organizer = get_organizer_for_admin(request.user, slug)
-        admins = organizer.admins.select_related("user").order_by(
-            "user__last_name", "user__first_name", "user__username", "pk"
-        )
-        return Response([_admin_entry(a) for a in admins])
-
-    def post(self, request, slug):
-        organizer = get_organizer_for_admin(request.user, slug)
-        serializer = AdminAddSerializer(data=request.data, context={"organizer": organizer})
-        serializer.is_valid(raise_exception=True)
-        try:
-            with transaction.atomic():
-                admin = OrganizerAdmin.objects.create(
-                    organizer=organizer, user=serializer.validated_data["user_id"]
-                )
-        except IntegrityError:  # concurrent duplicate
-            raise ValidationError({"user_id": ["duplicate"]}, code="duplicate") from None
-        return Response(_admin_entry(admin), status=http.HTTP_201_CREATED)
-
-
-class OrganizerAdminDetailView(ManageAPIView):
-    def delete(self, request, slug, user_id):
-        organizer = get_organizer_for_admin(request.user, slug)
-        with transaction.atomic():
-            # Lock the organizer so two admins cannot remove each other at once.
-            Organizer.objects.select_for_update().get(pk=organizer.pk)
-            admin = organizer.admins.filter(user_id=user_id).first()
-            if admin is None:
-                raise NotFound
-            if organizer.admins.count() == 1 and not is_system_admin(request.user):
-                raise ApiError("last_admin", status=http.HTTP_409_CONFLICT)
-            admin.delete()
         return Response(status=http.HTTP_204_NO_CONTENT)
 
 

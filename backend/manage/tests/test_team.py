@@ -13,7 +13,7 @@ from events.models import Event, TeamInvitation, TeamMember
 from events.testing import make_event, make_organizer
 from mailing.models import SentMail
 from manage.tests.base import ManageTestCase
-from organizers.models import OrganizerAdmin
+from organizers.models import Membership
 
 BASE = "/api/manage/events/"
 INV = "/api/manage/invitations/"
@@ -30,7 +30,7 @@ class TeamSetup(ManageTestCase):
         self.hoi = make_organizer(name="HOI", slug="hoi", contact_email="hoi@example.org")
         self.event = make_event(self.hoi, title="Sommerfest")
         self.admin = self.make_user(username="chef", email="chef@example.org")
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.admin)
+        Membership.objects.create(organizer=self.hoi, user=self.admin, role="admin")
         self.member = self.make_user(
             username="mia", first_name="Mia", last_name="Meier",
             email="mia@example.org", language="de",
@@ -329,7 +329,7 @@ class AcceptTests(TeamSetup):
         invitation = self.make_invitation(email="other-address@example.org")
         resp = self.as_user(self.other).post(self.accept_url(invitation), {}, format="json")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {"event_id": self.event.pk})
+        self.assertEqual(resp.json(), {"kind": "team", "event_id": self.event.pk})
         self.assertTrue(TeamMember.objects.filter(event=self.event, user=self.other).exists())
         invitation.refresh_from_db()
         self.assertIsNotNone(invitation.accepted_at)
@@ -352,7 +352,7 @@ class AcceptTests(TeamSetup):
         accepted_at = TeamInvitation.objects.get().accepted_at
         resp = client.post(self.accept_url(invitation), {}, format="json")
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json(), {"event_id": self.event.pk})
+        self.assertEqual(resp.json(), {"kind": "team", "event_id": self.event.pk})
         self.assertEqual(TeamMember.objects.filter(user=self.other).count(), 1)
         self.assertEqual(TeamInvitation.objects.get().accepted_at, accepted_at)
 
@@ -415,7 +415,7 @@ class InvitationInfoTests(TeamSetup):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
             resp.json(),
-            {"event_title": "Sommerfest", "organizer": "HOI", "expired": False, "accepted": False},
+            {"kind": "team", "event_title": "Sommerfest", "organizer": "HOI", "expired": False, "accepted": False},
         )
         self.assertNotIn("geheim", resp.content.decode())
         invitation.refresh_from_db()

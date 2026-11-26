@@ -30,6 +30,7 @@ class TickTests(TestCase):
             "promote",
             "catch_up",
             "retention",
+            "organizer_invitations",
             "retry_pending",
         )
         self.assertEqual(
@@ -118,7 +119,7 @@ class SeedDemoTests(TestCase):
     def test_seed_demo_adds_memberships_and_registrations_idempotently(self):
         from accounts.testing import make_user
         from events.models import TeamMember
-        from organizers.models import OrganizerAdmin
+        from organizers.models import Membership
 
         admin = make_user(username="admin-demo")
         demo = make_user(username="demo")
@@ -126,16 +127,22 @@ class SeedDemoTests(TestCase):
         call_command("seed_demo", stdout=out)
         event = Event.objects.get(slug="design-thinking-basics")
         self.assertTrue(
-            OrganizerAdmin.objects.filter(organizer=event.organizer, user=admin).exists()
+            Membership.objects.filter(organizer=event.organizer, user=admin, role="admin").exists()
         )
         self.assertTrue(TeamMember.objects.filter(event=event, user=demo).exists())
+        self.assertTrue(
+            Membership.objects.filter(
+                organizer=event.organizer, user=demo, role="member"
+            ).exists()
+        )
         statuses = sorted(event.registrations.values_list("status", flat=True))
         self.assertEqual(statuses, ["confirmed", "pending", "waitlisted"])
         self.assertIn("log in once", out.getvalue())
 
         call_command("seed_demo", stdout=StringIO())
-        self.assertEqual(OrganizerAdmin.objects.filter(user=admin).count(), 1)
+        self.assertEqual(Membership.objects.filter(user=admin, role="admin").count(), 1)
         self.assertEqual(TeamMember.objects.filter(user=demo).count(), 1)
+        self.assertEqual(Membership.objects.filter(user=demo).count(), 1)
         self.assertEqual(event.registrations.count(), 3)
 
     @override_settings(DEBUG=True)

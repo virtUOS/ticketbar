@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.mail import EmailMessage
 from django.core.mail.message import SafeMIMEText
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from mailing.models import SentMail
@@ -111,3 +112,11 @@ def retry_pending(max_attempts=5):
         ).values_list("pk", flat=True)
     )
     return sum(_deliver(pk, max_attempts) for pk in pks)
+
+
+def delete_mails(prefix, pks):
+    """Delete ``<prefix>:<pk>`` and ``<prefix>:<pk>:<n>`` mails (exact pk match)."""
+    for pk in pks:
+        SentMail.objects.filter(
+            Q(key=f"{prefix}:{pk}") | Q(key__startswith=f"{prefix}:{pk}:")
+        ).delete()

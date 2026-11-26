@@ -14,6 +14,7 @@ from django.http import JsonResponse
 
 from accounts.roles import admin_organizers, creatable_organizers, is_system_admin
 from events import schedule
+from organizers.models import Membership
 
 
 def _organizer_list(qs):
@@ -28,6 +29,7 @@ def role_payload(user):
             "is_system_admin": False,
             "admin_organizers": [],
             "creatable_organizers": [],
+            "member_organizers": [],
         }
     creatable = _organizer_list(creatable_organizers(user))
     return {
@@ -35,6 +37,12 @@ def role_payload(user):
         "is_system_admin": is_system_admin(user),
         "admin_organizers": _organizer_list(admin_organizers(user)),
         "creatable_organizers": creatable,
+        "member_organizers": [
+            {"slug": m.organizer.slug, "name": m.organizer.name, "role": m.role}
+            for m in Membership.objects.filter(user=user)
+            .select_related("organizer")
+            .order_by("organizer__name", "organizer_id")
+        ],
     }
 
 

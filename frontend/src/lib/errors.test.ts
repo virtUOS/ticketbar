@@ -17,6 +17,8 @@ describe("errorText", () => {
     ["organizer_in_use", "Der Veranstalter hat noch Veranstaltungen"],
     ["venue_in_use", "Der Ort wird noch von Veranstaltungen genutzt"],
     ["last_admin", "letzte Admin"],
+    ["already_member", "Diese Adresse gehört bereits zu einem Mitglied."],
+    ["already_invited", "Diese Adresse wurde bereits von jemand anderem eingeladen."],
     ["query_too_short", "mindestens 3 Zeichen"],
     ["forbidden", "keine Berechtigung"],
     ["not_found", "nicht gefunden"],
@@ -34,9 +36,21 @@ describe("errorText", () => {
       "invitation_used", "unverified", "no_seat", "not_pending", "not_waitlisted", "event_started",
       "not_cancellable", "invalid_note", "network", "method_not_allowed", "throttled",
       "code_unknown", "code_expired", "code_used_up", "code_email_mismatch", "slug_conflict",
+      "already_member", "already_invited",
     ]) {
       expect(ERROR_TEXTS[code], code).toBeDefined();
     }
+  });
+
+  it("explains the organizer member codes in English", () => {
+    expect(errorText("already_member", tEn)).toBe("This address already belongs to a member.");
+    expect(errorText("already_invited", tEn)).toBe("This address has already been invited by someone else.");
+    expect(errorText("last_admin", tEn)).toBe(
+      "The last admin cannot be removed or changed. Please make someone else an admin first.",
+    );
+    expect(errorText("last_admin", tDe)).toBe(
+      "Die letzte Admin-Person kann nicht entfernt oder herabgestuft werden. Bitte zuerst jemand anderen zum Admin machen.",
+    );
   });
 
   it("maps http_* by status", () => {

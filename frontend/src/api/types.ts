@@ -27,6 +27,8 @@ export interface Whoami {
   is_system_admin: boolean;
   admin_organizers: OrganizerRef[];
   creatable_organizers: OrganizerRef[];
+  /** The user's own memberships with their level (no system-admin extras). */
+  member_organizers: (OrganizerRef & { role: MemberRole })[];
   /** Limits of the days editor (`backend/events/schedule.py`). */
   schedule: ScheduleLimits;
 }
@@ -39,7 +41,10 @@ export interface ScheduleLimits {
   max_days: number;
 }
 
-// --- Organizers, admins, grants, users ---------------------------------------
+// --- Organizers, members, grants, users --------------------------------------
+
+/** Level within an organizer: admin, editor ("Redaktion"), member. */
+export type MemberRole = "admin" | "editor" | "member";
 
 export interface Organizer {
   id: number;
@@ -49,15 +54,41 @@ export interface Organizer {
   consent_label: string;
   retention_days: number;
   is_admin: boolean;
+  /** The user's level (system admins without a membership: "admin"); null e.g. for group-only access. */
+  role: MemberRole | null;
 }
 export type OrganizerInput = Pick<Organizer, "slug" | "name"> &
   Partial<Pick<Organizer, "contact_email" | "consent_label" | "retention_days">>;
 export type OrganizerPatch = Partial<Pick<Organizer, "name" | "contact_email" | "consent_label" | "retention_days">>;
 
-export interface OrganizerAdmin {
+/** Member of an organizer; `name`/`email` are masked for non-admins (except the own entry). */
+export interface OrganizerMember {
   user_id: number;
   name: string;
   email: string;
+  role: MemberRole;
+  added_by: string | null;
+  added_at: string;
+  is_self: boolean;
+}
+
+/** Open invitation to join an organizer (never admin level). */
+export interface OrganizerInvitation {
+  id: number;
+  /** Masked unless `can_manage`. */
+  email: string;
+  role: Exclude<MemberRole, "admin">;
+  invited_by: string | null;
+  created_at: string;
+  expires_at: string;
+  /** Admins and the inviter may withdraw (and renew) it. */
+  can_manage: boolean;
+}
+
+export interface MembersPage {
+  my_role: MemberRole;
+  members: OrganizerMember[];
+  invitations: OrganizerInvitation[];
 }
 
 export interface GroupGrant {
@@ -245,12 +276,19 @@ export interface Team {
   invitations: TeamInvitation[];
 }
 
-export interface InvitationInfo {
-  event_title: string;
-  organizer: string;
+interface InvitationBase {
   expired: boolean;
   accepted: boolean;
 }
+/** What an invitation is about: a team seat for one event or a membership of an organizer. */
+export type InvitationInfo =
+  | (InvitationBase & { kind: "team"; event_title: string; organizer: string })
+  | (InvitationBase & { kind: "organizer"; organizer: string; role: MemberRole });
+
+/** Result of accepting: the event id (team) or the organizer slug (organizer). */
+export type AcceptResult =
+  | { kind: "team"; event_id: number }
+  | { kind: "organizer"; organizer: string };
 
 // --- Registrations ---------------------------------------------------------------
 

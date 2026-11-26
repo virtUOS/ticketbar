@@ -12,7 +12,7 @@ from django.utils.timezone import now
 from events.models import Event, Question, Quota, TeamMember
 from events.testing import make_event, make_organizer, make_quota
 from manage.tests.base import ManageTestCase
-from organizers.models import OrganizerAdmin
+from organizers.models import Membership
 from registrations.engine.status import (
     CANCELLED,
     CONFIRMED,
@@ -306,7 +306,7 @@ class ActionTests(RegistrationSetup):
                          .status_code, 403)
         self.assertEqual(self.get(self.url).status_code, 200)
         admin = self.make_user(username="admin")
-        OrganizerAdmin.objects.create(organizer=self.org, user=admin)
+        Membership.objects.create(organizer=self.org, user=admin, role="admin")
         self.assertEqual(self.post(f"{self.url}{r.pk}/notes/", {"text": "x"}, user=admin)
                          .status_code, 201)
         Event.objects.filter(pk=self.event.pk).update(

@@ -10,7 +10,7 @@ from django.utils.timezone import localtime, now
 from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from events.testing import make_event, make_organizer, make_quota
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, OrganizerAdmin
+from organizers.models import GroupGrant, Membership
 from registrations.models import Registration, TimelineEntry
 from venues.models import Venue
 
@@ -44,9 +44,9 @@ class EventSetup(ManageTestCase):
         self.km = make_organizer(name="KM", slug="km")
         self.sysadmin = self.make_user(is_staff=True)
         self.hoi_admin = self.make_user()
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.hoi_admin)
+        Membership.objects.create(organizer=self.hoi, user=self.hoi_admin, role="admin")
         self.km_admin = self.make_user()
-        OrganizerAdmin.objects.create(organizer=self.km, user=self.km_admin)
+        Membership.objects.create(organizer=self.km, user=self.km_admin, role="admin")
         self.creator = self.make_user(claims={"groups": ["hoi/orga"]})
         GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
         self.member = self.make_user()
@@ -91,7 +91,7 @@ class EventCreateTests(EventSetup):
         local_admin = self.make_user()
         local_admin.subject = ""
         local_admin.save()
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=local_admin)
+        Membership.objects.create(organizer=self.hoi, user=local_admin, role="admin")
         resp = self.as_user(local_admin).post(BASE, data, format="json")
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(self.as_user(None).post(BASE, data, format="json").status_code, 403)
