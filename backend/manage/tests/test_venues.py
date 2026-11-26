@@ -3,7 +3,7 @@
 
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, OrganizerAdmin
+from organizers.models import GroupGrant, Membership
 from venues.models import Venue
 
 VENUE = {
@@ -28,9 +28,9 @@ class VenueSetup(ManageTestCase):
         self.km = make_organizer(name="KM", slug="km")
         self.sysadmin = self.make_user(is_staff=True)
         self.hoi_admin = self.make_user()
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.hoi_admin)
+        Membership.objects.create(organizer=self.hoi, user=self.hoi_admin, role="admin")
         self.km_admin = self.make_user()
-        OrganizerAdmin.objects.create(organizer=self.km, user=self.km_admin)
+        Membership.objects.create(organizer=self.km, user=self.km_admin, role="admin")
         self.creator = self.make_user(claims={"groups": ["hoi/orga"]})
         GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
         self.nobody = self.make_user()

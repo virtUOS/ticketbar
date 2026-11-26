@@ -12,11 +12,13 @@ from accounts.roles import (
     is_organizer_admin,
     is_system_admin,
     managed_events,
+    member_organizers,
+    membership_role,
 )
 from accounts.testing import make_user
 from events.models import TeamMember
 from events.testing import make_event
-from organizers.models import GroupGrant, Organizer, OrganizerAdmin
+from organizers.models import GroupGrant, Membership, Organizer
 
 
 class RolesTests(TestCase):
@@ -61,10 +63,43 @@ class RolesTests(TestCase):
 
     def test_organizer_admin_sees_own_organizer_once(self):
         u = make_user(claims={"groups": ["g"]})
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=u)
+        Membership.objects.create(organizer=self.hoi, user=u, role="admin")
         GroupGrant.objects.create(organizer=self.hoi, group="g")
         GroupGrant.objects.create(organizer=self.hoi, group="*")
         self.assertEqual(list(creatable_organizers(u)), [self.hoi])
+
+    def test_member_and_editor_may_create_but_are_not_admin(self):
+        for role in ("member", "editor"):
+            with self.subTest(role=role):
+                u = make_user()
+                Membership.objects.create(organizer=self.hoi, user=u, role=role)
+                self.assertEqual(list(creatable_organizers(u)), [self.hoi])
+                self.assertFalse(is_organizer_admin(u, self.hoi))
+                self.assertEqual(list(admin_organizers(u)), [])
+                self.assertEqual(membership_role(u, self.hoi), role)
+                self.assertIsNone(membership_role(u, self.km))
+
+    def test_local_account_membership_grants_nothing(self):
+        u = make_user()
+        Membership.objects.create(organizer=self.hoi, user=u, role="member")
+        u.subject = None
+        u.save()
+        self.assertEqual(list(creatable_organizers(u)), [])
+
+    def test_member_organizers_lists_role(self):
+        u = make_user()
+        Membership.objects.create(organizer=self.hoi, user=u, role="member")
+        Membership.objects.create(organizer=self.km, user=u, role="admin")
+        self.assertEqual(set(member_organizers(u)), {self.hoi, self.km})
+        self.assertEqual(membership_role(u, self.km), "admin")
+        sysadmin = make_user(is_staff=True)
+        self.assertEqual(list(member_organizers(sysadmin)), [])
+        self.assertEqual(membership_role(sysadmin, self.hoi), "admin")
+        Membership.objects.create(organizer=self.hoi, user=sysadmin, role="member")
+        self.assertEqual(membership_role(sysadmin, self.hoi), "member")
+        self.assertEqual(list(member_organizers(sysadmin)), [self.hoi])
+        self.assertEqual(list(member_organizers(AnonymousUser())), [])
+        self.assertIsNone(membership_role(AnonymousUser(), self.hoi))
 
     def test_non_oidc_account_gets_nothing(self):
         GroupGrant.objects.create(organizer=self.hoi, group="*")
@@ -86,7 +121,7 @@ class RolesTests(TestCase):
     def test_is_organizer_admin(self):
         u = make_user()
         self.assertFalse(is_organizer_admin(u, self.hoi))
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=u)
+        Membership.objects.create(organizer=self.hoi, user=u, role="admin")
         self.assertTrue(is_organizer_admin(u, self.hoi))
         self.assertFalse(is_organizer_admin(u, self.km))
         self.assertTrue(is_organizer_admin(make_user(is_staff=True), self.km))
@@ -130,9 +165,9 @@ class ManageEventTests(TestCase):
         team = make_user()
         TeamMember.objects.create(event=self.ev, user=team)
         hoi_admin = make_user()
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=hoi_admin)
+        Membership.objects.create(organizer=self.hoi, user=hoi_admin, role="admin")
         km_admin = make_user()
-        OrganizerAdmin.objects.create(organizer=self.km, user=km_admin)
+        Membership.objects.create(organizer=self.km, user=km_admin, role="admin")
         GroupGrant.objects.create(organizer=self.hoi, group="*")
         participant = make_user(claims={"groups": ["students"]})
         sysadmin = make_user(is_staff=True)
@@ -150,6 +185,19 @@ class ManageEventTests(TestCase):
         self.assertFalse(can_manage_event(team, self.other))
         self.assertTrue(can_manage_event(km_admin, self.other))
 
+    def test_member_without_team_cannot_manage_event(self):
+        u = make_user()
+        Membership.objects.create(organizer=self.hoi, user=u, role="member")
+        self.assertFalse(can_manage_event(u, self.ev))
+        self.assertEqual(list(managed_events(u)), [])
+
+    def test_admin_membership_manages_all_events(self):
+        u = make_user()
+        Membership.objects.create(organizer=self.hoi, user=u, role="admin")
+        second = make_event(organizer=self.hoi)
+        self.assertTrue(can_manage_event(u, second))
+        self.assertEqual(set(managed_events(u)), {self.ev, second})
+
     def test_inactive_user_cannot_manage(self):
         u = make_user(is_staff=True, is_active=False)
         with self.assertNumQueries(0):
@@ -159,7 +207,7 @@ class ManageEventTests(TestCase):
 
     def test_managed_events_distinct(self):
         u = make_user()
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=u)
+        Membership.objects.create(organizer=self.hoi, user=u, role="admin")
         TeamMember.objects.create(event=self.ev, user=u)
         second = make_event(organizer=self.hoi)
         TeamMember.objects.create(event=self.other, user=u)
@@ -176,7 +224,7 @@ class ManageEventTests(TestCase):
 
     def test_admin_organizers(self):
         u = make_user()
-        OrganizerAdmin.objects.create(organizer=self.km, user=u)
+        Membership.objects.create(organizer=self.km, user=u, role="admin")
         GroupGrant.objects.create(organizer=self.hoi, group="*")
         self.assertEqual(list(admin_organizers(u)), [self.km])
         self.assertEqual(

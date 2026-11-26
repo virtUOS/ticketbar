@@ -12,7 +12,7 @@ from django.utils import timezone, translation
 
 from events import codes, schedule
 from events.models import Event, InviteCode, Question, Quota, TeamMember
-from organizers.models import GroupGrant, Organizer, OrganizerAdmin
+from organizers.models import GroupGrant, Membership, Organizer
 from registrations import services
 from venues.models import Venue
 
@@ -158,10 +158,15 @@ class Command(BaseCommand):
         users = get_user_model().objects
         admin = users.filter(username="admin-demo").first()
         if admin:
-            OrganizerAdmin.objects.get_or_create(organizer=organizer, user=admin)
+            Membership.objects.get_or_create(
+                organizer=organizer, user=admin, defaults={"role": Membership.Role.ADMIN}
+            )
             self.stdout.write("admin-demo is organizer admin of House of Innovation.")
         demo = users.filter(username="demo").first()
         if demo:
+            Membership.objects.get_or_create(
+                organizer=organizer, user=demo, defaults={"role": Membership.Role.MEMBER}
+            )
             TeamMember.objects.get_or_create(event=event, user=demo)
             self.stdout.write(f"demo is team member of /e/{event.slug}.")
         self.stdout.write(

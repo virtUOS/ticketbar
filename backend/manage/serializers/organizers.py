@@ -74,7 +74,7 @@ class AdminAddSerializer(serializers.Serializer):
     user_id = serializers.PrimaryKeyRelatedField(queryset=oidc_users())
 
     def validate_user_id(self, user):
-        if self.context["organizer"].admins.filter(user=user).exists():
+        if self.context["organizer"].memberships.filter(user=user, role="admin").exists():
             raise serializers.ValidationError("Already an admin.", code="duplicate")
         return user
 

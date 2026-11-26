@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from accounts.testing import make_user
-from organizers.models import GroupGrant, Organizer, OrganizerAdmin
+from organizers.models import GroupGrant, Membership, Organizer
 
 User = get_user_model()
 
@@ -22,6 +22,7 @@ class WhoamiTests(TestCase):
         self.assertIn("content_default_language", payload)
         self.assertFalse(payload["can_create_events"])
         self.assertFalse(payload["is_system_admin"])
+        self.assertEqual(payload["member_organizers"], [])
         self.assertEqual(payload["admin_organizers"], [])
         self.assertEqual(payload["creatable_organizers"], [])
 
@@ -43,12 +44,20 @@ class WhoamiTests(TestCase):
         )
         GroupGrant.objects.create(organizer=hoi, group="hoi/orga")
         user = make_user(claims={"groups": ["/hoi/orga"]})
-        OrganizerAdmin.objects.create(organizer=km, user=user)
+        Membership.objects.create(organizer=km, user=user, role="admin")
+        Membership.objects.create(organizer=hoi, user=user, role="member")
         self.client.force_login(user)
         payload = self.client.get("/api/whoami/").json()
         self.assertTrue(payload["can_create_events"])
         self.assertFalse(payload["is_system_admin"])
         self.assertEqual(payload["admin_organizers"], [{"slug": "km", "name": "KM"}])
+        self.assertEqual(
+            payload["member_organizers"],
+            [
+                {"slug": "hoi", "name": "HOI", "role": "member"},
+                {"slug": "km", "name": "KM", "role": "admin"},
+            ],
+        )
         self.assertEqual(
             payload["creatable_organizers"],
             [{"slug": "hoi", "name": "HOI"}, {"slug": "km", "name": "KM"}],

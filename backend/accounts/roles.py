@@ -40,7 +40,20 @@ def is_organizer_admin(user, organizer) -> bool:
         return False
     if is_system_admin(user):
         return True
-    return organizer.admins.filter(user=user).exists()
+    return organizer.memberships.filter(user=user, role="admin").exists()
+
+
+def membership_role(user, organizer) -> str | None:
+    """The user's level in the organizer, or None. System admins without an
+    own membership count as admin."""
+    if not getattr(user, "is_authenticated", False):
+        return None
+    role = (
+        organizer.memberships.filter(user=user).values_list("role", flat=True).first()
+    )
+    if role is None and is_system_admin(user):
+        return "admin"
+    return role
 
 
 def creatable_organizers(user):
@@ -52,7 +65,7 @@ def creatable_organizers(user):
     if not user.subject:  # only OIDC accounts
         return Organizer.objects.none()
     return Organizer.objects.filter(
-        Q(admins__user=user)
+        Q(memberships__user=user)
         | Q(group_grants__group__in=groups_of(user) | {"*"})
     ).distinct()
 
@@ -63,7 +76,17 @@ def admin_organizers(user):
         return Organizer.objects.none()
     if is_system_admin(user):
         return Organizer.objects.all()
-    return Organizer.objects.filter(admins__user=user).distinct()
+    return Organizer.objects.filter(
+        memberships__user=user, memberships__role="admin"
+    ).distinct()
+
+
+def member_organizers(user):
+    """Organizers the user belongs to at any level (system admin: only real
+    memberships)."""
+    if not getattr(user, "is_authenticated", False):
+        return Organizer.objects.none()
+    return Organizer.objects.filter(memberships__user=user).distinct()
 
 
 def can_manage_event(user, event) -> bool:
@@ -73,7 +96,9 @@ def can_manage_event(user, event) -> bool:
     if is_system_admin(user):
         return True
     return Event.objects.filter(
-        Q(team__user=user) | Q(organizer__admins__user=user), pk=event.pk
+        Q(team__user=user)
+        | Q(organizer__memberships__user=user, organizer__memberships__role="admin"),
+        pk=event.pk,
     ).exists()
 
 
@@ -84,5 +109,6 @@ def managed_events(user):
     if is_system_admin(user):
         return Event.objects.all()
     return Event.objects.filter(
-        Q(team__user=user) | Q(organizer__admins__user=user)
+        Q(team__user=user)
+        | Q(organizer__memberships__user=user, organizer__memberships__role="admin")
     ).distinct()

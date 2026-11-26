@@ -13,7 +13,7 @@ from events.models import Event, TeamInvitation, TeamMember
 from events.testing import make_event, make_organizer
 from mailing.models import SentMail
 from manage.tests.base import ManageTestCase
-from organizers.models import OrganizerAdmin
+from organizers.models import Membership
 
 BASE = "/api/manage/events/"
 INV = "/api/manage/invitations/"
@@ -30,7 +30,7 @@ class TeamSetup(ManageTestCase):
         self.hoi = make_organizer(name="HOI", slug="hoi", contact_email="hoi@example.org")
         self.event = make_event(self.hoi, title="Sommerfest")
         self.admin = self.make_user(username="chef", email="chef@example.org")
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.admin)
+        Membership.objects.create(organizer=self.hoi, user=self.admin, role="admin")
         self.member = self.make_user(
             username="mia", first_name="Mia", last_name="Meier",
             email="mia@example.org", language="de",

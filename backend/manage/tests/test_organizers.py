@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, Organizer, OrganizerAdmin
+from organizers.models import GroupGrant, Membership, Organizer
 from venues.models import Venue
 
 
@@ -15,9 +15,9 @@ class OrganizerSetup(ManageTestCase):
         self.km = make_organizer(name="KM", slug="km")
         self.sysadmin = self.make_user(is_staff=True)
         self.hoi_admin = self.make_user(first_name="Hanna", last_name="Admin")
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.hoi_admin)
+        Membership.objects.create(organizer=self.hoi, user=self.hoi_admin, role="admin")
         self.km_admin = self.make_user()
-        OrganizerAdmin.objects.create(organizer=self.km, user=self.km_admin)
+        Membership.objects.create(organizer=self.km, user=self.km_admin, role="admin")
         # May create events for HOI via group grant, but is no admin.
         self.creator = self.make_user(claims={"groups": ["/hoi/orga"]})
         GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
@@ -154,7 +154,7 @@ class AdminsTests(OrganizerSetup):
         )
         self.assertEqual(resp.status_code, 201)
         self.assertTrue(
-            OrganizerAdmin.objects.filter(organizer=self.hoi, user=self.nobody).exists()
+            Membership.objects.filter(role="admin", organizer=self.hoi, user=self.nobody).exists()
         )
         # Again: duplicate.
         resp = self.client.post(self.url, {"user_id": self.nobody.pk}, format="json")
@@ -176,11 +176,11 @@ class AdminsTests(OrganizerSetup):
         self.assertEqual(self.as_user(self.km_admin).post(self.url, data, format="json").status_code, 404)
 
     def test_remove_admin(self):
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.nobody)
+        Membership.objects.create(organizer=self.hoi, user=self.nobody, role="admin")
         resp = self.as_user(self.hoi_admin).delete(f"{self.url}{self.nobody.pk}/")
         self.assertEqual(resp.status_code, 204)
         self.assertFalse(
-            OrganizerAdmin.objects.filter(organizer=self.hoi, user=self.nobody).exists()
+            Membership.objects.filter(role="admin", organizer=self.hoi, user=self.nobody).exists()
         )
         resp = self.client.delete(f"{self.url}{self.nobody.pk}/")
         self.assertEqual(resp.status_code, 404)
@@ -189,11 +189,11 @@ class AdminsTests(OrganizerSetup):
         resp = self.as_user(self.hoi_admin).delete(f"{self.url}{self.hoi_admin.pk}/")
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "last_admin"})
-        self.assertTrue(OrganizerAdmin.objects.filter(organizer=self.hoi).exists())
+        self.assertTrue(Membership.objects.filter(role="admin", organizer=self.hoi).exists())
         # The system admin may.
         resp = self.as_user(self.sysadmin).delete(f"{self.url}{self.hoi_admin.pk}/")
         self.assertEqual(resp.status_code, 204)
-        self.assertFalse(OrganizerAdmin.objects.filter(organizer=self.hoi).exists())
+        self.assertFalse(Membership.objects.filter(role="admin", organizer=self.hoi).exists())
 
     def test_remove_rights(self):
         url = f"{self.url}{self.hoi_admin.pk}/"

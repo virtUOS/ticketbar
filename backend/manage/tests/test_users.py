@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from events.models import TeamMember
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, OrganizerAdmin
+from organizers.models import GroupGrant, Membership
 
 URL = "/api/manage/users/"
 
@@ -15,7 +15,7 @@ class UserSearchTests(ManageTestCase):
     def setUp(self):
         self.hoi = make_organizer(slug="hoi")
         self.admin = self.make_user(username="chef")
-        OrganizerAdmin.objects.create(organizer=self.hoi, user=self.admin)
+        Membership.objects.create(organizer=self.hoi, user=self.admin, role="admin")
         self.anna = self.make_user(
             username="anna.m", first_name="Anna", last_name="Müller", email="anna@uos.de"
         )

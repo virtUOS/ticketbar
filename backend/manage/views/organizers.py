@@ -26,7 +26,7 @@ from manage.serializers.organizers import (
     display_name,
 )
 from manage.views.base import ManageAPIView
-from organizers.models import Organizer, OrganizerAdmin
+from organizers.models import Membership, Organizer
 
 
 def _admin_ids(user):
@@ -92,7 +92,7 @@ def _admin_entry(admin):
 class OrganizerAdminListView(ManageAPIView):
     def get(self, request, slug):
         organizer = get_organizer_for_admin(request.user, slug)
-        admins = organizer.admins.select_related("user").order_by(
+        admins = organizer.memberships.filter(role="admin").select_related("user").order_by(
             "user__last_name", "user__first_name", "user__username", "pk"
         )
         return Response([_admin_entry(a) for a in admins])
@@ -103,8 +103,11 @@ class OrganizerAdminListView(ManageAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
-                admin = OrganizerAdmin.objects.create(
-                    organizer=organizer, user=serializer.validated_data["user_id"]
+                admin = Membership.objects.create(
+                    organizer=organizer,
+                    user=serializer.validated_data["user_id"],
+                    role=Membership.Role.ADMIN,
+                    added_by=request.user,
                 )
         except IntegrityError:  # concurrent duplicate
             raise ValidationError({"user_id": ["duplicate"]}, code="duplicate") from None
@@ -117,10 +120,11 @@ class OrganizerAdminDetailView(ManageAPIView):
         with transaction.atomic():
             # Lock the organizer so two admins cannot remove each other at once.
             Organizer.objects.select_for_update().get(pk=organizer.pk)
-            admin = organizer.admins.filter(user_id=user_id).first()
+            admins = organizer.memberships.filter(role="admin")
+            admin = admins.filter(user_id=user_id).first()
             if admin is None:
                 raise NotFound
-            if organizer.admins.count() == 1 and not is_system_admin(request.user):
+            if admins.count() == 1 and not is_system_admin(request.user):
                 raise ApiError("last_admin", status=http.HTTP_409_CONFLICT)
             admin.delete()
         return Response(status=http.HTTP_204_NO_CONTENT)
