@@ -92,17 +92,19 @@ def _lock(organizer):
 
 
 def _would_lose_last_admin(organizer, membership, new_role, actor):
-    """True if ``membership`` is the organizer's only admin and would stop
-    being one; the system admin may do that anyway. Call under ``_lock``."""
+    """True if ``membership`` stops being admin and no *other* active admin
+    remains; the system admin may do that anyway. Call under ``_lock``.
+
+    Deactivated admins do not count, so the last active admin can neither
+    leave nor be removed, but may still clean up a deactivated co-admin."""
     if membership.role != Membership.Role.ADMIN or new_role == Membership.Role.ADMIN:
         return False
     if is_system_admin(actor):
         return False
-    return (
-        organizer.memberships.filter(
-            role=Membership.Role.ADMIN, user__is_active=True
-        ).count()
-        == 1
+    return not (
+        organizer.memberships.filter(role=Membership.Role.ADMIN, user__is_active=True)
+        .exclude(pk=membership.pk)
+        .exists()
     )
 
 

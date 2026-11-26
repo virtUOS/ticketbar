@@ -465,6 +465,20 @@ class RoleAndRemoveTests(MembersSetup):
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(Membership.objects.get(user=self.admin).role, "admin")
 
+    def test_deactivated_admin_can_be_demoted_and_removed(self):
+        """The last *active* admin may still clean up a deactivated co-admin."""
+        other_admin = self.make_user(username="zweit")
+        Membership.objects.create(organizer=self.hoi, user=other_admin, role="admin")
+        other_admin.is_active = False
+        other_admin.save()
+        client = self.as_user(self.admin)
+        resp = client.patch(self.member_url(other_admin), {"role": "member"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        Membership.objects.filter(user=other_admin).update(role="admin")
+        resp = client.delete(self.member_url(other_admin))
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(Membership.objects.get(user=self.admin).role, "admin")
+
     def test_last_admin_guard_covers_demote_and_leave(self):
         client = self.as_user(self.admin)
         # Leaving (removing oneself) and demoting oneself.

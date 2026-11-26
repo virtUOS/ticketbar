@@ -24,7 +24,8 @@ eingeschränkte Ansicht für Nicht-Admins („Meine Einrichtungen“, nur Reiter
   Einladungsmails.
 - **Systemadmins** gelten auf der Mitgliederseite immer als Admin, auch mit
   eigener niedrigerer Mitgliedschaft.
-- **Letzte Admin-Person:** gezählt werden nur aktive Konten.
+- **Letzte Admin-Person:** gezählt werden nur aktive Konten; eine deaktivierte
+  Co-Admin-Person lässt sich trotzdem herabstufen oder entfernen.
 - **Einstieg:** Admins von genau einer Einrichtung, die zusätzlich Mitglied
   einer anderen sind, landen auf der Auswahl `/einrichtung` statt direkt bei
   den Orten. `/einrichtung/<slug>/admins` leitet auf `…/mitglieder` um.
@@ -35,10 +36,6 @@ eingeschränkte Ansicht für Nicht-Admins („Meine Einrichtungen“, nur Reiter
 
 ## Offen
 
-- **Deaktivierte Co-Admins:** Ist A die einzige aktive Admin-Person und B eine
-  deaktivierte, lässt sich B nicht entfernen oder herabstufen (409
-  `last_admin`), weil die Zählung die geänderte Mitgliedschaft nicht
-  ausnimmt. Umgehung: Systemadmin oder vorher weitere Admin-Person. Ein-Zeilen-Fix.
 - **Anmeldung in der Entwicklung:** Nach dem Login kehrt man nicht zur
   Einladungsseite zurück (SPA 5181 und Backend 8009 sind verschiedene Hosts,
   `OIDC_REDIRECT_ALLOWED_HOSTS` nicht gesetzt). Bestand vor Plan 1e, nur Entwicklung.
