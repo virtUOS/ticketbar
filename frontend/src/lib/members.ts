@@ -30,3 +30,9 @@ export function orgLanding(slug: string, role: MemberRole | null | undefined): s
   const base = `/einrichtung/${encodeURIComponent(slug)}`;
   return role === "admin" ? `${base}/orte` : `${base}/mitglieder`;
 }
+
+/** Level the page acts on: system admins may do everything an admin may,
+ *  also where their own membership is lower (the API reports that one). */
+export function effectiveRole(myRole: MemberRole, isSystemAdmin: boolean): MemberRole {
+  return isSystemAdmin ? "admin" : myRole;
+}

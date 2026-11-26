@@ -21,8 +21,9 @@ import {
 } from "../../components/ui";
 import { errorFields, fieldError } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
-import { ROLE_LABELS, canRemove, roleOptions } from "../../lib/members";
+import { ROLE_LABELS, canRemove, effectiveRole, roleOptions } from "../../lib/members";
 import { useApi } from "../../lib/useApi";
+import { useSession } from "../../session";
 import { SetupShell } from "./SetupShell";
 
 // t("Admins manage venues, groups and members and see all events of the organizer.")
@@ -42,7 +43,9 @@ export function Members() {
   const [dialog, setDialog] = useState<"add" | "invite" | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const [notice, setNotice] = useState("");
-  const myRole = data?.my_role;
+  const session = useSession();
+  const sysadmin = session.state === "user" && session.whoami.is_system_admin;
+  const myRole = data ? effectiveRole(data.my_role, sysadmin) : undefined;
   const isAdmin = myRole === "admin";
   const roleLabel = (role: MemberRole) => t(ROLE_LABELS[role]);
 
@@ -147,6 +150,7 @@ export function Members() {
         {loading && !data && <p className="text-sm text-slate-500">{t("Loading…")}</p>}
         {data && (
           <>
+            {data.members.length === 0 ? <EmptyState>{t("This organizer has no members yet.")}</EmptyState> : (
             <Card>
               <Table head={[t("Name"), t("E-mail"), t("Level"), t("Added"),
                             <span key="a" className="sr-only">{t("Actions")}</span>]}>
@@ -180,6 +184,7 @@ export function Members() {
                 ))}
               </Table>
             </Card>
+            )}
             <section className="space-y-2">
               <h2 className="text-base font-semibold">{t("Open invitations")}</h2>
               {data.invitations.length === 0
@@ -215,7 +220,7 @@ export function Members() {
         )}
       </div>
       {data && dialog === "add" && (
-        <AddMemberDialog org={org} myRole={data.my_role} excludeIds={data.members.map((m) => m.user_id)}
+        <AddMemberDialog org={org} myRole={myRole ?? data.my_role} excludeIds={data.members.map((m) => m.user_id)}
                          onClose={() => setDialog(null)}
                          onSaved={(name) => {
                            setDialog(null);
@@ -224,7 +229,7 @@ export function Members() {
                          }} />
       )}
       {data && dialog === "invite" && (
-        <InviteDialog org={org} myRole={data.my_role}
+        <InviteDialog org={org} myRole={myRole ?? data.my_role}
                       onClose={() => setDialog(null)}
                       onSaved={(email) => {
                         setDialog(null);

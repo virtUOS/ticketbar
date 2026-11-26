@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MemberRole } from "../api/types";
-import { canRemove, orgLanding, roleOptions } from "./members";
+import { canRemove, effectiveRole, orgLanding, roleOptions } from "./members";
 
 describe("roleOptions", () => {
   it.each<[MemberRole, "add" | "invite", MemberRole[]]>([
@@ -43,5 +43,17 @@ describe("orgLanding", () => {
   it("encodes the slug", () => {
     expect(orgLanding("a b/c", "admin")).toBe("/einrichtung/a%20b%2Fc/orte");
     expect(orgLanding("a b/c", "member")).toBe("/einrichtung/a%20b%2Fc/mitglieder");
+  });
+});
+
+describe("effectiveRole", () => {
+  it("is the own level for everyone but system admins", () => {
+    expect(effectiveRole("member", false)).toBe("member");
+    expect(effectiveRole("editor", false)).toBe("editor");
+    expect(effectiveRole("admin", false)).toBe("admin");
+  });
+  it("is admin for system admins, also with a lower membership", () => {
+    expect(effectiveRole("member", true)).toBe("admin");
+    expect(effectiveRole("editor", true)).toBe("admin");
   });
 });

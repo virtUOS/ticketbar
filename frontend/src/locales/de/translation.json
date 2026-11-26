@@ -548,5 +548,6 @@
   "You will no longer be an admin of this organizer.": "Sie sind dann keine Admin-Person dieses Veranstalters mehr.",
   "by {{name}} on {{date}}": "von {{name}} am {{date}}",
   "on {{date}}": "am {{date}}",
-  "{{name}} has been added.": "{{name}} wurde hinzugefügt."
+  "{{name}} has been added.": "{{name}} wurde hinzugefügt.",
+  "This organizer has no members yet.": "Dieser Veranstalter hat noch keine Mitglieder."
 }
