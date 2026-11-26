@@ -26,9 +26,13 @@ docker compose exec backend python manage.py test
 ## Rollen
 
 - **Systemadmin:** Mitglied der IdP-Gruppe (Entwicklung: `ticketbar-admins`); legt
-  Veranstalter an und bestimmt deren Veranstalter-Admins.
-- **Veranstalter-Admin:** pflegt Orte, Gruppenfreigaben und weitere Admins seines
-  Veranstalters und sieht alle seine Veranstaltungen.
+  Veranstalter an und bestimmt deren Admins.
+- **Mitglied einer Einrichtung** (Veranstalter) mit drei Stufen:
+  - **Admin:** pflegt Orte, Gruppenfreigaben und Mitglieder (auch Stufen ändern) und
+    sieht alle Veranstaltungen der Einrichtung.
+  - **Redaktion:** darf Mitglieder hinzufügen oder einladen, aber nur als Mitglied.
+  - **Mitglied:** sieht die Einrichtung (Mitgliederliste mit maskierten Adressen) und
+    legt Veranstaltungen an; sieht nur Veranstaltungen, in deren Team es ist.
 - **Gruppenfreigabe:** Mitglieder einer IdP-Gruppe (oder `*` für alle Uni-Angehörigen)
   dürfen für den Veranstalter Veranstaltungen anlegen.
 - **Team:** Wer eine Veranstaltung angelegt hat oder per Einladungslink beigetreten ist,
@@ -37,8 +41,8 @@ docker compose exec backend python manage.py test
 ## Erste Veranstaltung
 
 1. Als Systemadmin unter „Veranstalter“ einen Veranstalter anlegen und einen
-   Veranstalter-Admin eintragen.
-2. Der Veranstalter-Admin legt unter „Einrichtung“ einen Ort und die Gruppenfreigaben fest.
+   Admin eintragen.
+2. Der Admin legt unter „Einrichtung“ einen Ort und die Gruppenfreigaben fest.
 3. Ein freigegebener Benutzer wählt „Veranstaltungen“ → „Neu“, füllt Titel, Tage, Ort und
    Kontingente aus und veröffentlicht die Veranstaltung.
 4. Weitere Teammitglieder lädt man unter „Team“ per Link ein; der Link führt auf
@@ -109,12 +113,26 @@ Caddy-Variablen (`PUBLIC_BASE_URL`, `ACME_EMAIL`) in
 [docs/deployment.md](docs/deployment.md). Die Seiten laden keine externen
 Schriften oder Skripte und setzen keine Tracker.
 
+## Mitglieder einer Einrichtung
+
+Die Seite „Mitglieder“ (`/einrichtung/<slug>/mitglieder`, früher `/admins`, leitet
+um) ist für Nicht-Admins unter „Meine Einrichtungen“ erreichbar. Wer bereits ein
+Konto hat, wird direkt hinzugefügt, alle anderen per Mail eingeladen: Die Einladung
+gilt 14 Tage, je Adresse gibt es nur eine offene. Nicht-Admins fügen nur als
+Mitglied hinzu und erneuern nur Einladungen auf Mitglieds-Stufe; Admins können
+nicht per Einladung ernannt werden, sondern nur durch Stufenänderung. Die letzte
+Admin-Person ist geschützt (kein Entfernen, kein Austreten). Angenommen wird über
+`/einladung/<token>` (nur per POST), ohne Herabstufung bestehender Stufen.
+Angenommene und abgelaufene Einladungen samt ihren Mails löscht der Schritt
+`organizer_invitations` von `manage.py tick` nach 30 Tagen. Frühere Veranstalter-Admins
+wurden per Migration zu Admin-Mitgliedern; Gruppenfreigaben bleiben unverändert.
+
 ## Datenschutz / Löschfristen
 
 Personendaten einer Veranstaltung (Anmeldungen samt Verlauf und Mails,
 Team-Einladungen, E-Mail-Adressen an Einladungscodes) werden
 `retention_days` Tage nach Veranstaltungsende gelöscht. Die Frist
-(Standard 180, erlaubt 30 bis 3650) pflegen die Veranstalter-Admins am
+(Standard 180, erlaubt 30 bis 3650) pflegen die Admins am
 Veranstalter. Vor dem Löschen schreibt `registrations/retention.py` einen
 anonymen Zahlen-Snapshot (`EventStats`); den Lauf übernimmt der Schritt
 `retention` von `manage.py tick`. Die Teilnehmerliste zeigt danach einen

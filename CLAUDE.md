@@ -47,7 +47,7 @@ docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJ
 - Anmeldung zu kostenlosen Veranstaltungen; erst für das House of Innovation (HOI), später für KM.
 - Spec: `docs/superpowers/specs/2026-11-24-ticketbar-design.md`; Pläne in `docs/superpowers/plans/`.
 - Ports (Entwicklung): Frontend 5181, Backend 8009, Keycloak 8088, Postgres 5440.
-- Apps: `organizers` (Veranstalter, Gruppenfreigaben), `venues` (Orte), `events` (Veranstaltung,
+- Apps: `organizers` (Mitglieder, Einladungen, Gruppenfreigaben), `venues` (Orte), `events` (Veranstaltung,
   Kontingente, Fragen, Team, Einladungscodes), `registrations` (Anmeldung, Verlauf, Services;
   reiner Platzvergabe-Kern in `registrations/engine/`, ohne Django-Import), `mailing` (idempotente
   Mails, ICS); `manage` (Verwaltungs-API `/api/manage/`: Views, Serializer, Exporte, Fehlercodes
