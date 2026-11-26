@@ -488,7 +488,15 @@ class RoleAndRemoveTests(MembersSetup):
             self.assertEqual(resp.status_code, 403)
         resp = self.as_user(self.editor).delete(self.member_url(self.member))
         self.assertEqual(resp.status_code, 403)
+        # Group grant only: 403; admin of another organizer: 404.
+        for user, status in ((self.creator, 403), (self.km_admin, 404)):
+            client = self.as_user(user)
+            resp = client.delete(self.member_url(self.member))
+            self.assertEqual(resp.status_code, status)
+            resp = client.patch(self.member_url(self.member), {"role": "editor"}, format="json")
+            self.assertEqual(resp.status_code, status)
         self.assertEqual(Membership.objects.filter(organizer=self.hoi).count(), 3)
+        self.assertEqual(Membership.objects.get(user=self.member).role, "member")
         # Admins remove anyone; unknown members are 404.
         resp = self.as_user(self.admin).delete(self.member_url(self.member))
         self.assertEqual(resp.status_code, 204)
