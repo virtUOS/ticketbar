@@ -13,7 +13,7 @@ from django.db.models import Count, DurationField, ExpressionWrapper, F, Q, Sum
 from django.utils import timezone
 
 from events.models import Event, EventStats, InviteCode, TeamInvitation
-from mailing.models import SentMail
+from mailing.send import delete_mails
 from registrations.models import Registration, TimelineEntry
 
 logger = logging.getLogger(__name__)
@@ -61,14 +61,6 @@ def _snapshot(event, now):
     return stats
 
 
-def _delete_mails(prefix, pks):
-    """Delete ``<prefix>:<pk>`` and ``<prefix>:<pk>:<n>`` mails (exact pk match)."""
-    for pk in pks:
-        SentMail.objects.filter(
-            Q(key=f"{prefix}:{pk}") | Q(key__startswith=f"{prefix}:{pk}:")
-        ).delete()
-
-
 def purge_event(event, *, now):
     """Write the snapshot, then delete the event's personal data. Idempotent:
     an already purged event keeps its first snapshot."""
@@ -85,8 +77,8 @@ def purge_event(event, *, now):
         invitation_ids = list(
             TeamInvitation.objects.filter(event=event).values_list("pk", flat=True)
         )
-        _delete_mails("invite-code", code_ids)
-        _delete_mails("team-invite", invitation_ids)
+        delete_mails("invite-code", code_ids)
+        delete_mails("team-invite", invitation_ids)
         # Cascades to timeline entries and sent mails.
         Registration.objects.filter(event=event).delete()
         TeamInvitation.objects.filter(event=event).delete()

@@ -191,6 +191,20 @@ class ManageEventTests(TestCase):
         self.assertFalse(can_manage_event(u, self.ev))
         self.assertEqual(list(managed_events(u)), [])
 
+    def test_admin_of_organizer_grants_others_nothing(self):
+        # Both memberships join the same organizer: B's admin row must never
+        # lend A (member/editor, not on the team) any admin right.
+        b = make_user()
+        Membership.objects.create(organizer=self.hoi, user=b, role="admin")
+        for role in ("member", "editor"):
+            with self.subTest(role=role):
+                a = make_user()
+                Membership.objects.create(organizer=self.hoi, user=a, role=role)
+                self.assertEqual(list(admin_organizers(a)), [])
+                self.assertEqual(list(managed_events(a)), [])
+                self.assertFalse(can_manage_event(a, self.ev))
+        self.assertTrue(can_manage_event(b, self.ev))
+
     def test_admin_membership_manages_all_events(self):
         u = make_user()
         Membership.objects.create(organizer=self.hoi, user=u, role="admin")

@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-from django.contrib.auth import get_user_model
-
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
 from organizers.models import GroupGrant, Membership, Organizer
@@ -132,73 +130,6 @@ class OrganizerDetailTests(OrganizerSetup):
         resp = self.as_user(self.sysadmin).delete("/api/manage/organizers/km/")
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "organizer_in_use"})
-
-
-class AdminsTests(OrganizerSetup):
-    url = "/api/manage/organizers/hoi/admins/"
-
-    def test_list_only_for_admins(self):
-        resp = self.as_user(self.hoi_admin).get(self.url)
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(
-            resp.json(),
-            [{"user_id": self.hoi_admin.pk, "name": "Hanna Admin", "email": ""}],
-        )
-        self.assertEqual(self.as_user(self.creator).get(self.url).status_code, 403)
-        self.assertEqual(self.as_user(self.km_admin).get(self.url).status_code, 404)
-        self.assertEqual(self.as_user(None).get(self.url).status_code, 403)
-
-    def test_add_admin(self):
-        resp = self.as_user(self.hoi_admin).post(
-            self.url, {"user_id": self.nobody.pk}, format="json"
-        )
-        self.assertEqual(resp.status_code, 201)
-        self.assertTrue(
-            Membership.objects.filter(role="admin", organizer=self.hoi, user=self.nobody).exists()
-        )
-        # Again: duplicate.
-        resp = self.client.post(self.url, {"user_id": self.nobody.pk}, format="json")
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"user_id": ["duplicate"]}})
-
-    def test_add_admin_requires_known_oidc_user(self):
-        local = get_user_model().objects.create(username="lokal")  # no subject
-        client = self.as_user(self.hoi_admin)
-        for user_id in (local.pk, 999999):
-            resp = client.post(self.url, {"user_id": user_id}, format="json")
-            self.assertEqual(resp.status_code, 400)
-            self.assertEqual(resp.json()["code"], "invalid")
-            self.assertIn("user_id", resp.json()["fields"])
-
-    def test_add_admin_rights(self):
-        data = {"user_id": self.nobody.pk}
-        self.assertEqual(self.as_user(self.creator).post(self.url, data, format="json").status_code, 403)
-        self.assertEqual(self.as_user(self.km_admin).post(self.url, data, format="json").status_code, 404)
-
-    def test_remove_admin(self):
-        Membership.objects.create(organizer=self.hoi, user=self.nobody, role="admin")
-        resp = self.as_user(self.hoi_admin).delete(f"{self.url}{self.nobody.pk}/")
-        self.assertEqual(resp.status_code, 204)
-        self.assertFalse(
-            Membership.objects.filter(role="admin", organizer=self.hoi, user=self.nobody).exists()
-        )
-        resp = self.client.delete(f"{self.url}{self.nobody.pk}/")
-        self.assertEqual(resp.status_code, 404)
-
-    def test_cannot_remove_last_admin(self):
-        resp = self.as_user(self.hoi_admin).delete(f"{self.url}{self.hoi_admin.pk}/")
-        self.assertEqual(resp.status_code, 409)
-        self.assertEqual(resp.json(), {"code": "last_admin"})
-        self.assertTrue(Membership.objects.filter(role="admin", organizer=self.hoi).exists())
-        # The system admin may.
-        resp = self.as_user(self.sysadmin).delete(f"{self.url}{self.hoi_admin.pk}/")
-        self.assertEqual(resp.status_code, 204)
-        self.assertFalse(Membership.objects.filter(role="admin", organizer=self.hoi).exists())
-
-    def test_remove_rights(self):
-        url = f"{self.url}{self.hoi_admin.pk}/"
-        self.assertEqual(self.as_user(self.creator).delete(url).status_code, 403)
-        self.assertEqual(self.as_user(self.km_admin).delete(url).status_code, 404)
 
 
 class GrantsTests(OrganizerSetup):

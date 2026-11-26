@@ -17,11 +17,15 @@ from manage.views.events import (
     QuotaDetailView,
     QuotaListView,
 )
+from manage.views.members import (
+    MemberDetailView,
+    MemberInvitationResendView,
+    MemberInvitationView,
+    MemberListView,
+)
 from manage.views.organizers import (
     GroupGrantDetailView,
     GroupGrantListView,
-    OrganizerAdminDetailView,
-    OrganizerAdminListView,
     OrganizerDetailView,
     OrganizerListView,
 )
@@ -48,8 +52,13 @@ app_name = "manage"
 urlpatterns = [
     path("organizers/", OrganizerListView.as_view()),
     path("organizers/<slug:slug>/", OrganizerDetailView.as_view()),
-    path("organizers/<slug:slug>/admins/", OrganizerAdminListView.as_view()),
-    path("organizers/<slug:slug>/admins/<int:user_id>/", OrganizerAdminDetailView.as_view()),
+    path("organizers/<slug:slug>/members/", MemberListView.as_view()),
+    path("organizers/<slug:slug>/members/<int:user_id>/", MemberDetailView.as_view()),
+    path("organizers/<slug:slug>/invitations/<int:iid>/", MemberInvitationView.as_view()),
+    path(
+        "organizers/<slug:slug>/invitations/<int:iid>/resend/",
+        MemberInvitationResendView.as_view(),
+    ),
     path("organizers/<slug:slug>/grants/", GroupGrantListView.as_view()),
     path("organizers/<slug:slug>/grants/<int:pk>/", GroupGrantDetailView.as_view()),
     path("venues/", VenueListView.as_view()),

@@ -39,8 +39,10 @@ def _open_invitations(event, at):
     return event.team_invitations.filter(accepted_at__isnull=True, expires_at__gt=at)
 
 
-def _parse_body(data):
-    """``(user, None)`` or ``(None, email)``; 400 ``invalid`` otherwise."""
+def parse_user_or_email(data):
+    """``(user, None)`` or ``(None, email)``; 400 ``invalid`` otherwise.
+
+    Shared by event teams and organizer members."""
     has_user = "user_id" in data
     has_email = "email" in data
     if has_user == has_email:
@@ -80,7 +82,7 @@ class TeamView(ManageAPIView):
 
     def post(self, request, pk):
         event = get_writable_event(request.user, pk)
-        user, email = _parse_body(request.data)
+        user, email = parse_user_or_email(request.data)
         if user is not None:
             return self._add_member(request.user, event, user)
         return self._invite(request.user, event, email)

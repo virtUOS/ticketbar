@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-"""Serializers for organizers, their admins and group grants."""
+"""Serializers for organizers and their group grants; helpers for user entries."""
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
@@ -50,33 +50,27 @@ def normalize_group(value):
 
 
 class OrganizerSerializer(serializers.ModelSerializer):
-    """``context["admin_ids"]``: pks of the organizers the user administers."""
+    """``context["admin_ids"]``: pks of the organizers the user administers;
+    ``context["roles"]``: ``{pk: role}`` of the user's level in each organizer."""
 
     is_admin = serializers.SerializerMethodField()
+    role = serializers.SerializerMethodField()
 
     class Meta:
         model = Organizer
-        fields = ["id", "slug", "name", "contact_email", "consent_label", "retention_days", "is_admin"]
+        fields = ["id", "slug", "name", "contact_email", "consent_label", "retention_days", "is_admin", "role"]
 
     def get_is_admin(self, organizer):
         return organizer.pk in self.context.get("admin_ids", ())
+
+    def get_role(self, organizer):
+        return self.context.get("roles", {}).get(organizer.pk)
 
 
 class OrganizerUpdateSerializer(OrganizerSerializer):
     class Meta(OrganizerSerializer.Meta):
         # The slug is part of every management URL; it is fixed after creation.
         read_only_fields = ["slug"]
-
-
-class AdminAddSerializer(serializers.Serializer):
-    """``context["organizer"]``: the organizer to add the admin to."""
-
-    user_id = serializers.PrimaryKeyRelatedField(queryset=oidc_users())
-
-    def validate_user_id(self, user):
-        if self.context["organizer"].memberships.filter(user=user, role="admin").exists():
-            raise serializers.ValidationError("Already an admin.", code="duplicate")
-        return user
 
 
 class GroupGrantSerializer(serializers.ModelSerializer):
