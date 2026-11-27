@@ -19,6 +19,10 @@ import type {
   InviteCode,
   InviteCodeInput,
   MemberRole,
+  MessageDetail,
+  MessageEntry,
+  MessageInput,
+  MessageList,
   MembersPage,
   Organizer,
   OrganizerInvitation,
@@ -201,3 +205,12 @@ export const bulkRegistrations = (eventId: number, action: BulkAction, ids: numb
 /** The file and its Content-Disposition header (for the file name). */
 export const exportRegistrations = (eventId: number, format: "csv" | "xlsx", lang?: string) =>
   downloadFile(`${BASE}/events/${eventId}/export.${format}${query({ lang })}`);
+
+// --- Messages to participants -----------------------------------------------------
+
+export const listMessages = (eventId: number) =>
+  request<MessageList>(`${BASE}/events/${eventId}/messages/`);
+export const getMessage = (eventId: number, id: number) =>
+  request<MessageDetail>(`${BASE}/events/${eventId}/messages/${id}/`);
+export const sendMessage = (eventId: number, input: MessageInput) =>
+  request<{ message: MessageEntry; skipped: number }>(`${BASE}/events/${eventId}/messages/`, json("POST", input));

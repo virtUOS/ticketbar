@@ -16,7 +16,7 @@ from registrations.queries import usage_of
 from venues.models import Venue
 
 LANGS = settings.MODELTRANSLATION_LANGUAGES
-REQUIRED_TRANSLATIONS = {"title_de", "label_de"}
+REQUIRED_TRANSLATIONS = {"title_de", "label_de", "subject_de", "body_de"}
 
 
 def _columns(translated):

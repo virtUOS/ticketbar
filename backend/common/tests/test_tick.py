@@ -28,6 +28,7 @@ class TickTests(TestCase):
             "release_quotas",
             "expire_unverified",
             "promote",
+            "messages",
             "catch_up",
             "retention",
             "organizer_invitations",

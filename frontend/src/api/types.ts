@@ -343,3 +343,50 @@ export interface Page<T> {
 export interface BulkResults<R extends string = string> {
   results: Record<string, R>;
 }
+
+// --- Messages to participants ------------------------------------------------------
+
+export type MessageStatus = "confirmed" | "pending" | "waitlisted";
+export type MessageCounts = Record<MessageStatus, number>;
+export type MessageAudience = "statuses" | "selected";
+
+export interface MessageEntry {
+  id: number;
+  created_at: string;
+  subject_de: string;
+  audience: MessageAudience;
+  statuses: MessageStatus[];
+  recipient_count: number;
+  sent_count: number;
+  open_count: number;
+  author_name: string | null;
+}
+
+export interface MessageRecipient {
+  registration_id: number;
+  name: string;
+  status: RegistrationStatus;
+  delivery: "mailed" | "pending" | "not_sent";
+}
+
+export interface MessageDetail extends MessageEntry {
+  subject_en: string;
+  body_de: string;
+  body_en: string;
+  recipients: MessageRecipient[];
+}
+
+export interface MessageList {
+  counts: MessageCounts;
+  messages: MessageEntry[];
+}
+
+export interface MessageInput {
+  subject_de: string;
+  body_de: string;
+  subject_en?: string;
+  body_en?: string;
+  audience: MessageAudience;
+  statuses?: MessageStatus[];
+  ids?: number[];
+}

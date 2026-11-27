@@ -32,7 +32,8 @@ from registrations.engine.status import (
     REJECTED,
     WAITLISTED,
 )
-from registrations.models import TimelineEntry
+from registrations.messages import visible_messages
+from registrations.models import Message, TimelineEntry
 from registrations.queries import waitlist_position
 
 __all__ = [
@@ -40,6 +41,7 @@ __all__ = [
     "manage_url",
     "on_timeline",
     "on_timeline_id",
+    "send_messages",
     "status_label",
     "status_line",
 ]
@@ -50,6 +52,9 @@ Kind = TimelineEntry.Kind
 VERIFY = "verify"
 EVENT_CANCELLED = "event_cancelled"
 EVENT_CHANGED = "event_changed"
+MESSAGE = "message"
+# Templates that point to the team's notes (see _messages_hint.txt).
+HINT_TEMPLATES = (CONFIRMED, PENDING, WAITLISTED)
 
 # Mail for a registration's current status (after "registered"/"verified").
 STATUS_TEMPLATES = {CONFIRMED: CONFIRMED, PENDING: PENDING, WAITLISTED: WAITLISTED}
@@ -176,6 +181,9 @@ def choose_template(entry):
     if entry.kind == Kind.EVENT_CHANGED:
         # Waitlisted/cancelled/rejected at send time: the change is moot.
         return EVENT_CHANGED if registration.status in (CONFIRMED, PENDING) else None
+    if entry.kind == Kind.MESSAGE:
+        # Cancelled/rejected at send time: the message no longer applies.
+        return MESSAGE if registration.status in ACTIVE else None
     return None  # expired, note
 
 
@@ -199,6 +207,12 @@ def mail_days(event):
     return days
 
 
+def _message_texts(entry, language):
+    """(subject, body) of a message entry, or None if the message is gone."""
+    message = Message.objects.filter(pk=entry.data.get("message_id")).first()
+    return message.text(language) if message else None
+
+
 def on_timeline(entry):
     """Send the mail for ``entry`` (at most once per entry)."""
     template = choose_template(entry)
@@ -207,6 +221,11 @@ def on_timeline(entry):
     registration = entry.registration
     event = registration.event
     contact = event.effective_contact_email()
+    message_texts = None
+    if template == MESSAGE:
+        message_texts = _message_texts(entry, registration.language)
+        if message_texts is None:
+            return None
     with translation.override(registration.language):
         context = {
             "name": registration.name,
@@ -223,8 +242,18 @@ def on_timeline(entry):
             "contact_email": contact,
             "changes": _change_labels(entry),
         }
+        if template in HINT_TEMPLATES:
+            context["has_messages"] = visible_messages(registration).exists()
+        if message_texts is not None:
+            context["message_body"] = message_texts[1]
         body = _tidy(render_to_string(f"mailing/{template}.txt", context))
-        subject = _subject(template, event.title)
+        if message_texts is not None:
+            subject = f"{event.title}: {message_texts[0]}"
+            limit = SentMail._meta.get_field("subject").max_length
+            if len(subject) > limit:
+                subject = subject[: limit - 1] + "…"
+        else:
+            subject = _subject(template, event.title)
         attachments = []
         if _with_ics(template, entry):
             attachments.append(
@@ -284,14 +313,46 @@ def catch_up(days=3):
     )
     entry_ids = list(
         TimelineEntry.objects.filter(created_at__gte=since)
-        .exclude(kind__in=SILENT_KINDS)
+        .exclude(kind__in=SILENT_KINDS + (Kind.MESSAGE,))
         .exclude(Exists(mailed))
         .order_by("created_at", "id")
         .values_list("pk", flat=True)
     )
+    return _send_entries(entry_ids)
+
+
+def _send_entries(entry_ids):
     sent = 0
     for entry_id in entry_ids:
         row = on_timeline_id(entry_id)
         if row is not None and row.sent_at is not None:
             sent += 1
     return sent
+
+
+def send_messages(days=30, limit=500):
+    """Mail the participants' message entries that have no SentMail yet.
+
+    Messages are only written as timeline entries (see
+    ``registrations.messages.send_message``); this background step delivers
+    them, oldest first, at most ``limit`` per run. Entries that send nothing
+    (registration no longer active, message deleted) are only skipped.
+    Returns the number of mails sent now.
+    """
+    since = timezone.now() - timedelta(days=days)
+    mailed = SentMail.objects.filter(
+        key=Concat(Value("tl:"), Cast(OuterRef("pk"), CharField()))
+    )
+    entry_ids = list(
+        TimelineEntry.objects.filter(
+            kind=Kind.MESSAGE,
+            created_at__gte=since,
+            # Mirrors choose_template: entries of inactive registrations never
+            # get a SentMail and must not occupy the limited slots.
+            registration__status__in=ACTIVE,
+        )
+        .exclude(Exists(mailed))
+        .order_by("created_at", "id")
+        .values_list("pk", flat=True)[:limit]
+    )
+    return _send_entries(entry_ids)

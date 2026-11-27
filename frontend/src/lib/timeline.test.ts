@@ -79,4 +79,11 @@ describe("describeTimeline", () => {
       .toBe("Status changed: ? → weird");
     expect(describeTimeline(entry("note", { text: 5 }), tEn).note).toBe("");
   });
+
+  it("message shows the subject", () => {
+    expect(describeTimeline(entry("message", { message_id: 1, subject: "Laptop" }), tEn))
+      .toEqual({ title: "Message", details: ["Laptop"], note: null });
+    expect(describeTimeline(entry("message", { message_id: 1, subject: "Laptop" }), tDe).title).toBe("Mitteilung");
+    expect(describeTimeline(entry("message", { message_id: 1 }), tEn).details).toEqual([]);
+  });
 });

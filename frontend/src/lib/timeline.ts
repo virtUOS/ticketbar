@@ -64,6 +64,9 @@ export function describeTimeline(entry: TimelineEntry, t: Translate): TimelineTe
     }
     case "note":
       return { title: t("Note"), details, note: typeof data.text === "string" ? data.text : "" };
+    case "message":
+      if (typeof data.subject === "string" && data.subject) details.push(data.subject);
+      return result(t("Message"));
     default:
       return result(entry.kind);
   }

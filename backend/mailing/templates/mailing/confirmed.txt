@@ -3,4 +3,6 @@
 {% blocktranslate %}your registration is confirmed. We look forward to seeing you! The attached calendar entry adds the event to your calendar.{% endblocktranslate %}
 
 {% include "mailing/_details.txt" %}
-{% include "mailing/_footer.txt" %}{% endautoescape %}
+{% if has_messages %}{% include "mailing/_messages_hint.txt" %}
+
+{% endif %}{% include "mailing/_footer.txt" %}{% endautoescape %}

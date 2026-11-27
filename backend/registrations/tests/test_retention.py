@@ -15,7 +15,7 @@ from mailing.models import SentMail
 from manage.tests.base import ManageTestCase
 from organizers.models import Membership
 from registrations import retention
-from registrations.models import Registration, TimelineEntry
+from registrations.models import Message, Registration, TimelineEntry
 
 
 def ended_event(days_ago, **org):
@@ -97,6 +97,13 @@ class PurgeTests(TestCase):
         self.event.refresh_from_db()
         self.assertEqual(self.event.personal_data_deleted_at, self.now)
         self.assertEqual(self.event.stats, stats)
+
+    def test_purge_deletes_messages(self):
+        other = make_event()
+        Message.objects.create(event=self.event, subject_de="S", body_de="B", audience="statuses")
+        keep = Message.objects.create(event=other, subject_de="S", body_de="B", audience="statuses")
+        retention.purge_event(self.event, now=self.now)
+        self.assertEqual(list(Message.objects.all()), [keep])
 
     def test_purge_is_idempotent(self):
         first = retention.purge_event(self.event, now=self.now)

@@ -22,6 +22,7 @@ const base: MyRegistration = {
   companion_names: "",
   answers: [],
   language: "de",
+  messages: [],
   event: {
     slug: "hoi-1",
     title: "Opening",

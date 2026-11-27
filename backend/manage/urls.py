@@ -23,6 +23,7 @@ from manage.views.members import (
     MemberInvitationView,
     MemberListView,
 )
+from manage.views.messages import MessageDetailView, MessageListView
 from manage.views.organizers import (
     GroupGrantDetailView,
     GroupGrantListView,
@@ -81,6 +82,8 @@ urlpatterns = [
     path("events/<int:pk>/codes/", CodeListView.as_view()),
     path("events/<int:pk>/codes/send/", CodeSendView.as_view()),
     path("events/<int:pk>/codes/<int:cid>/", CodeDetailView.as_view()),
+    path("events/<int:pk>/messages/", MessageListView.as_view()),
+    path("events/<int:pk>/messages/<int:mid>/", MessageDetailView.as_view()),
     path("events/<int:pk>/team/", TeamView.as_view()),
     path("events/<int:pk>/team/<int:user_id>/", TeamMemberView.as_view()),
     path("events/<int:pk>/team/invitations/<int:iid>/", TeamInvitationView.as_view()),
