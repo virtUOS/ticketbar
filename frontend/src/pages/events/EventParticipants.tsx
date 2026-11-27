@@ -11,6 +11,7 @@ import { ApiError } from "../../api/client";
 import { bulkRegistrations, exportRegistrations, listRegistrations } from "../../api/manage";
 import type { BulkAction, RegistrationFilter, RegistrationStatus } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
+import { SentNote, MessageForm, type SentResult } from "./EventMessages";
 import { ResultList } from "../../components/ResultList";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, EmptyState, ErrorNote, Field, PageIntro, Select, Table, TextInput } from "../../components/ui";
@@ -42,6 +43,8 @@ export function EventParticipants() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
+  const [composing, setComposing] = useState(false);
+  const [sent, setSent] = useState<SentResult | null>(null);
   const [results, setResults] = useState<{ title: string; rows: ResultRow[] } | null>(null);
 
   const setFilter = (patch: RegistrationFilter, replace = false) => {
@@ -190,6 +193,14 @@ export function EventParticipants() {
         </Field>
       </div>
       <ErrorNote error={showError ?? actionError} />
+      {sent && <SentNote result={sent} />}
+      {composing && (
+        <Card>
+          <MessageForm eventId={event.id} target={{ kind: "selected", ids: [...selected] }}
+                       onCancel={() => setComposing(false)}
+                       onSent={(result) => { setSent(result); setComposing(false); }} />
+        </Card>
+      )}
       {results && <ResultList title={results.title} rows={results.rows} onClose={() => setResults(null)} />}
       {!readOnly && selected.size > 0 && (
         <div role="toolbar" aria-label={t("Bulk actions")}
@@ -200,6 +211,9 @@ export function EventParticipants() {
               {t(BULK_LABELS[a])}
             </Button>
           ))}
+          <Button variant="secondary" disabled={busy || composing} onClick={() => { setSent(null); setComposing(true); }}>
+            {t("Message to selected")}
+          </Button>
           <Button variant="ghost" onClick={() => setSelected(new Set())}>{t("Clear selection")}</Button>
         </div>
       )}

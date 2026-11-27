@@ -20,7 +20,7 @@ from registrations.engine.status import (
     REJECTED,
     WAITLISTED,
 )
-from registrations.models import Registration, TimelineEntry
+from registrations.models import Message, Registration, TimelineEntry
 from registrations.queries import waitlist_position, waitlist_positions
 
 BASE = "/api/manage/events/"
@@ -176,6 +176,40 @@ class DetailTests(RegistrationSetup):
         self.assertEqual(data["timeline"][1]["data"], {"text": "Rollstuhl"})
         self.assertEqual(data["timeline"][1]["actor_name"], "Mia Muster")
         self.assertIsNone(data["timeline"][0]["actor_name"])
+
+    def test_detail_timeline_shows_message_subject(self):
+        r = add_registration(self.event, self.quota, CONFIRMED)
+        message = Message.objects.create(
+            event=self.event, subject_de="Laptop", subject_en="Laptop EN", body_de="x",
+            audience=Message.Audience.SELECTED,
+        )
+        TimelineEntry.objects.create(registration=r, kind="message", data={"message_id": message.pk})
+        TimelineEntry.objects.create(registration=r, kind="message", data={"message_id": 999999})
+        message.delete()
+        res = self.as_user(self.user).get(f"{self.url}{r.pk}/", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(res.status_code, 200, res.content)
+        entries = res.json()["timeline"]
+        self.assertEqual(entries[0]["data"]["subject"], "")
+        self.assertEqual(entries[1]["data"]["subject"], "")
+
+    def test_detail_timeline_message_subject_is_german_and_batched(self):
+        r = add_registration(self.event, self.quota, CONFIRMED)
+        ids = []
+        for i in range(3):
+            m = Message.objects.create(
+                event=self.event, subject_de=f"Betreff {i}", subject_en=f"Subject {i}", body_de="x",
+                audience=Message.Audience.SELECTED,
+            )
+            ids.append(m.pk)
+            TimelineEntry.objects.create(registration=r, kind="message", data={"message_id": m.pk})
+        client = self.as_user(self.user)
+        with CaptureQueriesContext(connection) as ctx:
+            res = client.get(f"{self.url}{r.pk}/", HTTP_ACCEPT_LANGUAGE="en")
+        subjects = [e["data"]["subject"] for e in res.json()["timeline"]]
+        self.assertEqual(subjects, ["Betreff 0", "Betreff 1", "Betreff 2"])
+        self.assertEqual(
+            sum(1 for q in ctx.captured_queries if "registrations_message" in q["sql"]), 1
+        )
 
     def test_detail_of_other_event_is_404(self):
         other = make_event(self.org)

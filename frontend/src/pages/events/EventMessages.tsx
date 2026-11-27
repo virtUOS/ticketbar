@@ -140,7 +140,9 @@ export function MessageForm({ eventId, target, onSent, onCancel }: {
     if (!canSend) return;
     const ok = await confirm({
       title: t("Send message?"),
-      body: t("The message goes to {{count}} people by e-mail and cannot be withdrawn.", { count }),
+      body: target.kind === "selected"
+        ? t("The message goes by e-mail to up to {{count}} selected people and cannot be withdrawn.", { count })
+        : t("The message goes to {{count}} people by e-mail and cannot be withdrawn.", { count }),
       confirmLabel: t("Send"),
       destructive: true,
     });
@@ -167,6 +169,9 @@ export function MessageForm({ eventId, target, onSent, onCancel }: {
   return (
     <form className="space-y-4" onSubmit={submit} noValidate>
       <ErrorNote error={error} shownFields={INLINE_FIELDS} />
+      {target.kind === "selected" && (
+        <p className="text-sm">{t("To: {{count}} selected people", { count })}</p>
+      )}
       {target.kind === "statuses" && (
         <fieldset>
           <legend className={labelClass}>{t("Recipients")}</legend>

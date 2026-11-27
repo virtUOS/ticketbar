@@ -150,7 +150,7 @@ function Registration({ registration: r, readOnly, mayNote, eventId, lang, onCha
       )}
       <Card>
         <h3 className="mb-3 text-base font-semibold">{t("History")}</h3>
-        <Timeline entries={r.timeline} lang={lang} />
+        <Timeline entries={r.timeline} lang={lang} eventId={eventId} />
         {mayNote && <NoteForm eventId={eventId} registrationId={r.id} onAdded={onChanged} />}
       </Card>
     </>
@@ -175,7 +175,7 @@ function answerText(value: unknown, t: (key: string) => string): string {
   return String(value);
 }
 
-function Timeline({ entries, lang }: { entries: TimelineEntry[]; lang: string }) {
+function Timeline({ entries, lang, eventId }: { entries: TimelineEntry[]; lang: string; eventId: number }) {
   const { t } = useTranslation();
   if (!entries.length) return <p className="text-sm text-slate-500">{t("No entries yet.")}</p>;
   return (
@@ -191,7 +191,16 @@ function Timeline({ entries, lang }: { entries: TimelineEntry[]; lang: string })
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="font-medium">
                 {d.title}
-                {d.details.length > 0 && <span className="font-normal text-slate-600 dark:text-slate-300"> ({d.details.join(", ")})</span>}
+                {entry.kind === "message" && typeof entry.data?.message_id === "number" && d.details.length > 0 ? (
+                  <span className="font-normal text-slate-600 dark:text-slate-300">
+                    {" ("}
+                    <Link to={`/veranstaltungen/${eventId}/mitteilungen/${entry.data.message_id}`}
+                          className="text-brand-800 underline-offset-2 hover:underline dark:text-brand-200">
+                      {d.details.join(", ")}
+                    </Link>
+                    {")"}
+                  </span>
+                ) : d.details.length > 0 && <span className="font-normal text-slate-600 dark:text-slate-300"> ({d.details.join(", ")})</span>}
               </span>
               <span className="text-xs text-slate-500">
                 <time dateTime={entry.created_at}>{formatDateTime(entry.created_at, lang)}</time>
