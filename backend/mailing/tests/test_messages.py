@@ -97,6 +97,16 @@ class MessageMailTests(TestCase):
         self.assertEqual(mail.outbox, [])
         self.assertTrue(TimelineEntry.objects.filter(kind="message").exists())
 
+    def test_long_subject_is_truncated(self):
+        self.event.title = "T" * 200
+        self.event.save()
+        reg(self.event, "a@x.de")
+        self.send(subject_de="S" * 200)
+        self.assertEqual(notify.send_messages(), 1)
+        (m,) = mail.outbox
+        self.assertLessEqual(len(m.subject), 300)
+        self.assertTrue(m.subject.endswith("…"))
+
     def test_missing_message_sends_nothing(self):
         reg(self.event, "a@x.de")
         message = self.send()

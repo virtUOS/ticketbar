@@ -250,6 +250,9 @@ def on_timeline(entry):
         body = _tidy(render_to_string(f"mailing/{template}.txt", context))
         if message_texts is not None:
             subject = f"{event.title}: {message_texts[0]}"
+            limit = SentMail._meta.get_field("subject").max_length
+            if len(subject) > limit:
+                subject = subject[: limit - 1] + "…"
         else:
             subject = _subject(template, event.title)
         attachments = []
