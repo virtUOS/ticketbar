@@ -13,6 +13,7 @@ import { RequireRole } from "./components/RequireRole";
 import { AcceptInvitation } from "./pages/AcceptInvitation";
 import { NotFound } from "./pages/ComingSoon";
 import { Organizers } from "./pages/admin/Organizers";
+import { QuestionTemplates } from "./pages/admin/QuestionTemplates";
 import { Groups } from "./pages/setup/Groups";
 import { Members } from "./pages/setup/Members";
 import { OrgLanding } from "./pages/setup/OrgLanding";
@@ -59,6 +60,7 @@ const router = createBrowserRouter([
       { path: "einrichtung/:org/mitglieder", element: <RequireRole role="orgMember"><Members /></RequireRole> },
       { path: "einrichtung/:org/admins", element: <Navigate to="../mitglieder" relative="path" replace /> },
       { path: "admin/veranstalter", element: <RequireRole role="systemAdmin"><Organizers /></RequireRole> },
+      { path: "admin/fragenvorlagen", element: <RequireRole role="systemAdmin"><QuestionTemplates /></RequireRole> },
       // Public: the invitation info needs no login; accepting does (that page asks for it).
       { path: "einladung/:token", element: <AcceptInvitation /> },
       { path: "*", element: <NotFound /> },

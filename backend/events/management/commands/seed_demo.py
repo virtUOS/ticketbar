@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.utils import timezone, translation
 
 from events import codes, schedule
-from events.models import Event, InviteCode, Question, Quota, TeamMember
+from events.models import Event, InviteCode, Question, QuestionTemplate, Quota, TeamMember
 from organizers.models import GroupGrant, Membership, Organizer
 from registrations import services
 from venues.models import Venue
@@ -150,8 +150,17 @@ class Command(BaseCommand):
         )
         self.stdout.write(f"Demo event (two days): /e/{sprint.slug}")
 
+        self._templates()
         self._memberships(organizer, event)
         self._registrations(event, vip)
+
+    def _templates(self):
+        """Placeholder question library (real content comes from the university experts)."""
+        for position, spec in enumerate(_TEMPLATES):
+            if QuestionTemplate.objects.filter(label_de=spec["label_de"]).exists():
+                continue
+            QuestionTemplate.objects.create(position=position, **spec)
+        self.stdout.write(f"Question templates: {QuestionTemplate.objects.count()}")
 
     def _memberships(self, organizer, event):
         """Roles for the Keycloak demo users (they exist after their first login)."""
@@ -199,6 +208,51 @@ class Command(BaseCommand):
             )
             services.verify(registration)
             self.stdout.write(f"Demo registration: {email} ({registration.status})")
+
+
+_DIETARY = [
+    ("vegetarisch", "vegetarian"), ("vegan", "vegan"), ("glutenfrei", "gluten-free"),
+    ("laktosefrei", "lactose-free"), ("halal", "halal"), ("koscher", "kosher"),
+]
+_ACCESS = [
+    ("Rollstuhlgerechter Zugang", "Wheelchair access"),
+    ("Gebärdensprachdolmetschung", "Sign language interpreting"),
+    ("Höranlage", "Hearing loop"),
+    ("Unterlagen in großer Schrift", "Large-print materials"),
+]
+_FACULTY = [(f"Fachbereich {i}", f"School {i}") for i in range(1, 11)] + [
+    ("Zentrale Einrichtung", "Central unit"), ("Extern", "External"),
+]
+_GROUPS = [
+    ("Studierende", "Students"), ("Promovierende", "Doctoral candidates"),
+    ("Wissenschaftliches Personal", "Academic staff"),
+    ("Technik und Verwaltung", "Technical and administrative staff"),
+    ("Extern", "External"),
+]
+
+
+def _template(label_de, label_en, kind, pairs, hint_de="", hint_en=""):
+    return {
+        "label_de": label_de, "label_en": label_en, "hint_de": hint_de, "hint_en": hint_en,
+        "kind": kind, "options": [de for de, _ in pairs], "options_en": [en for _, en in pairs],
+        "required": False,
+    }
+
+
+_TEMPLATES = [
+    _template(
+        "Ernährung", "Dietary requirements", QuestionTemplate.Kind.MULTI, _DIETARY,
+        "Wir fragen das nur für die Verpflegung dieser Veranstaltung. Die Angabe wird nach der Veranstaltung gelöscht.",
+        "We only ask this for the catering of this event. Your answer is deleted after the event.",
+    ),
+    _template(
+        "Barrierefreiheit", "Accessibility", QuestionTemplate.Kind.MULTI, _ACCESS,
+        "Damit wir die Veranstaltung für Sie zugänglich machen können. Die Angabe wird nach der Veranstaltung gelöscht.",
+        "So that we can make the event accessible for you. Your answer is deleted after the event.",
+    ),
+    _template("Fachbereich", "Faculty", QuestionTemplate.Kind.CHOICE, _FACULTY),
+    _template("Berufsgruppe", "Professional group", QuestionTemplate.Kind.CHOICE, _GROUPS),
+]
 
 
 def _next_weekday(day):
