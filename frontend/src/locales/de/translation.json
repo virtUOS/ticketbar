@@ -585,6 +585,8 @@
   "German": "Deutsch",
   "English": "Englisch",
   "No English version.": "Keine englische Fassung.",
-  "sent": "verschickt",
-  "not yet sent": "noch nicht verschickt"
+  "Delivery": "Versand",
+  "Mailed": "Verschickt",
+  "Pending": "Ausstehend",
+  "Not sent (registration no longer active)": "Nicht verschickt (Anmeldung nicht mehr aktiv)"
 }

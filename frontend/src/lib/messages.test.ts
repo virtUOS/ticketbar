@@ -41,12 +41,15 @@ describe("germanComplete", () => {
 
 describe("progressLabel", () => {
   it("shows progress while mails are outstanding", () => {
-    const label = progressLabel({ sent_count: 12, recipient_count: 23 }, tDe);
+    const label = progressLabel({ sent_count: 12, open_count: 11 }, tDe);
     expect(label).toContain("12");
     expect(label).toContain("23");
     expect(label).toBe("wird verschickt (12 von 23)");
   });
   it("is null when everything was sent", () => {
-    expect(progressLabel({ sent_count: 23, recipient_count: 23 }, tDe)).toBeNull();
+    expect(progressLabel({ sent_count: 23, open_count: 0 }, tDe)).toBeNull();
+  });
+  it("is null when recipients dropped out and nothing is open", () => {
+    expect(progressLabel({ sent_count: 1, open_count: 0 }, tDe)).toBeNull();
   });
 });

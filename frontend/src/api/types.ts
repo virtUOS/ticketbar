@@ -358,6 +358,7 @@ export interface MessageEntry {
   statuses: MessageStatus[];
   recipient_count: number;
   sent_count: number;
+  open_count: number;
   author_name: string | null;
 }
 
@@ -365,7 +366,7 @@ export interface MessageRecipient {
   registration_id: number;
   name: string;
   status: RegistrationStatus;
-  mailed: boolean;
+  delivery: "mailed" | "pending" | "not_sent";
 }
 
 export interface MessageDetail extends MessageEntry {

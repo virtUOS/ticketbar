@@ -91,7 +91,6 @@ def _subject(template, title):
         CANCELLED: _("Registration cancelled: %(title)s"),
         EVENT_CANCELLED: _("Event cancelled: %(title)s"),
         EVENT_CHANGED: _("Change: %(title)s"),
-        MESSAGE: "%(title)s",
     }
     return subjects[template] % {"title": title}
 
@@ -345,7 +344,13 @@ def send_messages(days=30, limit=500):
         key=Concat(Value("tl:"), Cast(OuterRef("pk"), CharField()))
     )
     entry_ids = list(
-        TimelineEntry.objects.filter(kind=Kind.MESSAGE, created_at__gte=since)
+        TimelineEntry.objects.filter(
+            kind=Kind.MESSAGE,
+            created_at__gte=since,
+            # Mirrors choose_template: entries of inactive registrations never
+            # get a SentMail and must not occupy the limited slots.
+            registration__status__in=ACTIVE,
+        )
         .exclude(Exists(mailed))
         .order_by("created_at", "id")
         .values_list("pk", flat=True)[:limit]

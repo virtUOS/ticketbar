@@ -90,12 +90,36 @@ def send_message(event, *, author, texts, audience, statuses=None, ids=None):
     return message, skipped
 
 
+def message_stats(message_ids):
+    """``{message_id: (sent_count, open_count)}`` in a constant number of queries.
+
+    ``sent_count``: mails actually sent. ``open_count``: entries without a sent
+    mail whose registration is still active (they will still be mailed).
+    """
+    message_ids = list(message_ids)
+    stats = {mid: [0, 0] for mid in message_ids}
+    if not message_ids:
+        return {}
+    rows = list(
+        TimelineEntry.objects.filter(
+            kind=TimelineEntry.Kind.MESSAGE, data__message_id__in=message_ids
+        ).values_list("pk", "data__message_id", "registration__status")
+    )
+    sent = set(
+        SentMail.objects.filter(
+            key__in=[f"tl:{pk}" for pk, _, _ in rows], sent_at__isnull=False
+        ).values_list("key", flat=True)
+    )
+    for pk, mid, reg_status in rows:
+        if mid not in stats:
+            continue
+        if f"tl:{pk}" in sent:
+            stats[mid][0] += 1
+        elif reg_status in st.ACTIVE:
+            stats[mid][1] += 1
+    return {mid: (s, o) for mid, (s, o) in stats.items()}
+
+
 def sent_count(message):
     """How many of the message's mails have actually been sent."""
-    keys = [
-        f"tl:{pk}"
-        for pk in TimelineEntry.objects.filter(
-            kind=TimelineEntry.Kind.MESSAGE, data__message_id=message.pk
-        ).values_list("pk", flat=True)
-    ]
-    return SentMail.objects.filter(key__in=keys, sent_at__isnull=False).count()
+    return message_stats([message.pk]).get(message.pk, (0, 0))[0]

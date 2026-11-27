@@ -11,7 +11,8 @@ from manage.errors import ApiError
 from manage.permissions import get_managed_event, get_writable_event
 from manage.serializers.messages import MessageInputSerializer, message_entry
 from manage.views.base import ManageAPIView
-from registrations.messages import MESSAGE_STATUSES, eligible_registrations
+from registrations.engine.status import ACTIVE
+from registrations.messages import MESSAGE_STATUSES, eligible_registrations, message_stats
 from registrations.messages import send_message as deliver
 from registrations.models import Message, Registration, TimelineEntry
 from registrations.services import RegistrationError
@@ -27,8 +28,16 @@ class MessageListView(ManageAPIView):
         counts = {s: 0 for s in MESSAGE_STATUSES}
         for r in eligible_registrations(event).values_list("status", flat=True):
             counts[r] += 1
+        messages = list(_messages(event))
+        stats = message_stats(m.pk for m in messages)
         return Response(
-            {"counts": counts, "messages": [message_entry(m) for m in _messages(event)]}
+            {
+                "counts": counts,
+                "messages": [
+                    message_entry(m, sent=stats[m.pk][0], open_count=stats[m.pk][1])
+                    for m in messages
+                ],
+            }
         )
 
     def post(self, request, pk):
@@ -50,7 +59,7 @@ class MessageListView(ManageAPIView):
                 raise ApiError("no_recipients", status=http.HTTP_409_CONFLICT) from exc
             raise
         return Response(
-            {"message": message_entry(message, sent=0), "skipped": skipped},
+            {"message": message_entry(message, sent=0, open_count=message.recipient_count), "skipped": skipped},
             status=http.HTTP_201_CREATED,
         )
 
@@ -73,16 +82,25 @@ class MessageDetailView(ManageAPIView):
             ).values_list("key", flat=True)
         )
         registrations = Registration.objects.filter(pk__in=entries).order_by("name", "id")
+        def delivery(r):
+            if f"tl:{entries[r.pk].pk}" in mailed:
+                return "mailed"
+            return "pending" if r.status in ACTIVE else "not_sent"
+
         recipients = [
             {
                 "registration_id": r.pk,
                 "name": r.name,
                 "status": r.status,
-                "mailed": f"tl:{entries[r.pk].pk}" in mailed,
+                "delivery": delivery(r),
             }
             for r in registrations
         ]
-        entry = message_entry(message, sent=sum(1 for r in recipients if r["mailed"]))
+        entry = message_entry(
+            message,
+            sent=sum(1 for r in recipients if r["delivery"] == "mailed"),
+            open_count=sum(1 for r in recipients if r["delivery"] == "pending"),
+        )
         entry.update(
             subject_en=message.subject_en or "",
             body_de=message.body_de or "",

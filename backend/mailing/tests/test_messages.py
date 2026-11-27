@@ -14,7 +14,6 @@ from registrations.models import Registration, TimelineEntry
 
 S = Registration.Status
 HINT_DE = "Das Team hat Hinweise zu dieser Veranstaltung"
-HINT_EN = "The team has posted notes about this event"
 
 
 def reg(event, email, language="de", status=S.CONFIRMED):
@@ -58,6 +57,8 @@ class MessageMailTests(TestCase):
         self.assertIn("Hello everyone", en.body)
         self.assertEqual(de.subject, f"{self.event.title}: Hallo")
         self.assertIn("Guten Tag zusammen", de.body)
+        self.assertIn("This message comes from the team of the event", en.body)
+        self.assertIn("Diese Mitteilung kommt vom Team der Veranstaltung", de.body)
         contact = self.event.effective_contact_email()
         for m in (en, de):
             self.assertEqual(m.reply_to, [contact])
@@ -89,6 +90,16 @@ class MessageMailTests(TestCase):
         self.assertEqual([m.to[0] for m in mail.outbox], ["b@x.de"])
         notify.send_messages()  # re-checks the skipped entry without error
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_inactive_entries_do_not_starve_active_ones(self):
+        gone = [reg(self.event, f"g{i}@x.de") for i in range(3)]
+        self.send()
+        for r in gone:
+            Registration.objects.filter(pk=r.pk).update(status=S.CANCELLED)
+        reg(self.event, "late@x.de")
+        self.send(subject_de="Spaeter")  # newer entries, mailed after the old ones
+        self.assertEqual(notify.send_messages(limit=2), 1)
+        self.assertEqual({m.to[0] for m in mail.outbox}, {"late@x.de"})
 
     def test_catch_up_skips_messages(self):
         reg(self.event, "a@x.de")

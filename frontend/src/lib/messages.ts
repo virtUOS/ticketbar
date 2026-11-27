@@ -33,11 +33,14 @@ export function germanComplete(form: Pick<MessageTexts, "subject_de" | "body_de"
   return form.subject_de.trim() !== "" && form.body_de.trim() !== "";
 }
 
-/** "Sending (12 of 23)" while mails are still going out, else null. */
+/** "Sending (12 of 23)" while mails are still going out (open_count > 0), else null. */
 export function progressLabel(
-  entry: Pick<MessageEntry, "sent_count" | "recipient_count">,
+  entry: Pick<MessageEntry, "sent_count" | "open_count">,
   t: Translate,
 ): string | null {
-  if (entry.sent_count >= entry.recipient_count) return null;
-  return t("Sending ({{sent}} of {{total}})", { sent: entry.sent_count, total: entry.recipient_count });
+  if (entry.open_count <= 0) return null;
+  return t("Sending ({{sent}} of {{total}})", {
+    sent: entry.sent_count,
+    total: entry.sent_count + entry.open_count,
+  });
 }

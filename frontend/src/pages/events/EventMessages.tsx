@@ -10,11 +10,11 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { TranslatableField } from "@basicbar/ui";
 import { getMessage, listMessages, sendMessage } from "../../api/manage";
-import type { MessageCounts, MessageEntry, MessageStatus } from "../../api/types";
+import type { MessageCounts, MessageEntry, MessageRecipient, MessageStatus } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, EmptyState, ErrorNote, PageHeader, PageIntro, Table } from "../../components/ui";
-import { errorFields, fieldError } from "../../lib/errors";
+import { errorFields, fieldError, type Translate } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import {
   MESSAGE_STATUSES, englishIncomplete, germanComplete, progressLabel, recipientTotal,
@@ -22,6 +22,12 @@ import {
 import { statusLabel } from "../../lib/status";
 import { useApi } from "../../lib/useApi";
 import { errorClass, labelClass, useEventContext } from "./EventEditor";
+
+function deliveryText(delivery: MessageRecipient["delivery"], t: Translate): string {
+  if (delivery === "mailed") return t("Mailed");
+  if (delivery === "pending") return t("Pending");
+  return t("Not sent (registration no longer active)");
+}
 
 const INLINE_FIELDS = ["subject_de", "subject_en", "body_de", "body_en"] as const;
 
@@ -80,7 +86,7 @@ export function EventMessages() {
                   </td>
                   <td className="px-3 py-2">{audienceText(m, t)}</td>
                   <td className="px-3 py-2">{m.recipient_count}</td>
-                  <td className="px-3 py-2">{m.author_name ?? "–"}</td>
+                  <td className="px-3 py-2">{m.author_name || "–"}</td>
                 </tr>
               );
             })}
@@ -257,7 +263,7 @@ export function MessageDetailPage() {
             </Card>
           </div>
           <Card className="p-0">
-            <Table head={[t("Name"), t("Status"), t("E-mail")]}>
+            <Table head={[t("Name"), t("Status"), t("Delivery")]}>
               {data.recipients.map((r) => (
                 <tr key={r.registration_id}>
                   <td className="px-3 py-2">
@@ -265,7 +271,7 @@ export function MessageDetailPage() {
                           className="text-brand-800 hover:underline dark:text-brand-200">{r.name}</Link>
                   </td>
                   <td className="px-3 py-2"><StatusBadge status={r.status} emailUnverified={false} waitlistPosition={null} /></td>
-                  <td className="px-3 py-2">{r.mailed ? t("sent") : t("not yet sent")}</td>
+                  <td className="px-3 py-2">{deliveryText(r.delivery, t)}</td>
                 </tr>
               ))}
             </Table>

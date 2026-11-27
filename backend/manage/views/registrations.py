@@ -17,6 +17,7 @@ from rest_framework.response import Response
 
 from common.pagination import StandardPagination
 from manage import exports
+from manage.constants import BULK_MAX
 from manage.permissions import get_managed_event, get_writable_event
 from manage.serializers.registrations import detail_entry, list_entry, timeline_entry
 from manage.views.base import ManageAPIView
@@ -25,7 +26,6 @@ from registrations.models import Registration
 from registrations.queries import waitlist_positions
 from registrations.services import RegistrationError
 
-BULK_MAX = 500
 EXPORT_DEFAULT_LANGUAGE = "de"
 XLSX_MIMETYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 

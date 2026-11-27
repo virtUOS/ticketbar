@@ -4,10 +4,10 @@
 """Serializers for messages to participants (input validation and list entries)."""
 from rest_framework import serializers
 
+from manage.constants import BULK_MAX
 from manage.serializers.events import TranslatedColumnsMixin
 from manage.serializers.organizers import display_name
-from manage.views.registrations import BULK_MAX
-from registrations.messages import MESSAGE_STATUSES, sent_count
+from registrations.messages import MESSAGE_STATUSES
 from registrations.models import Message
 
 AUDIENCES = (Message.Audience.STATUSES, Message.Audience.SELECTED)
@@ -60,6 +60,8 @@ class MessageInputSerializer(TranslatedColumnsMixin, serializers.Serializer):
                 or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
             ):
                 errors["ids"] = ["invalid"]
+        if not errors and audience == Message.Audience.STATUSES:
+            attrs["statuses"] = list(dict.fromkeys(attrs["statuses"]))
         if errors:
             raise serializers.ValidationError(
                 {k: [serializers.ErrorDetail(c, code=c) for c in v] for k, v in errors.items()}
@@ -75,7 +77,7 @@ class MessageInputSerializer(TranslatedColumnsMixin, serializers.Serializer):
         }
 
 
-def message_entry(message, *, sent=None):
+def message_entry(message, *, sent, open_count):
     return {
         "id": message.pk,
         "created_at": message.created_at,
@@ -83,6 +85,7 @@ def message_entry(message, *, sent=None):
         "audience": message.audience,
         "statuses": list(message.statuses),
         "recipient_count": message.recipient_count,
-        "sent_count": sent_count(message) if sent is None else sent,
+        "sent_count": sent,
+        "open_count": open_count,
         "author_name": display_name(message.author) if message.author else "",
     }

@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import now
 
 from events.models import Event, TeamMember
 from events.testing import make_event, make_organizer
+from mailing import notify
 from mailing.models import SentMail
 from manage.tests.base import ManageTestCase
 from manage.tests.test_registrations import add_registration
 from organizers.models import Membership
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
-from registrations.models import Message, TimelineEntry
+from registrations.models import Message, Registration, TimelineEntry
 
 BASE = "/api/manage/events/"
 
@@ -138,10 +141,44 @@ class MessageApiTests(ManageTestCase):
         self.assertEqual(data["body_en"], "Body")
         self.assertEqual(data["sent_count"], 1)
         self.assertEqual(
-            [(r["name"], r["status"], r["mailed"]) for r in data["recipients"]],
-            [("Anna", "confirmed", True), ("Berta", "confirmed", False)],
+            [(r["name"], r["status"], r["delivery"]) for r in data["recipients"]],
+            [("Anna", "confirmed", "mailed"), ("Berta", "confirmed", "pending")],
         )
+        self.assertEqual(data["open_count"], 1)
         self.assertEqual(data["recipients"][0]["registration_id"], anna.pk)
+
+    def test_cancelled_recipient_completes_progress(self):
+        add_registration(self.event, self.quota, CONFIRMED, name="Anna")
+        berta = add_registration(self.event, self.quota, CONFIRMED, name="Berta")
+        mid = self.post(self.payload()).json()["message"]["id"]
+        self.assertEqual(self.get().json()["messages"][0]["open_count"], 2)
+        Registration.objects.filter(pk=berta.pk).update(status=CANCELLED)
+        notify.send_messages()
+        entry = self.get().json()["messages"][0]
+        self.assertEqual((entry["sent_count"], entry["open_count"]), (1, 0))
+        data = self.get(f"{self.url}{mid}/").json()
+        self.assertEqual(data["open_count"], 0)
+        self.assertEqual(
+            {r["name"]: r["delivery"] for r in data["recipients"]},
+            {"Anna": "mailed", "Berta": "not_sent"},
+        )
+
+    def test_list_counts_use_constant_queries(self):
+        for i in range(3):
+            add_registration(self.event, self.quota, CONFIRMED)
+            self.post(self.payload())
+        with CaptureQueriesContext(connection) as few:
+            self.get()
+        for i in range(3):
+            self.post(self.payload())
+        with CaptureQueriesContext(connection) as many:
+            self.get()
+        self.assertEqual(len(few), len(many))
+
+    def test_duplicate_statuses_are_stored_once(self):
+        add_registration(self.event, self.quota, CONFIRMED)
+        res = self.post(self.payload(statuses=["confirmed", "confirmed"]))
+        self.assertEqual(res.json()["message"]["statuses"], ["confirmed"])
 
     def test_detail_of_other_event_404(self):
         other = make_event(self.org)

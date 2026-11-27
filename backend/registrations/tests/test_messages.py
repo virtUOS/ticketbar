@@ -87,6 +87,14 @@ class VisibleTests(TestCase):
         waiting.save()
         self.assertEqual(list(visible_messages(waiting)), [m])
 
+    def test_status_message_hidden_from_unverified_registration(self):
+        event = make_event(require_email_verification=True)
+        m = msg(event)
+        unverified = reg(event, "u@x.de", S.CONFIRMED, verified=False)
+        verified = reg(event, "v@x.de", S.CONFIRMED)
+        self.assertEqual(list(visible_messages(unverified)), [])
+        self.assertEqual(list(visible_messages(verified)), [m])
+
     def test_visible_selected_only_for_recipients(self):
         m = msg(self.event, audience="selected", statuses=())
         a = reg(self.event, "a@x.de", S.CONFIRMED)
