@@ -23,6 +23,8 @@ describe("errorText", () => {
     ["forbidden", "keine Berechtigung"],
     ["not_found", "nicht gefunden"],
     ["network", "Server ist nicht erreichbar"],
+    ["http_429", "Zu viele Anfragen"],
+    ["too_long", "zu lang"],
   ])("%s → German text", (code, part) => {
     expect(errorText(code, tDe)).toContain(part);
   });

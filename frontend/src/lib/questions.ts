@@ -73,3 +73,28 @@ export function formToInput(form: QuestionFormValue): Required<Pick<QuestionInpu
     kind: form.kind, required: form.required, ...payload,
   };
 }
+
+/** Fills each empty English option from its German text via `translate`, one
+ *  after another (a machine-translation draft the person still saves); filled rows
+ *  stay as they are. A failed option stays empty and is counted in `failed`. */
+export async function fillEmptyEnglish(
+  rows: OptionRow[],
+  translate: (text: string, source: string, target: string) => Promise<string>,
+): Promise<{ rows: OptionRow[]; failed: number }> {
+  const out: OptionRow[] = [];
+  let failed = 0;
+  for (const r of rows) {
+    const de = r.de.trim();
+    if (!de || r.en.trim()) {
+      out.push(r);
+      continue;
+    }
+    try {
+      out.push({ ...r, en: (await translate(de, "de", "en")).trim() });
+    } catch {
+      out.push(r);
+      failed += 1;
+    }
+  }
+  return { rows: out, failed };
+}

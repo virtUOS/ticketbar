@@ -7,7 +7,8 @@ import { Navigate, RouterProvider, createBrowserRouter } from "react-router-dom"
 import "@fontsource-variable/plus-jakarta-sans";
 import "./index.css";
 import "./i18n";
-import { ThemeProvider } from "@basicbar/ui";
+import { ThemeProvider, TranslationFormProvider } from "@basicbar/ui";
+import { translateContent } from "./translation";
 import App, { Home } from "./App";
 import { RequireRole } from "./components/RequireRole";
 import { AcceptInvitation } from "./pages/AcceptInvitation";
@@ -74,7 +75,9 @@ const router = createBrowserRouter([
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ThemeProvider>
-      <RouterProvider router={router} />
+      <TranslationFormProvider translate={translateContent}>
+        <RouterProvider router={router} />
+      </TranslationFormProvider>
     </ThemeProvider>
   </React.StrictMode>,
 );

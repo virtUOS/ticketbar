@@ -38,3 +38,17 @@ class PublicReadThrottle(_SettingRateThrottle):
 
     scope = "public_read"
     setting = "TICKETBAR_THROTTLE_READ"
+
+
+class TranslateThrottle(_SettingRateThrottle):
+    """Machine-translation drafts per signed-in account (``TICKETBAR_THROTTLE_TRANSLATE``).
+
+    Keyed by the user id, not the IP: editors behind one proxy share an IP,
+    and every request here is authenticated anyway.
+    """
+
+    scope = "translate"
+    setting = "TICKETBAR_THROTTLE_TRANSLATE"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}

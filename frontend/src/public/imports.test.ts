@@ -13,7 +13,7 @@ const sources = import.meta.glob<string>("./**/*.{ts,tsx}", {
 });
 
 // Paths relative to src/public (outside of it: "../…").
-const FORBIDDEN_PATHS = ["../pages", "../components", "../api/manage", "../session"];
+const FORBIDDEN_PATHS = ["../pages", "../components", "../api/manage", "../session", "../translation"];
 const FORBIDDEN_PACKAGES = ["i18next", "react-i18next", "i18next-browser-languagedetector"];
 
 function resolveFrom(file: string, spec: string): string {

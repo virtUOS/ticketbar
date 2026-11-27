@@ -8,6 +8,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from accounts.views import whoami
+from manage.views.translate import ManageTranslateView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -16,6 +17,7 @@ urlpatterns = [
     path("api/whoami/", whoami),
     path("api/public/", include("registrations.urls")),
     path("api/manage/", include("manage.urls")),
+    path("api/translate/", ManageTranslateView.as_view()),
 ]
 
 # Serve uploaded media and static files during local development. (Static

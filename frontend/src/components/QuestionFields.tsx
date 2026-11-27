@@ -3,12 +3,14 @@
 
 /** Form fields of one question (label, type, options with English texts, required, hint).
  *  Shared by the event questions dialog and the question template dialog. */
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, X } from "lucide-react";
-import { TranslatableField } from "@basicbar/ui";
+import { Languages, Plus, X } from "lucide-react";
+import { TranslatableField, isTranslationEnabled } from "@basicbar/ui";
 import type { QuestionKind } from "../api/types";
 import { fieldError } from "../lib/errors";
-import { englishOptionsIncomplete, hasOptions, type OptionRow, type QuestionFormValue } from "../lib/questions";
+import { englishOptionsIncomplete, fillEmptyEnglish, hasOptions, type OptionRow, type QuestionFormValue } from "../lib/questions";
+import { translateContent } from "../translation";
 import { Button, Field, Select, TextInput } from "./ui";
 
 // t("Single choice") t("Multiple choice") t("Yes/No") t("Short text")
@@ -79,18 +81,34 @@ function OptionsInput({ rows, onChange, error }: {
   rows: OptionRow[]; onChange: (rows: OptionRow[]) => void; error?: string;
 }) {
   const { t } = useTranslation();
+  const [translating, setTranslating] = useState(false);
+  const [translateFailed, setTranslateFailed] = useState(false);
   const update = (i: number, p: Partial<OptionRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const canSuggest = isTranslationEnabled() && rows.some((r) => r.de.trim() && !r.en.trim());
+
+  async function suggest() {
+    setTranslating(true);
+    setTranslateFailed(false);
+    try {
+      const result = await fillEmptyEnglish(rows, (text, source, target) => translateContent(text, source, target, "text"));
+      onChange(result.rows);
+      setTranslateFailed(result.failed > 0);
+    } finally {
+      setTranslating(false);
+    }
+  }
+
   return (
     <fieldset>
       <legend className={`mb-1 ${labelClass}`}>{t("Options")}</legend>
       <ul className="space-y-2">
         {rows.map((r, i) => (
           <li key={i} className="flex items-center gap-2">
-            <TextInput aria-label={t("Option {{n}}", { n: i + 1 })} value={r.de} maxLength={200}
+            <TextInput aria-label={t("Option {{n}}", { n: i + 1 })} value={r.de} maxLength={200} disabled={translating}
                        onChange={(e) => update(i, { de: e.target.value })} />
             <TextInput aria-label={t("Option {{n}} (English)", { n: i + 1 })} placeholder={t("English")}
-                       value={r.en} maxLength={200} onChange={(e) => update(i, { en: e.target.value })} />
-            <button type="button" disabled={rows.length <= 2} title={t("Remove option")} aria-label={t("Remove option")}
+                       disabled={translating} value={r.en} maxLength={200} onChange={(e) => update(i, { en: e.target.value })} />
+            <button type="button" disabled={translating || rows.length <= 2} title={t("Remove option")} aria-label={t("Remove option")}
                     onClick={() => onChange(rows.filter((_, j) => j !== i))}
                     className="rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 dark:hover:bg-red-950/40">
               <X aria-hidden className="h-4 w-4" />
@@ -98,9 +116,22 @@ function OptionsInput({ rows, onChange, error }: {
           </li>
         ))}
       </ul>
-      <Button className="mt-2" onClick={() => onChange([...rows, { de: "", en: "" }])}>
-        <span className="inline-flex items-center gap-1"><Plus aria-hidden className="h-4 w-4" />{t("Add option")}</span>
-      </Button>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button disabled={translating} onClick={() => onChange([...rows, { de: "", en: "" }])}>
+          <span className="inline-flex items-center gap-1"><Plus aria-hidden className="h-4 w-4" />{t("Add option")}</span>
+        </Button>
+        {canSuggest && (
+          <Button onClick={() => void suggest()} disabled={translating}>
+            <span className="inline-flex items-center gap-1">
+              <Languages aria-hidden className="h-4 w-4" />
+              {translating ? t("Translating…") : t("Suggest English options")}
+            </span>
+          </Button>
+        )}
+      </div>
+      {translateFailed && (
+        <span role="alert" className={errorClass}>{t("Some options could not be translated. Please try again later.")}</span>
+      )}
       <span className="mt-1 block text-xs text-slate-500">{t("At least two options.")}</span>
       {englishOptionsIncomplete(rows) && (
         <span role="status" className="mt-1 block text-xs text-amber-800 dark:text-amber-300">
