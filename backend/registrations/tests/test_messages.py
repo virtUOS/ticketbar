@@ -3,12 +3,21 @@
 
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase
 from django.utils import timezone
 
 from events.testing import make_event
-from registrations.messages import eligible_registrations, visible_messages
+from mailing.models import SentMail
+from registrations.messages import (
+    eligible_registrations,
+    send_message,
+    sent_count,
+    visible_messages,
+)
 from registrations.models import Message, Registration, TimelineEntry
+from registrations.services import RegistrationError
 
 S = Registration.Status
 
@@ -106,3 +115,83 @@ class VisibleTests(TestCase):
         )
         self.assertEqual(list(visible_messages(a)), [new, old])
         self.assertEqual(visible_messages(a).count(), 2)
+
+
+TEXTS = {"subject_de": "Hallo", "body_de": "Text", "subject_en": "", "body_en": ""}
+
+
+class SendTests(TestCase):
+    def setUp(self):
+        self.event = make_event()
+        self.author = get_user_model().objects.create_user(username="org")
+
+    def test_send_to_statuses_creates_entries_no_mail(self):
+        reg(self.event, "a@x.de", S.CONFIRMED)
+        reg(self.event, "b@x.de", S.CONFIRMED)
+        reg(self.event, "c@x.de", S.PENDING)
+        reg(self.event, "d@x.de", S.WAITLISTED)
+        with self.captureOnCommitCallbacks(execute=True):
+            m, skipped = send_message(
+                self.event,
+                author=self.author,
+                texts=TEXTS,
+                audience="statuses",
+                statuses=["confirmed", "pending"],
+            )
+        self.assertEqual(skipped, 0)
+        self.assertEqual(m.recipient_count, 3)
+        entries = TimelineEntry.objects.filter(kind="message")
+        self.assertEqual(entries.count(), 3)
+        for e in entries:
+            self.assertEqual(e.data["message_id"], m.pk)
+            self.assertEqual(e.actor, self.author)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_send_selected_skips_foreign_and_inactive(self):
+        a = reg(self.event, "a@x.de", S.CONFIRMED)
+        b = reg(self.event, "b@x.de", S.CANCELLED)
+        other = make_event()
+        c = reg(other, "c@x.de", S.CONFIRMED)
+        m, skipped = send_message(
+            self.event,
+            author=self.author,
+            texts=TEXTS,
+            audience="selected",
+            ids=[a.pk, b.pk, c.pk, 999999, a.pk],
+        )
+        self.assertEqual(m.recipient_count, 1)
+        self.assertEqual(skipped, 3)
+
+    def test_send_no_recipients_saves_nothing(self):
+        reg(self.event, "a@x.de", S.CANCELLED)
+        with self.assertRaises(RegistrationError) as cm:
+            send_message(
+                self.event,
+                author=self.author,
+                texts=TEXTS,
+                audience="statuses",
+                statuses=["confirmed", "pending", "waitlisted"],
+            )
+        self.assertEqual(cm.exception.code, "no_recipients")
+        self.assertEqual(Message.objects.count(), 0)
+
+    def test_sent_count(self):
+        reg(self.event, "a@x.de", S.CONFIRMED)
+        reg(self.event, "b@x.de", S.CONFIRMED)
+        m, _ = send_message(
+            self.event,
+            author=self.author,
+            texts=TEXTS,
+            audience="statuses",
+            statuses=["confirmed"],
+        )
+        self.assertEqual(sent_count(m), 0)
+        entry = TimelineEntry.objects.filter(kind="message").first()
+        SentMail.objects.create(
+            key=f"tl:{entry.pk}",
+            recipient="a@x.de",
+            subject="s",
+            body_text="b",
+            sent_at=timezone.now(),
+        )
+        self.assertEqual(sent_count(m), 1)
