@@ -36,7 +36,7 @@ describe("errorText", () => {
       "invitation_used", "unverified", "no_seat", "not_pending", "not_waitlisted", "event_started",
       "not_cancellable", "invalid_note", "network", "method_not_allowed", "throttled",
       "code_unknown", "code_expired", "code_used_up", "code_email_mismatch", "slug_conflict",
-      "already_member", "already_invited",
+      "already_member", "already_invited", "no_recipients",
     ]) {
       expect(ERROR_TEXTS[code], code).toBeDefined();
     }

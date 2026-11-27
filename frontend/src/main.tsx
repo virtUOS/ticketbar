@@ -19,6 +19,7 @@ import { OrgLanding } from "./pages/setup/OrgLanding";
 import { SetupHome } from "./pages/setup/SetupHome";
 import { Venues } from "./pages/setup/Venues";
 import { EventEditor, EventOverview } from "./pages/events/EventEditor";
+import { EventMessages, MessageDetailPage } from "./pages/events/EventMessages";
 import { EventParticipants } from "./pages/events/EventParticipants";
 import { EventList } from "./pages/events/EventList";
 import { EventNew } from "./pages/events/EventNew";
@@ -45,6 +46,8 @@ const router = createBrowserRouter([
           { index: true, element: <EventOverview /> },
           { path: "teilnehmende", element: <EventParticipants /> },
           { path: "teilnehmende/:rid", element: <ParticipantDetail /> },
+          { path: "mitteilungen", element: <EventMessages /> },
+          { path: "mitteilungen/:mid", element: <MessageDetailPage /> },
           { path: "kontingente", element: <EventQuotas /> },
           { path: "fragen", element: <EventQuestions /> },
           { path: "team", element: <EventTeam /> },

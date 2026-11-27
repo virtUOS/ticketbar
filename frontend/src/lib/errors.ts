@@ -64,6 +64,8 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   full_closed: "The event is fully booked.",
   too_many_companions: "Too many companions.",
   invalid_answers: "Please check the answers to the questions.",
+  // Messages
+  no_recipients: "Nobody in the chosen groups can receive this message.",
   // Field-level codes that may also arrive as non-field errors
   ends_before_start: "The end must be after the start.",
   past: "The date must be in the future.",
