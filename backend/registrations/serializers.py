@@ -7,7 +7,7 @@ Output is built for the active language (modeltranslation picks the
 translated field), so callers render inside ``translation.override`` when a
 specific language is requested.
 """
-from django.utils import timezone
+from django.utils import timezone, translation
 from rest_framework import serializers
 
 from events.models import Event, Quota
@@ -154,6 +154,8 @@ def public_event(event, now=None):
                 "label": q.label,
                 "kind": q.kind,
                 "options": q.options,
+                "option_labels": q.option_labels(_active_language()),
+                "hint": q.hint or "",
                 "required": q.required,
             }
             for q in event.questions.all()
@@ -162,11 +164,31 @@ def public_event(event, now=None):
     }
 
 
+def _active_language():
+    """The active request language, normalised to a supported one ("de" fallback)."""
+    lang = (translation.get_language() or "").split("-")[0].lower()
+    return lang if lang in LANGUAGES else "de"
+
+
+def _answer_value(question, value, lang):
+    """Stored answer shown in ``lang``; stale values stay as stored."""
+    if question.kind == "choice" and isinstance(value, str):
+        return question.option_label(value, lang)
+    if question.kind == "multi" and isinstance(value, list):
+        return [question.option_label(v, lang) for v in value]
+    return value
+
+
 def _labeled_answers(registration):
     """Answers with their question labels (active language), in question order."""
     answers = registration.answers or {}
+    lang = _active_language()
     return [
-        {"question_id": q.id, "label": q.label, "value": answers[str(q.id)]}
+        {
+            "question_id": q.id,
+            "label": q.label,
+            "value": _answer_value(q, answers[str(q.id)], lang),
+        }
         for q in registration.event.questions.all()
         if str(q.id) in answers
     ]

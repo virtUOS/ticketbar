@@ -228,6 +228,21 @@ class RegisterTests(TestCase):
             options=options or [],
         )
 
+    def test_register_en_with_german_value(self):
+        c = Question.objects.create(
+            event=self.ev, label="Diet", kind="choice",
+            options=["vegetarisch", "vegan"], options_en=["vegetarian", "vegan"],
+        )
+        r = reg(self.ev, language="en", answers={str(c.id): "vegetarisch"})
+        r.refresh_from_db()
+        self.assertEqual(r.answers, {str(c.id): "vegetarisch"})
+        from manage.exports import rows
+
+        _, body = rows(self.ev, "en")
+        self.assertIn("vegetarisch", body[0])
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, email="b@x.de", language="en", answers={str(c.id): "vegetarian"})
+
     def test_required_question_missing(self):
         self._q("text", required=True)
         with self.assertCode("invalid_answers"):

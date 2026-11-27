@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { buildBody, emptyValues, fieldErrorsFromServer, formVisibility, resultMessage, validate, type PublicEvent } from "./form";
+import { buildBody, emptyValues, fieldErrorsFromServer, formVisibility, optionLabel, resultMessage, validate, type PublicEvent } from "./form";
 
 const event: PublicEvent = {
   slug: "x",
@@ -23,10 +23,10 @@ const event: PublicEvent = {
   state: "open",
   opens_at: null,
   questions: [
-    { id: 1, label: "Diet", kind: "choice", options: ["a", "b"], required: true },
-    { id: 2, label: "Days", kind: "multi", options: ["mo", "tu"], required: true },
-    { id: 3, label: "Bike", kind: "bool", options: [], required: true },
-    { id: 4, label: "Note", kind: "text", options: [], required: false },
+    { id: 1, label: "Diet", kind: "choice", options: ["a", "b"], option_labels: ["a", "b"], hint: "", required: true },
+    { id: 2, label: "Days", kind: "multi", options: ["mo", "tu"], option_labels: ["mo", "tu"], hint: "", required: true },
+    { id: 3, label: "Bike", kind: "bool", options: [], option_labels: [], hint: "", required: true },
+    { id: 4, label: "Note", kind: "text", options: [], option_labels: [], hint: "", required: false },
   ],
   quotas: [],
 };
@@ -160,5 +160,14 @@ describe("formVisibility", () => {
     expect(formVisibility("open", false, true)).toBe(true);
     expect(formVisibility("waitlist", false, true)).toBe(true);
     for (const s of ["full", "closed", "not_yet"] as const) expect(formVisibility(s, false, true)).toBe(false);
+  });
+});
+
+describe("optionLabel", () => {
+  const q = { ...event.questions[0], options: ["vegetarisch", "vegan"], option_labels: ["vegetarian", "vegan"] };
+  it("returns the label at the same position, else the value", () => {
+    expect(optionLabel(q, "vegetarisch")).toBe("vegetarian");
+    expect(optionLabel(q, "unbekannt")).toBe("unbekannt");
+    expect(optionLabel({ ...q, option_labels: [] }, "vegan")).toBe("vegan");
   });
 });

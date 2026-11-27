@@ -9,9 +9,19 @@ export type Question = {
   id: number;
   label: string;
   kind: "choice" | "multi" | "bool" | "text";
+  /** Stored values (German); sent back unchanged. */
   options: string[];
+  /** Display text per option in the active language, same positions as `options`. */
+  option_labels: string[];
+  hint: string;
   required: boolean;
 };
+
+/** Display text of an option value; the value itself when there is no label. */
+export function optionLabel(question: Question, value: string): string {
+  const i = question.options.indexOf(value);
+  return (i >= 0 && question.option_labels?.[i]) || value;
+}
 
 export type EventState = "open" | "waitlist" | "full" | "closed" | "not_yet";
 

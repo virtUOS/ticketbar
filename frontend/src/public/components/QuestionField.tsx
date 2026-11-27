@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 import { useT } from "../layout";
-import type { AnswerValue, Question } from "../lib/form";
+import { optionLabel, type AnswerValue, type Question } from "../lib/form";
 
 export const INPUT =
   "mt-1 block w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-slate-900 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-100";
@@ -26,26 +26,38 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
   ) : null;
 }
 
+function Hint({ id, text }: { id: string; text?: string }) {
+  return text ? (
+    <p id={id} className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+      {text}
+    </p>
+  ) : null;
+}
+
 /** Labelled group (radio/checkbox) with the error tied via aria-describedby. */
 function Group({
   id,
   legend,
   required,
+  hint,
   error,
   children,
 }: {
   id: string;
   legend: string;
   required: boolean;
+  hint?: string;
   error?: string;
   children: ReactNode;
 }) {
+  const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-err` : ""].filter(Boolean).join(" ");
   return (
-    <fieldset id={id} aria-describedby={error ? `${id}-err` : undefined} className="mt-4">
+    <fieldset id={id} aria-describedby={describedBy || undefined} className="mt-4">
       <legend className="font-medium">
         {legend}
         {required && <RequiredMark />}
       </legend>
+      <Hint id={`${id}-hint`} text={hint} />
       <div className="mt-1 space-y-1">{children}</div>
       <FieldError id={`${id}-err`} message={error} />
     </fieldset>
@@ -76,13 +88,14 @@ export function QuestionField({
           {question.label}
           {question.required && <RequiredMark />}
         </label>
+        <Hint id={`${id}-hint`} text={question.hint} />
         <textarea
           id={id}
           rows={3}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-err` : undefined}
+          aria-describedby={[question.hint ? `${id}-hint` : "", error ? `${id}-err` : ""].filter(Boolean).join(" ") || undefined}
           className={INPUT}
         />
         <FieldError id={`${id}-err`} message={error} />
@@ -92,11 +105,11 @@ export function QuestionField({
 
   if (question.kind === "choice") {
     return (
-      <Group id={id} legend={question.label} required={question.required} error={error}>
+      <Group id={id} legend={question.label} required={question.required} hint={question.hint} error={error}>
         {question.options.map((option) => (
           <label key={option} className={choiceCls}>
             <input type="radio" name={name} value={option} checked={value === option} onChange={() => onChange(option)} />
-            {option}
+            {optionLabel(question, option)}
           </label>
         ))}
       </Group>
@@ -106,7 +119,7 @@ export function QuestionField({
   if (question.kind === "multi") {
     const selected = Array.isArray(value) ? value : [];
     return (
-      <Group id={id} legend={question.label} required={question.required} error={error}>
+      <Group id={id} legend={question.label} required={question.required} hint={question.hint} error={error}>
         {question.options.map((option) => (
           <label key={option} className={choiceCls}>
             <input
@@ -117,7 +130,7 @@ export function QuestionField({
                 onChange(e.target.checked ? [...selected, option] : selected.filter((o) => o !== option))
               }
             />
-            {option}
+            {optionLabel(question, option)}
           </label>
         ))}
       </Group>
@@ -125,7 +138,7 @@ export function QuestionField({
   }
 
   return (
-    <Group id={id} legend={question.label} required={question.required} error={error}>
+    <Group id={id} legend={question.label} required={question.required} hint={question.hint} error={error}>
       <label className={choiceCls}>
         <input type="radio" name={name} checked={value === true} onChange={() => onChange(true)} />
         {t("Yes")}
