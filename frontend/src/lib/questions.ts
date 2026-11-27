@@ -73,3 +73,18 @@ export function formToInput(form: QuestionFormValue): Required<Pick<QuestionInpu
     kind: form.kind, required: form.required, ...payload,
   };
 }
+
+/** Fills each empty English option from its German text via `translate`
+ *  (a machine-translation draft the person still saves); filled rows stay as they are. */
+export async function fillEmptyEnglish(
+  rows: OptionRow[],
+  translate: (text: string, source: string, target: string) => Promise<string>,
+): Promise<OptionRow[]> {
+  return Promise.all(
+    rows.map(async (r) => {
+      const de = r.de.trim();
+      if (!de || r.en.trim()) return r;
+      return { ...r, en: (await translate(de, "de", "en")).trim() };
+    }),
+  );
+}

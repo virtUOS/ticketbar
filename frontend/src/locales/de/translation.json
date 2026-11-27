@@ -608,5 +608,8 @@
   "Hide": "Ausblenden",
   "Show": "Einblenden",
   "Delete template?": "Vorlage löschen?",
-  "Questions already copied stay unchanged.": "Bereits übernommene Fragen bleiben unverändert."
+  "Questions already copied stay unchanged.": "Bereits übernommene Fragen bleiben unverändert.",
+  "Translating…": "Übersetze …",
+  "Suggest English options": "Englische Optionen vorschlagen",
+  "The translation suggestion failed. Please try again later.": "Der Übersetzungsvorschlag ist fehlgeschlagen. Bitte versuchen Sie es später erneut."
 }

@@ -228,3 +228,8 @@ export const patchQuestionTemplate = (id: number, data: QuestionTemplateInput) =
   request<QuestionTemplate>(`${BASE}/question-templates/${id}/`, json("PATCH", data));
 export const deleteQuestionTemplate = (id: number) =>
   request<void>(`${BASE}/question-templates/${id}/`, json("DELETE"));
+
+// --- Machine translation (POST /api/translate/, outside /api/manage/) -----------------
+
+export const translateText = (text: string, source: string, target: string, format: "text" | "html" = "text") =>
+  request<{ translated: string }>("/api/translate/", json("POST", { text, source, target, format }));

@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { englishOptionsIncomplete, formToInput, optionRows, optionsPayload, questionToForm } from "./questions";
+import { englishOptionsIncomplete, fillEmptyEnglish, formToInput, optionRows, optionsPayload, questionToForm } from "./questions";
 
 describe("optionsPayload", () => {
   it("drops empty rows", () => {
@@ -46,5 +46,24 @@ describe("form conversion", () => {
     });
     expect(formToInput({ ...form, kind: "text" })).toMatchObject({ options: [], options_en: [], hint_de: "Hinweis" });
     expect(formToInput(form).options).toEqual(["A", "B"]);
+  });
+});
+
+describe("fillEmptyEnglish", () => {
+  const fake = async (text: string, source: string, target: string) => `${text}:${source}>${target}`;
+  it("translates only rows with German text and no English", async () => {
+    const rows = [{ de: "vegan", en: "" }, { de: "halal", en: "Halal" }, { de: "", en: "" }, { de: " koscher ", en: "  " }];
+    expect(await fillEmptyEnglish(rows, fake)).toEqual([
+      { de: "vegan", en: "vegan:de>en" },
+      { de: "halal", en: "Halal" },
+      { de: "", en: "" },
+      { de: " koscher ", en: "koscher:de>en" },
+    ]);
+  });
+  it("calls nothing when every row is translated", async () => {
+    let calls = 0;
+    const counting = async (text: string) => { calls += 1; return text; };
+    await fillEmptyEnglish([{ de: "A", en: "a" }], counting);
+    expect(calls).toBe(0);
   });
 });
