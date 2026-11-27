@@ -45,6 +45,7 @@ class Command(BaseCommand):
             ("release_quotas", lambda: services.release_quotas()),
             ("expire_unverified", lambda: services.expire_unverified()),
             ("promote", _promote_all),
+            ("messages", lambda: notify.send_messages()),
             ("catch_up", lambda: notify.catch_up()),
             ("retention", lambda: retention.run()),
             ("organizer_invitations", lambda: organizer_invitations.purge_old()),

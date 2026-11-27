@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 18:17+0100\n"
+"POT-Creation-Date: 2026-11-27 08:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -148,82 +148,82 @@ msgstr "Einladung: %(organizer)s in ticketBAR"
 msgid "Your invitation: %(title)s"
 msgstr "Ihre Einladung: %(title)s"
 
-#: mailing/notify.py:81
+#: mailing/notify.py:86
 #, python-format
 msgid "Please confirm your registration: %(title)s"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
-#: mailing/notify.py:82
+#: mailing/notify.py:87
 #, python-format
 msgid "Registration confirmed: %(title)s"
 msgstr "Anmeldung bestätigt: %(title)s"
 
-#: mailing/notify.py:83
+#: mailing/notify.py:88
 #, python-format
 msgid "Registration received: %(title)s"
 msgstr "Anmeldung eingegangen: %(title)s"
 
-#: mailing/notify.py:84
+#: mailing/notify.py:89
 #, python-format
 msgid "Waiting list: %(title)s"
 msgstr "Nachrückerliste: %(title)s"
 
-#: mailing/notify.py:85
+#: mailing/notify.py:90
 #, python-format
 msgid "Registration declined: %(title)s"
 msgstr "Anmeldung abgelehnt: %(title)s"
 
-#: mailing/notify.py:86
+#: mailing/notify.py:91
 #, python-format
 msgid "Registration cancelled: %(title)s"
 msgstr "Anmeldung abgesagt: %(title)s"
 
-#: mailing/notify.py:87
+#: mailing/notify.py:92
 #, python-format
 msgid "Event cancelled: %(title)s"
 msgstr "Veranstaltung abgesagt: %(title)s"
 
-#: mailing/notify.py:88
+#: mailing/notify.py:93
 #, python-format
 msgid "Change: %(title)s"
 msgstr "Änderung: %(title)s"
 
-#: mailing/notify.py:112
+#: mailing/notify.py:118
 msgctxt "participant status"
 msgid "Email not confirmed"
 msgstr "Mail unbestätigt"
 
-#: mailing/notify.py:114
+#: mailing/notify.py:120
 msgctxt "participant status"
 msgid "Confirmed"
 msgstr "Bestätigt"
 
-#: mailing/notify.py:116
+#: mailing/notify.py:122
 msgctxt "participant status"
 msgid "Provisional – under review by the team"
 msgstr "Vorläufig – wird vom Team geprüft"
 
-#: mailing/notify.py:118
+#: mailing/notify.py:124
 #, python-format
 msgctxt "participant status"
 msgid "Waiting list (position %(n)s)"
 msgstr "Nachrückerliste (Platz %(n)s)"
 
-#: mailing/notify.py:122
+#: mailing/notify.py:128
 msgctxt "participant status"
 msgid "Declined"
 msgstr "Abgelehnt"
 
-#: mailing/notify.py:123
+#: mailing/notify.py:129
 msgctxt "participant status"
 msgid "Cancelled"
 msgstr "Abgesagt"
 
-#: mailing/notify.py:183
+#: mailing/notify.py:192
 msgid "time"
 msgstr "Zeit"
 
-#: mailing/notify.py:183
+#: mailing/notify.py:192
 msgid "place"
 msgstr "Ort"
 
@@ -261,10 +261,15 @@ msgstr ""
 "Fragen? Schreiben Sie uns an %(contact_email)s oder antworten Sie einfach "
 "auf diese Mail."
 
+#: mailing/templates/mailing/_messages_hint.txt:1
+msgid "The team has posted notes about this event; see \"My registration\"."
+msgstr "Das Team hat Hinweise zu dieser Veranstaltung veröffentlicht, siehe „Meine Anmeldung“."
+
 #: mailing/templates/mailing/cancelled.txt:1
 #: mailing/templates/mailing/confirmed.txt:1
 #: mailing/templates/mailing/event_cancelled.txt:1
 #: mailing/templates/mailing/event_changed.txt:1
+#: mailing/templates/mailing/message.txt:1
 #: mailing/templates/mailing/pending.txt:1
 #: mailing/templates/mailing/rejected.txt:1
 #: mailing/templates/mailing/verify.txt:1
@@ -335,6 +340,11 @@ msgstr "Der Code gilt bis %(expires)s."
 #: mailing/templates/mailing/invite_code.txt:17
 msgid "Questions? Simply reply to this mail."
 msgstr "Fragen? Antworten Sie einfach auf diese Mail."
+
+#: mailing/templates/mailing/message.txt:5
+#, python-format
+msgid "This message comes from the team of the event \"%(title)s\"."
+msgstr "Diese Mitteilung kommt vom Team der Veranstaltung „%(title)s“."
 
 #: mailing/templates/mailing/organizer_invitation.txt:3
 #, python-format
@@ -505,3 +515,15 @@ msgstr "Verfallen"
 #: registrations/models.py:93
 msgid "Note"
 msgstr "Notiz"
+
+#: registrations/models.py:94
+msgid "Message"
+msgstr "Mitteilung"
+
+#: registrations/models.py:121
+msgid "By status"
+msgstr "Nach Status"
+
+#: registrations/models.py:122
+msgid "Selected registrations"
+msgstr "Ausgewählte Anmeldungen"

@@ -3,4 +3,6 @@
 {% blocktranslate %}we have received your registration. The team will review it and let you know.{% endblocktranslate %}
 
 {% include "mailing/_details.txt" %}
-{% include "mailing/_footer.txt" %}{% endautoescape %}
+{% if has_messages %}{% include "mailing/_messages_hint.txt" %}
+
+{% endif %}{% include "mailing/_footer.txt" %}{% endautoescape %}
