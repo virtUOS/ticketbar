@@ -302,6 +302,12 @@ class QuestionFields(models.Model):
                 _("English options must match the options one to one."),
                 "options_en_mismatch",
             )
+        if en and len(set(en)) != len(en):
+            raise _field_error(
+                "options_en",
+                _("English options must be distinct."),
+                "options_en_duplicate",
+            )
 
     def option_label(self, value, lang):
         """Label of the stored option ``value`` in ``lang`` (falls back to ``value``)."""

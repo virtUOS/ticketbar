@@ -29,6 +29,9 @@ describe("englishOptionsIncomplete", () => {
   it("ignores empty rows", () => {
     expect(englishOptionsIncomplete([{ de: "A", en: "a" }, { de: "", en: "" }])).toBe(false);
   });
+  it("flags English text next to an empty German row", () => {
+    expect(englishOptionsIncomplete([{ de: "A", en: "a" }, { de: "B", en: "b" }, { de: "", en: "c" }])).toBe(true);
+  });
 });
 
 describe("form conversion", () => {

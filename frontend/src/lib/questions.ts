@@ -32,11 +32,13 @@ export function optionsPayload(rows: OptionRow[]): { options: string[]; options_
   return { options, options_en: anyEnglish ? kept.map((r) => r.en) : [] };
 }
 
-/** Some, but not all, options have an English text. */
+/** Some, but not all, options have an English text, or an English text sits next to an empty
+ *  German row (it would be dropped silently). */
 export function englishOptionsIncomplete(rows: OptionRow[]): boolean {
   const kept = rows.filter((r) => r.de.trim() !== "");
   const withEnglish = kept.filter((r) => r.en.trim() !== "").length;
-  return withEnglish > 0 && withEnglish < kept.length;
+  const orphanEnglish = rows.some((r) => r.de.trim() === "" && r.en.trim() !== "");
+  return orphanEnglish || (withEnglish > 0 && withEnglish < kept.length);
 }
 
 /** Rows for the editor: at least two, English padded to the German length. */

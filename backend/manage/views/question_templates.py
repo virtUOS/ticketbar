@@ -15,9 +15,9 @@ from manage.views.base import ManageAPIView
 from manage.views.events import _save_question, _validated
 
 
-def _response(template, status=http.HTTP_200_OK):
+def _response(request, template, status=http.HTTP_200_OK):
     template = QuestionTemplate.objects.select_related("updated_by").get(pk=template.pk)
-    return Response(QuestionTemplateSerializer(template).data, status=status)
+    return Response(QuestionTemplateSerializer(template, context={"request": request}).data, status=status)
 
 
 class QuestionTemplateListView(ManageAPIView):
@@ -27,7 +27,9 @@ class QuestionTemplateListView(ManageAPIView):
             if not has_any_management_role(request.user):
                 raise PermissionDenied
             templates = templates.filter(is_active=True)
-        return Response(QuestionTemplateSerializer(templates.order_by("position", "id"), many=True).data)
+        return Response(QuestionTemplateSerializer(
+                templates.order_by("position", "id"), many=True, context={"request": request}
+            ).data)
 
     def post(self, request):
         require_system_admin(request.user)
@@ -37,7 +39,7 @@ class QuestionTemplateListView(ManageAPIView):
             data["position"] = 0 if last is None else last + 1
         data["updated_by"] = request.user
         template = _save_question(QuestionTemplate(), data)
-        return _response(template, http.HTTP_201_CREATED)
+        return _response(request, template, http.HTTP_201_CREATED)
 
 
 class QuestionTemplateDetailView(ManageAPIView):
@@ -53,7 +55,7 @@ class QuestionTemplateDetailView(ManageAPIView):
         template = self.get_template(pk)
         data = dict(_validated(QuestionTemplateSerializer, request.data, partial=True))
         data["updated_by"] = request.user
-        return _response(_save_question(template, data))
+        return _response(request, _save_question(template, data))
 
     def delete(self, request, pk):
         require_system_admin(request.user)

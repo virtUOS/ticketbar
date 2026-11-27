@@ -19,12 +19,13 @@ import {
 } from "../../components/ui";
 import { errorFields } from "../../lib/errors";
 import { localized } from "../../lib/i18nFields";
-import { emptyQuestionForm, formToInput, hasOptions, questionToForm, type QuestionFormValue } from "../../lib/questions";
+import { emptyQuestionForm, englishOptionsIncomplete, formToInput, hasOptions, questionToForm, type QuestionFormValue } from "../../lib/questions";
 import { useApi } from "../../lib/useApi";
 
-/** English texts exist for the label and, where there are options, for every option. */
+/** English texts exist for the label, the hint (if any) and, where there are options, for every option. */
 function hasEnglish(q: QuestionTemplate) {
   if (!q.label_en) return false;
+  if (q.hint_de && !q.hint_en) return false;
   return !hasOptions(q.kind) || (q.options.length > 0 && q.options_en.length === q.options.length);
 }
 
@@ -147,7 +148,7 @@ function TemplateDialog({ template, templates, onClose, onSaved }: {
         <QuestionFields value={form} onChange={setForm} fields={errorFields(error)} />
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t("Cancel")}</Button>
-          <Button type="submit" variant="primary" disabled={saving}>{t("Save")}</Button>
+          <Button type="submit" variant="primary" disabled={saving || (hasOptions(form.kind) && englishOptionsIncomplete(form.options))}>{t("Save")}</Button>
         </div>
       </form>
     </Dialog>

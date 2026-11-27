@@ -560,6 +560,7 @@
   "English": "Englisch",
   "Please translate all options or none.": "Bitte alle Optionen übersetzen oder keine.",
   "Each option may appear only once.": "Jede Option darf nur einmal vorkommen.",
+  "Each English option may appear only once.": "Jede englische Option darf nur einmal vorkommen.",
   "Option {{n}} (English)": "Option {{n}} (Englisch)",
   "Question templates": "Fragenvorlagen",
   "Standard questions that every team can copy into its registration form with one click. Changes only affect future copies.": "Standardfragen, die jedes Team mit einem Klick ins Anmeldeformular übernehmen kann. Änderungen wirken nur auf künftige Übernahmen.",

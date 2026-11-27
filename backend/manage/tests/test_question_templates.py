@@ -74,6 +74,23 @@ class QuestionTemplateTests(EventSetup):
         self.assertEqual([t["label_de"] for t in resp.json()], ["Aktiv"])
         self.assertEqual(self.as_user(self.nobody).get(URL).status_code, 403)
 
+    def test_updated_by_name_only_for_sysadmin(self):
+        self.sysadmin.first_name = "Sys"
+        self.sysadmin.last_name = "Admin"
+        self.sysadmin.save()
+        template = make_template()
+        template.updated_by = self.sysadmin
+        template.save()
+        self.assertEqual(self.as_user(self.sysadmin).get(URL).json()[0]["updated_by_name"], "Sys Admin")
+        self.assertEqual(self.as_user(self.member).get(URL).json()[0]["updated_by_name"], "")
+
+    def test_template_options_en_duplicate(self):
+        resp = self.as_user(self.sysadmin).post(
+            URL, {**BODY, "options_en": ["Same", "Same"]}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"options_en": ["options_en_duplicate"]})
+
     def test_template_options_en_mismatch(self):
         resp = self.as_user(self.sysadmin).post(
             URL, {**BODY, "options_en": ["Only one"]}, format="json"

@@ -18,7 +18,7 @@ import {
 } from "../../components/ui";
 import { errorFields } from "../../lib/errors";
 import { localized } from "../../lib/i18nFields";
-import { emptyQuestionForm, formToInput, hasOptions, questionToForm, type QuestionFormValue } from "../../lib/questions";
+import { emptyQuestionForm, englishOptionsIncomplete, formToInput, hasOptions, questionToForm, type QuestionFormValue } from "../../lib/questions";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
 
@@ -35,7 +35,7 @@ export function EventQuestions() {
   const [actionError, setActionError] = useState<unknown>(null);
   const published = event.status !== "draft";
   // Templates are optional: any failure (e.g. 403 without a management role) just hides the menu.
-  const { data: templates } = useApi(() => listQuestionTemplates().catch(() => []), []);
+  const { data: templates } = useApi(() => (readOnly ? Promise.resolve([]) : listQuestionTemplates().catch(() => [])), [readOnly]);
   const activeTemplates = (templates ?? []).filter((tpl) => tpl.is_active);
   const [applying, setApplying] = useState(false);
 
@@ -161,7 +161,7 @@ function QuestionDialog({ eventId, question, questions, onClose, onSaved }: {
                         kindHint={question ? t("The type cannot be changed once the question has been answered.") : undefined} />
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t("Cancel")}</Button>
-          <Button type="submit" variant="primary" disabled={saving}>{t("Save")}</Button>
+          <Button type="submit" variant="primary" disabled={saving || (hasOptions(form.kind) && englishOptionsIncomplete(form.options))}>{t("Save")}</Button>
         </div>
       </form>
     </Dialog>

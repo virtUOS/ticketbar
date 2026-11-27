@@ -207,6 +207,12 @@ class QuestionFieldsTests(TestCase):
         for good in ([], ["x", "y"]):
             self.build(model, options=["a", "b"], options_en=good).full_clean()
 
+    def check_options_en_duplicates(self, model):
+        q = self.build(model, options=["a", "b"], options_en=["x", "x"])
+        with self.assertRaises(ValidationError) as cm:
+            q.full_clean()
+        self.assertEqual(codes(cm.exception, "options_en"), ["options_en_duplicate"])
+
     def check_duplicates(self, model):
         q = self.build(model, options=["a", "a"])
         with self.assertRaises(ValidationError) as cm:
@@ -229,6 +235,7 @@ class QuestionFieldsTests(TestCase):
 
     def test_duplicate_options_rejected(self):
         self.check_duplicates(Question)
+        self.check_options_en_duplicates(Question)
 
     def test_option_label(self):
         self.check_labels(Question)
@@ -236,6 +243,7 @@ class QuestionFieldsTests(TestCase):
     def test_template_same_rules(self):
         self.check_options_en(QuestionTemplate)
         self.check_duplicates(QuestionTemplate)
+        self.check_options_en_duplicates(QuestionTemplate)
         self.check_labels(QuestionTemplate)
 
     def test_kind_without_options_clears_them(self):
