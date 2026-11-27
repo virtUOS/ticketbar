@@ -733,6 +733,18 @@ class QuestionTests(EventSetup):
 
 
 class CopyTests(EventSetup):
+    def test_copy_event_copies_hint_and_options_en(self):
+        Question.objects.create(
+            event=self.event, label_de="Essen?", hint_de="Bitte wählen", hint_en="Please pick",
+            kind="choice", options=["a", "b"], options_en=["x", "y"],
+        )
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        q = Event.objects.get(pk=resp.json()["id"]).questions.get()
+        self.assertEqual((q.hint_de, q.hint_en), ("Bitte wählen", "Please pick"))
+        self.assertEqual(q.options_en, ["x", "y"])
+
     def test_copy_event(self):
         self.event.summary_en = "Short"
         self.event.description_de = "<p>Beschreibung</p>"

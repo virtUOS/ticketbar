@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.utils.timezone import now
 
 from accounts.testing import make_user
-from events.models import Event, Question, Quota, TeamMember
+from events.models import Event, Question, QuestionTemplate, Quota, TeamMember
 from events.testing import make_event, make_quota
 from venues.models import Venue
 
@@ -186,6 +186,78 @@ class EventTests(TestCase):
         self.assertTrue(fresh.require_email_verification)
         self.assertEqual(fresh.verification_hours, 24)
         self.assertNotEqual(fresh.uuid, self.ev.uuid)
+
+
+class QuestionFieldsTests(TestCase):
+    """Rules shared by Question and QuestionTemplate."""
+
+    def setUp(self):
+        self.ev = make_event()
+
+    def build(self, model, **kwargs):
+        extra = {"event": self.ev} if model is Question else {}
+        return model(label_de="Essen", kind="choice", **extra, **kwargs)
+
+    def check_options_en(self, model):
+        for bad in (["x"], ["x", ""]):
+            q = self.build(model, options=["a", "b"], options_en=bad)
+            with self.assertRaises(ValidationError) as cm:
+                q.full_clean()
+            self.assertEqual(codes(cm.exception, "options_en"), ["options_en_mismatch"])
+        for good in ([], ["x", "y"]):
+            self.build(model, options=["a", "b"], options_en=good).full_clean()
+
+    def check_duplicates(self, model):
+        q = self.build(model, options=["a", "a"])
+        with self.assertRaises(ValidationError) as cm:
+            q.full_clean()
+        self.assertEqual(codes(cm.exception, "options"), ["options_duplicate"])
+
+    def check_labels(self, model):
+        q = self.build(
+            model, options=["vegetarisch", "vegan"], options_en=["vegetarian", "vegan"]
+        )
+        self.assertEqual(q.option_label("vegetarisch", "en"), "vegetarian")
+        self.assertEqual(q.option_label("vegetarisch", "de"), "vegetarisch")
+        self.assertEqual(q.option_label("koscher", "en"), "koscher")
+        self.assertEqual(q.option_labels("en"), ["vegetarian", "vegan"])
+        q.options_en = []
+        self.assertEqual(q.option_label("vegetarisch", "en"), "vegetarisch")
+
+    def test_options_en_must_match_length(self):
+        self.check_options_en(Question)
+
+    def test_duplicate_options_rejected(self):
+        self.check_duplicates(Question)
+
+    def test_option_label(self):
+        self.check_labels(Question)
+
+    def test_template_same_rules(self):
+        self.check_options_en(QuestionTemplate)
+        self.check_duplicates(QuestionTemplate)
+        self.check_labels(QuestionTemplate)
+
+    def test_kind_without_options_clears_them(self):
+        q = self.build(Question, options=["a", "b"], options_en=["x", "y"])
+        q.kind = "text"
+        q.full_clean()
+        self.assertEqual((q.options, q.options_en), ([], []))
+
+    def test_kind_alias_and_template_fields(self):
+        self.assertIs(Question.Kind, QuestionTemplate.Kind)
+        t = QuestionTemplate(
+            label_de="A", label_en="B", hint_de="h", hint_en="i", kind="choice",
+            options=["a", "b"], options_en=["x", "y"], required=True,
+        )
+        self.assertEqual(
+            t.question_fields(),
+            {
+                "label_de": "A", "label_en": "B", "hint_de": "h", "hint_en": "i",
+                "kind": "choice", "options": ["a", "b"], "options_en": ["x", "y"],
+                "required": True,
+            },
+        )
 
 
 class QuestionAndTeamTests(TestCase):

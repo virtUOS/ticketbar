@@ -242,44 +242,111 @@ class Quota(models.Model):
         validate_quota(self)
 
 
-class Question(models.Model):
-    class Kind(models.TextChoices):
-        CHOICE = "choice", gettext_lazy("Single choice")
-        MULTI = "multi", gettext_lazy("Multiple choice")
-        BOOL = "bool", gettext_lazy("Yes/No")
-        TEXT = "text", gettext_lazy("Free text")
+class QuestionKind(models.TextChoices):
+    CHOICE = "choice", gettext_lazy("Single choice")
+    MULTI = "multi", gettext_lazy("Multiple choice")
+    BOOL = "bool", gettext_lazy("Yes/No")
+    TEXT = "text", gettext_lazy("Free text")
 
-    event = models.ForeignKey(
-        Event, on_delete=models.CASCADE, related_name="questions"
-    )
+
+def _field_error(field, message, code):
+    return ValidationError({field: ValidationError(message, code=code)})
+
+
+class QuestionFields(models.Model):
+    """Fields and rules shared by event questions and organizer templates."""
+
+    Kind = QuestionKind
+
     position = models.IntegerField(default=0)
     label = models.CharField(max_length=300)
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=10, choices=QuestionKind.choices)
     options = models.JSONField(default=list, blank=True)
+    # English option labels, parallel to ``options`` (answers store ``options``).
+    options_en = models.JSONField(default=list, blank=True)
     required = models.BooleanField(default=False)
+    hint = models.TextField(blank=True, max_length=500)
 
     class Meta:
-        ordering = ["position", "id"]
+        abstract = True
 
     def __str__(self):
         return self.label
 
     def clean(self):
-        if self.kind in (self.Kind.CHOICE, self.Kind.MULTI):
-            opts = self.options
-            if (
-                not isinstance(opts, list)
-                or len(opts) < 2
-                or not all(isinstance(o, str) and o.strip() for o in opts)
-            ):
-                raise ValidationError(
-                    {
-                        "options": ValidationError(
-                            _("At least two options are required."),
-                            code="options_required",
-                        )
-                    }
-                )
+        if self.kind not in (QuestionKind.CHOICE, QuestionKind.MULTI):
+            self.options = []
+            self.options_en = []
+            return
+        opts = self.options
+        if (
+            not isinstance(opts, list)
+            or len(opts) < 2
+            or not all(isinstance(o, str) and o.strip() for o in opts)
+        ):
+            raise _field_error(
+                "options", _("At least two options are required."), "options_required"
+            )
+        if len(set(opts)) != len(opts):
+            raise _field_error(
+                "options", _("Options must be distinct."), "options_duplicate"
+            )
+        en = self.options_en
+        if en and (
+            not isinstance(en, list)
+            or len(en) != len(opts)
+            or not all(isinstance(o, str) and o.strip() for o in en)
+        ):
+            raise _field_error(
+                "options_en",
+                _("English options must match the options one to one."),
+                "options_en_mismatch",
+            )
+
+    def option_label(self, value, lang):
+        """Label of the stored option ``value`` in ``lang`` (falls back to ``value``)."""
+        if lang == "en" and self.options_en and value in self.options:
+            idx = self.options.index(value)
+            if idx < len(self.options_en):
+                return self.options_en[idx]
+        return value
+
+    def option_labels(self, lang):
+        return [self.option_label(o, lang) for o in self.options]
+
+
+class Question(QuestionFields):
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name="questions"
+    )
+
+    class Meta:
+        ordering = ["position", "id"]
+
+
+class QuestionTemplate(QuestionFields):
+    """Reusable question of an organizer's question library; copied into events."""
+
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def question_fields(self):
+        """Everything a copy into an event carries over."""
+        names = (
+            "label_de", "label_en", "hint_de", "hint_en",
+            "kind", "options", "options_en", "required",
+        )
+        return {name: getattr(self, name) for name in names}
 
 
 class TeamMember(models.Model):
