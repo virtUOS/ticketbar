@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from events.models import Event, EventStats, InviteCode, TeamInvitation
 from mailing.send import delete_mails
-from registrations.models import Registration, TimelineEntry
+from registrations.models import Message, Registration, TimelineEntry
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +81,7 @@ def purge_event(event, *, now):
         delete_mails("team-invite", invitation_ids)
         # Cascades to timeline entries and sent mails.
         Registration.objects.filter(event=event).delete()
+        Message.objects.filter(event=event).delete()
         TeamInvitation.objects.filter(event=event).delete()
         InviteCode.objects.filter(quota__event=event).exclude(email="").update(email="")
         Event.objects.filter(pk=event.pk).update(personal_data_deleted_at=now)

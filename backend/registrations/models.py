@@ -91,6 +91,7 @@ class TimelineEntry(models.Model):
         EVENT_CHANGED = "event_changed", gettext_lazy("Event changed")
         EXPIRED = "expired", gettext_lazy("Expired")
         NOTE = "note", gettext_lazy("Note")
+        MESSAGE = "message", gettext_lazy("Message")
 
     registration = models.ForeignKey(
         Registration, on_delete=models.CASCADE, related_name="timeline"
@@ -111,3 +112,40 @@ class TimelineEntry(models.Model):
 
     def __str__(self):
         return f"{self.kind} ({self.registration_id})"
+
+
+class Message(models.Model):
+    """A notice from the organisers to participants of one event."""
+
+    class Audience(models.TextChoices):
+        STATUSES = "statuses", gettext_lazy("By status")
+        SELECTED = "selected", gettext_lazy("Selected registrations")
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="messages")
+    subject = models.CharField(max_length=200)
+    body = models.TextField()
+    audience = models.CharField(max_length=10, choices=Audience.choices)
+    statuses = models.JSONField(default=list, blank=True)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    recipient_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.subject} ({self.event_id})"
+
+    def text(self, lang):
+        """(subject, body) in ``lang``; German when that translation is empty."""
+        if lang != "de":
+            subject = getattr(self, f"subject_{lang}", "") or ""
+            if subject:
+                return subject, getattr(self, f"body_{lang}", "") or ""
+        return self.subject_de, self.body_de
