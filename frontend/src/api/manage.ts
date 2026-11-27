@@ -28,6 +28,8 @@ import type {
   Page,
   Question,
   QuestionInput,
+  QuestionTemplate,
+  QuestionTemplateInput,
   Quota,
   QuotaInput,
   RegistrationAction,
@@ -146,6 +148,8 @@ export const createQuestion = (eventId: number, data: QuestionInput) =>
   request<Question>(`${BASE}/events/${eventId}/questions/`, json("POST", data));
 export const patchQuestion = (eventId: number, questionId: number, data: QuestionInput) =>
   request<Question>(`${BASE}/events/${eventId}/questions/${questionId}/`, json("PATCH", data));
+export const applyQuestionTemplate = (eventId: number, templateId: number) =>
+  request<Question>(`${BASE}/events/${eventId}/questions/`, json("POST", { template: templateId }));
 export const deleteQuestion = (eventId: number, questionId: number) =>
   request<void>(`${BASE}/events/${eventId}/questions/${questionId}/`, json("DELETE"));
 
@@ -201,3 +205,13 @@ export const bulkRegistrations = (eventId: number, action: BulkAction, ids: numb
 /** The file and its Content-Disposition header (for the file name). */
 export const exportRegistrations = (eventId: number, format: "csv" | "xlsx", lang?: string) =>
   downloadFile(`${BASE}/events/${eventId}/export.${format}${query({ lang })}`);
+
+// --- Question templates -------------------------------------------------------------
+
+export const listQuestionTemplates = () => request<QuestionTemplate[]>(`${BASE}/question-templates/`);
+export const createQuestionTemplate = (data: QuestionTemplateInput) =>
+  request<QuestionTemplate>(`${BASE}/question-templates/`, json("POST", data));
+export const patchQuestionTemplate = (id: number, data: QuestionTemplateInput) =>
+  request<QuestionTemplate>(`${BASE}/question-templates/${id}/`, json("PATCH", data));
+export const deleteQuestionTemplate = (id: number) =>
+  request<void>(`${BASE}/question-templates/${id}/`, json("DELETE"));

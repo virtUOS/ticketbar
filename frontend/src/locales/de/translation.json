@@ -553,5 +553,12 @@
   "by {{name}} on {{date}}": "von {{name}} am {{date}}",
   "on {{date}}": "am {{date}}",
   "{{name}} has been added.": "{{name}} wurde hinzugefügt.",
-  "This organizer has no members yet.": "Diese Einrichtung hat noch keine Mitglieder."
+  "This organizer has no members yet.": "Diese Einrichtung hat noch keine Mitglieder.",
+  "From template": "Aus Vorlage",
+  "Hint": "Hinweis",
+  "Shown below the question in the registration form, e.g. why you ask and when the answer is deleted.": "Steht im Anmeldeformular unter der Frage, z. B. wozu Sie fragen und wann die Angabe gelöscht wird.",
+  "English": "Englisch",
+  "Please translate all options or none.": "Bitte alle Optionen übersetzen oder keine.",
+  "Each option may appear only once.": "Jede Option darf nur einmal vorkommen.",
+  "Option {{n}} (English)": "Option {{n}} (Englisch)"
 }
