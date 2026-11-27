@@ -53,17 +53,30 @@ describe("fillEmptyEnglish", () => {
   const fake = async (text: string, source: string, target: string) => `${text}:${source}>${target}`;
   it("translates only rows with German text and no English", async () => {
     const rows = [{ de: "vegan", en: "" }, { de: "halal", en: "Halal" }, { de: "", en: "" }, { de: " koscher ", en: "  " }];
-    expect(await fillEmptyEnglish(rows, fake)).toEqual([
-      { de: "vegan", en: "vegan:de>en" },
-      { de: "halal", en: "Halal" },
-      { de: "", en: "" },
-      { de: " koscher ", en: "koscher:de>en" },
-    ]);
+    expect(await fillEmptyEnglish(rows, fake)).toEqual({
+      rows: [
+        { de: "vegan", en: "vegan:de>en" },
+        { de: "halal", en: "Halal" },
+        { de: "", en: "" },
+        { de: " koscher ", en: "koscher:de>en" },
+      ],
+      failed: 0,
+    });
   });
   it("calls nothing when every row is translated", async () => {
     let calls = 0;
     const counting = async (text: string) => { calls += 1; return text; };
     await fillEmptyEnglish([{ de: "A", en: "a" }], counting);
     expect(calls).toBe(0);
+  });
+  it("keeps the successes when one option fails", async () => {
+    const flaky = async (text: string) => {
+      if (text === "B") throw new Error("down");
+      return text.toLowerCase();
+    };
+    expect(await fillEmptyEnglish([{ de: "A", en: "" }, { de: "B", en: "" }, { de: "C", en: "" }], flaky)).toEqual({
+      rows: [{ de: "A", en: "a" }, { de: "B", en: "" }, { de: "C", en: "c" }],
+      failed: 1,
+    });
   });
 });

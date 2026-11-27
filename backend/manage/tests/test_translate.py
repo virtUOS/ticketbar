@@ -64,3 +64,9 @@ class TranslateTests(EventSetup):
         self.assertEqual(client.post(URL, BODY, format="json").status_code, 429)
         # Another account has its own budget.
         self.assertEqual(self.post(self.sysadmin).status_code, 200)
+
+    @mock.patch("basicbar_integrations.translation_service.translate", return_value="ok")
+    def test_csrf_required(self, translate):
+        client = self.client_for(self.hoi_admin, csrf=False)
+        self.assertEqual(client.post(URL, BODY, format="json").status_code, 403)
+        translate.assert_not_called()

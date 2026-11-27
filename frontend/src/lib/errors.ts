@@ -16,6 +16,7 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   method_not_allowed: "This action is not possible here.",
   unsupported_media_type: "The request could not be read. Please reload the page and try again.",
   throttled: "Too many requests. Please wait a moment and try again.",
+  too_long: "The text is too long for a translation suggestion.",
   // Access
   forbidden: "You do not have permission for this action.",
   not_found: "The entry was not found. It may have been deleted in the meantime.",
@@ -125,6 +126,7 @@ export function errorText(code: string, t: Translate): string {
     const status = Number(http[1]);
     if (status === 403 || status === 401) return t(ERROR_TEXTS.forbidden);
     if (status === 404) return t(ERROR_TEXTS.not_found);
+    if (status === 429) return t(ERROR_TEXTS.throttled);
     if (status >= 500) return t("The server reported an error. Please try again later.");
     return t("The request failed (HTTP {{status}}).", { status });
   }

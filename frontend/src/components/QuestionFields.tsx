@@ -90,9 +90,9 @@ function OptionsInput({ rows, onChange, error }: {
     setTranslating(true);
     setTranslateFailed(false);
     try {
-      onChange(await fillEmptyEnglish(rows, (text, source, target) => translateContent(text, source, target, "text")));
-    } catch {
-      setTranslateFailed(true);
+      const result = await fillEmptyEnglish(rows, (text, source, target) => translateContent(text, source, target, "text"));
+      onChange(result.rows);
+      setTranslateFailed(result.failed > 0);
     } finally {
       setTranslating(false);
     }
@@ -104,11 +104,11 @@ function OptionsInput({ rows, onChange, error }: {
       <ul className="space-y-2">
         {rows.map((r, i) => (
           <li key={i} className="flex items-center gap-2">
-            <TextInput aria-label={t("Option {{n}}", { n: i + 1 })} value={r.de} maxLength={200}
+            <TextInput aria-label={t("Option {{n}}", { n: i + 1 })} value={r.de} maxLength={200} disabled={translating}
                        onChange={(e) => update(i, { de: e.target.value })} />
             <TextInput aria-label={t("Option {{n}} (English)", { n: i + 1 })} placeholder={t("English")}
-                       value={r.en} maxLength={200} onChange={(e) => update(i, { en: e.target.value })} />
-            <button type="button" disabled={rows.length <= 2} title={t("Remove option")} aria-label={t("Remove option")}
+                       disabled={translating} value={r.en} maxLength={200} onChange={(e) => update(i, { en: e.target.value })} />
+            <button type="button" disabled={translating || rows.length <= 2} title={t("Remove option")} aria-label={t("Remove option")}
                     onClick={() => onChange(rows.filter((_, j) => j !== i))}
                     className="rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 dark:hover:bg-red-950/40">
               <X aria-hidden className="h-4 w-4" />
@@ -117,7 +117,7 @@ function OptionsInput({ rows, onChange, error }: {
         ))}
       </ul>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button onClick={() => onChange([...rows, { de: "", en: "" }])}>
+        <Button disabled={translating} onClick={() => onChange([...rows, { de: "", en: "" }])}>
           <span className="inline-flex items-center gap-1"><Plus aria-hidden className="h-4 w-4" />{t("Add option")}</span>
         </Button>
         {canSuggest && (
@@ -130,7 +130,7 @@ function OptionsInput({ rows, onChange, error }: {
         )}
       </div>
       {translateFailed && (
-        <span role="alert" className={errorClass}>{t("The translation suggestion failed. Please try again later.")}</span>
+        <span role="alert" className={errorClass}>{t("Some options could not be translated. Please try again later.")}</span>
       )}
       <span className="mt-1 block text-xs text-slate-500">{t("At least two options.")}</span>
       {englishOptionsIncomplete(rows) && (
