@@ -30,6 +30,7 @@ from manage.views.organizers import (
     OrganizerDetailView,
     OrganizerListView,
 )
+from manage.views.question_templates import QuestionTemplateDetailView, QuestionTemplateListView
 from manage.views.registrations import (
     ACTIONS,
     RegistrationActionView,
@@ -64,6 +65,8 @@ urlpatterns = [
     path("organizers/<slug:slug>/grants/<int:pk>/", GroupGrantDetailView.as_view()),
     path("venues/", VenueListView.as_view()),
     path("venues/<int:pk>/", VenueDetailView.as_view()),
+    path("question-templates/", QuestionTemplateListView.as_view()),
+    path("question-templates/<int:pk>/", QuestionTemplateDetailView.as_view()),
     path("users/", UserSearchView.as_view()),
     path("events/", EventListView.as_view()),
     path("events/<int:pk>/", EventDetailView.as_view()),

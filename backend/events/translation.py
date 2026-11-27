@@ -3,7 +3,7 @@
 
 from modeltranslation.translator import TranslationOptions, register
 
-from events.models import Event, Question
+from events.models import Event, Question, QuestionTemplate
 
 
 @register(Event)
@@ -13,4 +13,9 @@ class EventTranslationOptions(TranslationOptions):
 
 @register(Question)
 class QuestionTranslationOptions(TranslationOptions):
-    fields = ("label",)
+    fields = ("label", "hint")
+
+
+@register(QuestionTemplate)
+class QuestionTemplateTranslationOptions(TranslationOptions):
+    fields = ("label", "hint")

@@ -222,11 +222,22 @@ export interface Question {
   position: number;
   label_de: string;
   label_en: string;
+  hint_de: string;
+  hint_en: string;
   kind: QuestionKind;
   options: string[];
+  options_en: string[];
   required: boolean;
 }
 export type QuestionInput = Partial<Omit<Question, "id">>;
+
+/** Reusable question of the instance (managed by sysadmins, applied to events as a copy). */
+export interface QuestionTemplate extends Question {
+  is_active: boolean;
+  updated_at: string;
+  updated_by_name: string;
+}
+export type QuestionTemplateInput = Partial<Omit<QuestionTemplate, "id" | "updated_at" | "updated_by_name">>;
 
 // --- Invite codes --------------------------------------------------------------
 

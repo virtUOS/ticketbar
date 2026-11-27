@@ -6,14 +6,16 @@
 Events the user cannot manage answer 404 everywhere; organizer-admin-only
 actions (delete, lock, unlock) on a managed event answer 403.
 """
+import copy
+
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Max, Prefetch, Q
 from rest_framework import status as http
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 
 from accounts.roles import creatable_organizers, managed_events
-from events.models import Event, EventDay, Question, Quota
+from events.models import Event, EventDay, Question, QuestionTemplate, Quota
 from manage.errors import ApiError, invalid
 from manage.permissions import (
     check_event_admin,
@@ -205,6 +207,26 @@ def _save_question(question, data):
     return question
 
 
+def _apply_template(event, data):
+    """New question at the end of ``event``, copied from an active template."""
+    template_id = data["template"]
+    template = None
+    if set(data) == {"template"} and isinstance(template_id, int | str) and not isinstance(
+        template_id, bool
+    ):
+        try:
+            template = QuestionTemplate.objects.filter(pk=template_id, is_active=True).first()
+        except (ValueError, TypeError):
+            template = None
+    if template is None:
+        return invalid({"template": ["invalid"]})
+    last = event.questions.aggregate(last=Max("position"))["last"]
+    fields = {k: copy.deepcopy(v) for k, v in template.question_fields().items()}
+    fields["position"] = 0 if last is None else last + 1
+    question = _save_question(Question(event=event), fields)
+    return Response(QuestionSerializer(question).data, status=http.HTTP_201_CREATED)
+
+
 class QuestionListView(ManageAPIView):
     def get(self, request, pk):
         event = get_managed_event(request.user, pk)
@@ -212,6 +234,8 @@ class QuestionListView(ManageAPIView):
 
     def post(self, request, pk):
         event = get_writable_event(request.user, pk)
+        if "template" in request.data:
+            return _apply_template(event, request.data)
         data = _validated(QuestionSerializer, request.data)
         # Allowed on published events too; later it becomes a follow-up question.
         question = _save_question(Question(event=event), data)

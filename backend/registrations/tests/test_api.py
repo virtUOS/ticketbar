@@ -282,11 +282,36 @@ class PublicEventTests(ApiTestCase):
         self.assertEqual(
             body["questions"],
             [{"id": q.id, "label": "Food?", "kind": "choice",
-              "options": ["veg", "meat"], "required": True}],
+              "options": ["veg", "meat"], "option_labels": ["veg", "meat"],
+              "hint": "", "required": True}],
         )
         body = self.client.get("/api/public/events/sommerfest/?lang=de").json()
         self.assertEqual(body["title"], "Sommerfest")
         self.assertEqual(body["questions"][0]["label"], "Essen?")
+
+    def test_public_question_option_labels_en(self):
+        Question.objects.create(
+            event=self.ev, label_de="Essen?", label_en="Food?",
+            hint_de="Bitte wählen", hint_en="Please choose",
+            kind=Question.Kind.CHOICE, options=["vegetarisch", "vegan"],
+            options_en=["vegetarian", "vegan"],
+        )
+        q = self.client.get("/api/public/events/sommerfest/?lang=en").json()["questions"][0]
+        self.assertEqual(q["options"], ["vegetarisch", "vegan"])
+        self.assertEqual(q["option_labels"], ["vegetarian", "vegan"])
+        self.assertEqual(q["hint"], "Please choose")
+        q = self.client.get("/api/public/events/sommerfest/?lang=de").json()["questions"][0]
+        self.assertEqual(q["option_labels"], ["vegetarisch", "vegan"])
+        self.assertEqual(q["hint"], "Bitte wählen")
+
+    def test_public_question_without_options_en(self):
+        Question.objects.create(
+            event=self.ev, label="Essen?", kind=Question.Kind.CHOICE,
+            options=["vegetarisch", "vegan"],
+        )
+        q = self.client.get("/api/public/events/sommerfest/?lang=en").json()["questions"][0]
+        self.assertEqual(q["option_labels"], q["options"])
+        self.assertEqual(q["hint"], "")
 
     def test_unpublished_or_locked_event_404(self):
         for status in (Event.Status.DRAFT, Event.Status.ENDED, Event.Status.CANCELLED):
@@ -604,6 +629,26 @@ class MyRegistrationTests(ApiTestCase):
                 {"question_id": q2.id, "label": "Vegetarisch?", "value": True},
             ],
         )
+
+    def test_my_registration_translates_answer(self):
+        q = Question.objects.create(
+            event=self.ev, label="Essen", kind="choice",
+            options=["vegetarisch", "vegan"], options_en=["vegetarian", "vegan"],
+        )
+        m = Question.objects.create(
+            event=self.ev, position=2, label="Tage", kind="multi",
+            options=["Montag", "Dienstag"], options_en=["Monday", "Tuesday"],
+        )
+        r = reg(self.ev, email="t@x.de", answers={str(q.id): "vegetarisch", str(m.id): ["Montag"]})
+        body = self.client.get(self.url(r) + "?lang=en").json()
+        self.assertEqual([a["value"] for a in body["answers"]], ["vegetarian", ["Monday"]])
+        body = self.client.get(self.url(r) + "?lang=de").json()
+        self.assertEqual([a["value"] for a in body["answers"]], ["vegetarisch", ["Montag"]])
+        q.options = ["vegan", "andere"]
+        q.options_en = ["vegan", "other"]
+        q.save()
+        body = self.client.get(self.url(r) + "?lang=en").json()
+        self.assertEqual(body["answers"][0]["value"], "vegetarisch")
 
     def test_waitlist_position_counts_only_eligible_same_quota(self):
         self.quota.seats = 0

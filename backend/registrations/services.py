@@ -615,7 +615,9 @@ QUOTA_COPY_FIELDS = (
     "name", "position", "seats", "access", "opens_at", "closes_at",
     "acceptance", "auto_limit", "when_full", "release_at",
 )
-QUESTION_COPY_FIELDS = (*_translated("label"), "position", "kind", "options", "required")
+QUESTION_COPY_FIELDS = (
+    *_translated("label", "hint"), "position", "kind", "options", "options_en", "required",
+)
 
 
 def _slug_candidates(title):

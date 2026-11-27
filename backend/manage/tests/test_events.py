@@ -732,7 +732,37 @@ class QuestionTests(EventSetup):
         self.assertFalse(Question.objects.filter(pk=qid).exists())
 
 
+class QuestionHintTests(EventSetup):
+    def test_question_hint_and_options_en_roundtrip(self):
+        question = Question.objects.create(
+            event=self.event, label_de="Essen?", kind="choice", options=["a", "b"]
+        )
+        url = self.url(suffix=f"questions/{question.pk}/")
+        resp = self.as_user(self.member).patch(
+            url,
+            {"hint_de": "Hinweis", "hint_en": "Hint", "options_en": ["A", "B"]},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        listed = self.client.get(self.url(suffix="questions/")).json()[0]
+        self.assertEqual(listed["hint_de"], "Hinweis")
+        self.assertEqual(listed["hint_en"], "Hint")
+        self.assertEqual(listed["options_en"], ["A", "B"])
+
+
 class CopyTests(EventSetup):
+    def test_copy_event_copies_hint_and_options_en(self):
+        Question.objects.create(
+            event=self.event, label_de="Essen?", hint_de="Bitte wählen", hint_en="Please pick",
+            kind="choice", options=["a", "b"], options_en=["x", "y"],
+        )
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        q = Event.objects.get(pk=resp.json()["id"]).questions.get()
+        self.assertEqual((q.hint_de, q.hint_en), ("Bitte wählen", "Please pick"))
+        self.assertEqual(q.options_en, ["x", "y"])
+
     def test_copy_event(self):
         self.event.summary_en = "Short"
         self.event.description_de = "<p>Beschreibung</p>"

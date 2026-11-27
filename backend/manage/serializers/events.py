@@ -218,10 +218,28 @@ class QuotaSerializer(serializers.ModelSerializer):
         return _usage(self, quota)["waitlisted"]
 
 
-class QuestionSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
-    TRANSLATED = {"label": 300}
+QUESTION_FIELDS = [
+    "position",
+    *_columns(("label", "hint")),
+    "kind",
+    "options",
+    "options_en",
+    "required",
+]
 
+
+class QuestionFieldsSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
+    """Fields shared by event questions and question templates."""
+
+    TRANSLATED = {"label": 300, "hint": 500}
+
+    options_en = serializers.ListField(
+        child=serializers.CharField(allow_blank=True), required=False
+    )
+
+
+class QuestionSerializer(QuestionFieldsSerializer):
     class Meta:
         model = Question
-        fields = ["id", "position", *_columns(("label",)), "kind", "options", "required"]
+        fields = ["id", *QUESTION_FIELDS]
         read_only_fields = ["id"]
