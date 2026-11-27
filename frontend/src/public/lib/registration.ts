@@ -8,6 +8,8 @@ import { getRegistration } from "../api";
 import type { Lang, TFn, Vars } from "../i18n";
 import type { AnswerValue } from "./form";
 
+export type RegistrationMessage = { id: number; subject: string; body: string; created_at: string };
+
 export type MyRegistration = {
   status: string;
   email_unverified: boolean;
@@ -21,6 +23,8 @@ export type MyRegistration = {
   /** With labels, in question order. */
   answers: { question_id: number; label: string; value: AnswerValue }[];
   language: string;
+  /** In the registration's language, newest first. */
+  messages: RegistrationMessage[];
   event: {
     slug: string;
     title: string;

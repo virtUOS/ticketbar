@@ -15,7 +15,7 @@ from events.codes import generate
 from events.models import Event, EventDay, InviteCode, Question, Quota
 from events.testing import make_event, make_quota
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
-from registrations.models import Registration
+from registrations.models import Message, Registration
 from registrations.services import cancel, register, verify
 from venues.models import Venue
 
@@ -517,6 +517,32 @@ class MyRegistrationTests(ApiTestCase):
         r = reg(self.ev)
         days = self.client.get(self.url(r)).json()["event"]["days"]
         self.assertEqual(len(days), 2)
+
+    def test_my_registration_lists_messages(self):
+        r = reg(self.ev, language="en")
+        verify(r)
+        old = Message.objects.create(
+            event=self.ev, subject_de="Alt", body_de="Nur deutsch\nZeile 2",
+            audience="statuses", statuses=["confirmed"],
+            created_at=now() - timedelta(days=1),
+        )
+        new = Message.objects.create(
+            event=self.ev, subject_de="Neu", body_de="Text",
+            subject_en="New", body_en="English text",
+            audience="statuses", statuses=["confirmed"],
+        )
+        messages = self.client.get(self.url(r)).json()["messages"]
+        self.assertEqual([m["id"] for m in messages], [new.pk, old.pk])
+        self.assertEqual(messages[0]["subject"], "New")
+        self.assertEqual(messages[0]["body"], "English text")
+        self.assertEqual(messages[1]["subject"], "Alt")
+        self.assertEqual(messages[1]["body"], "Nur deutsch\nZeile 2")
+        for m in messages:
+            self.assertEqual(set(m), {"id", "subject", "body", "created_at"})
+
+    def test_my_registration_without_messages(self):
+        r = reg(self.ev)
+        self.assertEqual(self.client.get(self.url(r)).json()["messages"], [])
 
     def test_get_does_not_change_state(self):
         r = reg(self.ev)

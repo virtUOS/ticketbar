@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
 import { formatEventWhen } from "../lib/format";
+import { MessageList } from "../components/MessageList";
 import { WhenList } from "../components/WhenList";
 import { actionsFor, formatAnswer, loadRegistration, mailUnverified, statusHeading, type MyRegistration } from "../lib/registration";
 
@@ -235,6 +236,8 @@ export function MyRegistrationPage({ token }: { token: string }) {
           </a>
         </p>
       </section>
+
+      <MessageList messages={reg.messages} t={t} lang={lang} />
 
       <section aria-labelledby="mine-h" className="mt-6">
         <h2 id="mine-h" className="text-xl font-semibold">{t("Your details")}</h2>

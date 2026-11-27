@@ -14,6 +14,7 @@ from events.models import Event, Quota
 from events.schedule import event_day_bounds
 from registrations.engine.allocation import is_open
 from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
+from registrations.messages import visible_messages
 from registrations.models import Registration
 from registrations.queries import waitlist_position
 from registrations.services import quota_states
@@ -172,6 +173,22 @@ def _labeled_answers(registration):
     ]
 
 
+def _messages(registration, dt):
+    """Visible messages in the registration's language, newest first (no author)."""
+    out = []
+    for m in visible_messages(registration):
+        subject, body = m.text(registration.language)
+        out.append(
+            {
+                "id": m.pk,
+                "subject": subject,
+                "body": body,
+                "created_at": dt.to_representation(m.created_at),
+            }
+        )
+    return out
+
+
 def my_registration(registration, now=None):
     """The participant's "My registration" view (never includes the token)."""
     now = now or timezone.now()
@@ -192,6 +209,7 @@ def my_registration(registration, now=None):
         "companion_names": registration.companion_names,
         "answers": _labeled_answers(registration),
         "language": registration.language,
+        "messages": _messages(registration, dt),
         "event": {
             "slug": event.slug,
             "title": event.title,
