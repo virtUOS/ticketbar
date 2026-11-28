@@ -176,6 +176,11 @@ export interface Event {
   verification_hours: number;
   max_companions: number;
   promote_until_hours_before: number | null;
+  /** 0–3 distinct days (1–60) before the start. */
+  reminder_days: number[];
+  attendance_enabled: boolean;
+  attendance_request_days: number;
+  attendance_deadline_days: number;
   contact_email: string;
   personal_data_deleted_at: string | null;
   quotas: QuotaSummary[];
@@ -304,7 +309,7 @@ export type AcceptResult =
 // --- Registrations ---------------------------------------------------------------
 
 export type RegistrationStatus = "pending" | "confirmed" | "waitlisted" | "rejected" | "cancelled";
-export type RegistrationAction = "accept" | "reject" | "cancel" | "offer";
+export type RegistrationAction = "accept" | "reject" | "cancel" | "offer" | "confirm_attendance";
 export type BulkAction = "accept" | "reject" | "cancel";
 
 export interface RegistrationListEntry {
@@ -317,6 +322,8 @@ export interface RegistrationListEntry {
   companions: number;
   created_at: string;
   waitlist_position: number | null;
+  attendance_due_at: string | null;
+  attendance_confirmed_at: string | null;
 }
 
 export interface TimelineEntry {
@@ -335,8 +342,11 @@ export interface RegistrationDetail extends RegistrationListEntry {
   timeline: TimelineEntry[];
 }
 
+export type AttendanceFilter = "open" | "confirmed";
+
 export interface RegistrationFilter {
   status?: RegistrationStatus;
+  attendance?: AttendanceFilter;
   quota?: number;
   q?: string;
   page?: number;

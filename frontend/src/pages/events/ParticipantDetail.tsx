@@ -12,6 +12,7 @@ import type { RegistrationAction, RegistrationDetail, RegistrationStatus, Timeli
 import { useConfirm } from "../../components/ConfirmProvider";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, ErrorNote, Field, PageIntro, TextArea } from "../../components/ui";
+import { attendanceLabel } from "../../lib/attendance";
 import { formatDateTime } from "../../lib/format";
 import { describeTimeline } from "../../lib/timeline";
 import { useApi } from "../../lib/useApi";
@@ -19,12 +20,13 @@ import { useEventContext } from "./EventEditor";
 
 const NOTE_MAX_LENGTH = 2000;
 
-// t("Accept") t("Decline") t("Cancel registration") t("Offer a seat")
+// t("Accept") t("Decline") t("Cancel registration") t("Offer a seat") t("Record attendance confirmation")
 const ACTION_LABELS: Record<RegistrationAction, string> = {
   accept: "Accept",
   reject: "Decline",
   cancel: "Cancel registration",
   offer: "Offer a seat",
+  confirm_attendance: "Record attendance confirmation",
 };
 
 const ACTIONS: Record<RegistrationStatus, RegistrationAction[]> = {
@@ -86,6 +88,14 @@ function Registration({ registration: r, readOnly, mayNote, eventId, lang, onCha
       });
       if (!ok) return;
     }
+    if (action === "confirm_attendance") {
+      const ok = await confirm({
+        title: t("Record the attendance confirmation of {{name}}?", { name: r.name }),
+        body: t("Use this if the person confirmed attendance in another way, for example by phone. The seat stays with them."),
+        confirmLabel: t(ACTION_LABELS[action]),
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     try {
       await actOnRegistration(eventId, r.id, action);
@@ -98,8 +108,12 @@ function Registration({ registration: r, readOnly, mayNote, eventId, lang, onCha
     }
   }
 
-  const actions = readOnly ? [] : ACTIONS[r.status];
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "–");
+  const actions: RegistrationAction[] = readOnly ? [] : [
+    ...ACTIONS[r.status],
+    ...(r.status === "confirmed" && r.attendance_due_at && !r.attendance_confirmed_at ? ["confirm_attendance" as const] : []),
+  ];
+  const attendance = attendanceLabel(r, t, date);
 
   return (
     <>
@@ -112,7 +126,7 @@ function Registration({ registration: r, readOnly, mayNote, eventId, lang, onCha
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => (
               <Button key={a} disabled={busy} onClick={() => void act(a)}
-                      variant={a === "accept" || a === "offer" ? "primary" : "danger"}>
+                      variant={a === "accept" || a === "offer" ? "primary" : a === "confirm_attendance" ? "secondary" : "danger"}>
                 {t(ACTION_LABELS[a])}
               </Button>
             ))}
@@ -135,6 +149,7 @@ function Registration({ registration: r, readOnly, mayNote, eventId, lang, onCha
           <Item label={t("Language")}>{r.language === "en" ? "English" : r.language === "de" ? "Deutsch" : r.language}</Item>
           <Item label={t("Registered on")}>{date(r.created_at)}</Item>
           <Item label={t("Status changed on")}>{date(r.status_changed_at)}</Item>
+          {attendance && <Item label={t("Attendance")}>{attendance}</Item>}
           <Item label={t("E-mail address confirmed on")}>
             {r.email_verified_at ? date(r.email_verified_at) : r.email_unverified ? t("Not yet") : "–"}
           </Item>

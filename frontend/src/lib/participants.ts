@@ -3,13 +3,15 @@
 
 /** Participants tab: filters in the URL, export file names, result lists of bulk requests. */
 import type {
-  BulkResults, CodeSendResult, RegistrationFilter, RegistrationListEntry, RegistrationStatus,
+  AttendanceFilter, BulkResults, CodeSendResult, RegistrationFilter, RegistrationListEntry, RegistrationStatus,
 } from "../api/types";
 import { errorText, type Translate } from "./errors";
 
 export const REGISTRATION_STATUSES: readonly RegistrationStatus[] = [
   "pending", "confirmed", "waitlisted", "rejected", "cancelled",
 ];
+
+export const ATTENDANCE_FILTERS: readonly AttendanceFilter[] = ["open", "confirmed"];
 
 const positiveInt = (value: string | null): number | undefined => {
   if (!value || !/^\d+$/.test(value)) return undefined;
@@ -22,6 +24,8 @@ export function filterFromQuery(params: URLSearchParams): RegistrationFilter {
   const filter: RegistrationFilter = {};
   const status = params.get("status");
   if (status && (REGISTRATION_STATUSES as readonly string[]).includes(status)) filter.status = status as RegistrationStatus;
+  const attendance = params.get("attendance");
+  if (attendance && (ATTENDANCE_FILTERS as readonly string[]).includes(attendance)) filter.attendance = attendance as AttendanceFilter;
   const quota = positiveInt(params.get("quota"));
   if (quota !== undefined) filter.quota = quota;
   const q = params.get("q")?.trim();
@@ -35,6 +39,7 @@ export function filterFromQuery(params: URLSearchParams): RegistrationFilter {
 export function queryFromFilter(filter: RegistrationFilter): string {
   const params = new URLSearchParams();
   if (filter.status) params.set("status", filter.status);
+  if (filter.attendance) params.set("attendance", filter.attendance);
   if (filter.quota) params.set("quota", String(filter.quota));
   if (filter.q?.trim()) params.set("q", filter.q.trim());
   if (filter.page && filter.page > 1) params.set("page", String(filter.page));

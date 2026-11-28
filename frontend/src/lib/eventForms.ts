@@ -8,6 +8,7 @@
 import type { Event, EventPatch } from "../api/types";
 import { fromLocalInput, toLocalInput } from "./datetime";
 import { sameDays, type DayForm } from "./schedule";
+import { formatReminderDays, parseReminderDays } from "./attendance";
 import { changedFields } from "./events";
 
 /** Rich-text HTML without text or image (like @basicbar/ui's isEmptyHtml, without DOM). */
@@ -56,12 +57,18 @@ export type SettingsForm = {
   max_companions: string;
   /** "" = promote until the event starts. */
   promote_until_hours_before: string;
+  /** Comma-separated days, see `parseReminderDays`. */
+  reminder_days: string;
+  attendance_enabled: boolean;
+  attendance_request_days: string;
+  attendance_deadline_days: string;
   contact_email: string;
   registration_opens_at: string;
   registration_closes_at: string;
 };
 export const SETTINGS_FIELDS: (keyof SettingsForm)[] = [
   "require_email_verification", "verification_hours", "max_companions", "promote_until_hours_before",
+  "reminder_days", "attendance_enabled", "attendance_request_days", "attendance_deadline_days",
   "contact_email", "registration_opens_at", "registration_closes_at",
 ];
 
@@ -71,6 +78,10 @@ export function settingsForm(e: Event): SettingsForm {
     verification_hours: String(e.verification_hours),
     max_companions: String(e.max_companions),
     promote_until_hours_before: e.promote_until_hours_before === null ? "" : String(e.promote_until_hours_before),
+    reminder_days: formatReminderDays(e.reminder_days),
+    attendance_enabled: e.attendance_enabled,
+    attendance_request_days: String(e.attendance_request_days),
+    attendance_deadline_days: String(e.attendance_deadline_days),
     contact_email: e.contact_email,
     registration_opens_at: toLocalInput(e.registration_opens_at),
     registration_closes_at: toLocalInput(e.registration_closes_at),
@@ -89,6 +100,14 @@ export function settingsPatch(initial: SettingsForm, form: SettingsForm): EventP
   if (c.promote_until_hours_before !== undefined) {
     patch.promote_until_hours_before = c.promote_until_hours_before.trim() === "" ? null : Number(c.promote_until_hours_before);
   }
+  if (c.reminder_days !== undefined) {
+    // Invalid text never reaches the API: the page blocks saving (see EventSettings).
+    const days = parseReminderDays(c.reminder_days);
+    if (days) patch.reminder_days = days;
+  }
+  if (c.attendance_enabled !== undefined) patch.attendance_enabled = c.attendance_enabled;
+  if (c.attendance_request_days !== undefined) patch.attendance_request_days = num(c.attendance_request_days);
+  if (c.attendance_deadline_days !== undefined) patch.attendance_deadline_days = num(c.attendance_deadline_days);
   if (c.contact_email !== undefined) patch.contact_email = c.contact_email.trim();
   if (c.registration_opens_at !== undefined) patch.registration_opens_at = fromLocalInput(c.registration_opens_at);
   if (c.registration_closes_at !== undefined) patch.registration_closes_at = fromLocalInput(c.registration_closes_at);

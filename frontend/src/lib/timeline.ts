@@ -67,6 +67,16 @@ export function describeTimeline(entry: TimelineEntry, t: Translate): TimelineTe
     case "message":
       if (typeof data.subject === "string" && data.subject) details.push(data.subject);
       return result(t("Message"));
+    case "reminder":
+      return result(t("Reminder"));
+    case "attendance_requested":
+      return result(t("Attendance requested"));
+    case "attendance_nudged":
+      return result(t("Attendance requested again"));
+    case "attendance_confirmed":
+      return result(t("Attendance confirmed"));
+    case "attendance_released":
+      return result(t("Seat released (no confirmation)"));
     default:
       return result(entry.kind);
   }

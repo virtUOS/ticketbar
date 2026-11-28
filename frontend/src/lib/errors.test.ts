@@ -98,6 +98,18 @@ describe("fieldError", () => {
     );
   });
 
+  it("explains the attendance codes without raw codes", () => {
+    expect(errorText("not_confirmable", tDe)).not.toContain("not_confirmable");
+    expect(errorText("not_confirmable", tDe)).toContain("Zusage");
+    expect(fieldError({ attendance_deadline_days: ["not_before_request"] }, "attendance_deadline_days", tDe))
+      .toBe("Die Frist muss nach der Anfrage liegen (in Tagen vor Beginn gezählt).");
+    expect(fieldError({ attendance_request_days: ["min_value"] }, "attendance_request_days", tDe)).toBe("Der Wert ist zu klein.");
+    expect(fieldError({ attendance_request_days: ["max_value"] }, "attendance_request_days", tDe)).toBe("Der Wert ist zu groß.");
+    expect(fieldError({ reminder_days: ["invalid"] }, "reminder_days", tDe)).toBe("Bitte geben Sie einen gültigen Wert ein.");
+    expect(errorMessage(new ApiError(400, "invalid", { attendance_deadline_days: ["not_before_request"] }), tDe))
+      .not.toContain("not_before_request");
+  });
+
   it("falls back to the general texts", () => {
     expect(fieldError({ event: ["event_locked"] }, "event", tEn)).toBe(errorText("event_locked", tEn));
   });
