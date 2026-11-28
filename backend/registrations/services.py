@@ -604,6 +604,11 @@ def _mail_ok(event):
     return Q()
 
 
+# The nudge goes out 24 hours before the deadline, only if the request was
+# sent at least this many hours before it.
+NUDGE_MIN_LEAD_HOURS = 48
+
+
 def release_overdue_attendance(now=None):
     """Release the places of confirmed registrations that missed their deadline.
 
@@ -611,6 +616,11 @@ def release_overdue_attendance(now=None):
     Returns the number of released registrations. The conditions are checked
     again on the rows re-read under the event lock, so a confirmation that
     arrived in between keeps the place.
+
+    A registration that should have been reminded (see ``nudge_attendance``)
+    but was not (event paused, background run down) keeps its place: the
+    deadline moves to 24 hours from now so the reminder can still go out, or,
+    if that is not before the start, the confirmation is no longer required.
     """
     now = now or timezone.now()
 
@@ -637,16 +647,51 @@ def release_overdue_attendance(now=None):
                 .filter(event=event)
                 .order_by("attendance_due_at", "id")
             )
+            released = 0
             for registration in overdue:
+                if _missed_nudge(registration):
+                    _defer_deadline(registration, event, now)
+                    continue
                 data = {"from": registration.status}
                 _return_personal_code(registration, data)
                 _set_status(
                     registration, CANCELLED, now, Kind.ATTENDANCE_RELEASED, data
                 )
-            count += len(overdue)
-            if overdue:
+                released += 1
+            count += released
+            if released:
                 _promote_locked(event, now)
     return count
+
+
+def _nudge_eligible(registration):
+    """The request went out at least 48 hours before the deadline."""
+    requested = registration.attendance_requested_at
+    due = registration.attendance_due_at
+    return (
+        requested is not None
+        and due is not None
+        and requested <= due - timedelta(hours=NUDGE_MIN_LEAD_HOURS)
+    )
+
+
+def _missed_nudge(registration):
+    """Eligible for the reminder before the deadline, but none was written."""
+    return _nudge_eligible(registration) and not registration.timeline.filter(
+        kind=Kind.ATTENDANCE_NUDGED,
+        created_at__gte=registration.attendance_requested_at,
+    ).exists()
+
+
+def _defer_deadline(registration, event, now):
+    """Give an unreminded registration 24 more hours (caller holds the event lock)."""
+    due = now + timedelta(hours=24)
+    if due < event.starts_at:
+        registration.attendance_due_at = due
+    else:
+        registration.attendance_due_at = None
+        registration.attendance_requested_at = None
+    registration.save(update_fields=["attendance_due_at", "attendance_requested_at"])
 
 
 def request_attendance(now=None, limit=500):
@@ -723,7 +768,8 @@ def nudge_attendance(now=None, limit=500):
             attendance_confirmed_at__isnull=True,
             attendance_due_at__gt=now,
             attendance_due_at__lte=now + timedelta(hours=24),
-            attendance_requested_at__lte=F("attendance_due_at") - timedelta(hours=48),
+            attendance_requested_at__lte=F("attendance_due_at")
+            - timedelta(hours=NUDGE_MIN_LEAD_HOURS),
         ).exclude(
             Exists(
                 TimelineEntry.objects.filter(

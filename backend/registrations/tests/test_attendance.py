@@ -431,6 +431,8 @@ class ReleaseAttendanceTests(DjangoTestCase):
         self.waiter = reg(self.ev, "b@x.de", now=self.ev.starts_at - timedelta(days=9))
         services.request_attendance(now=self.ev.starts_at - timedelta(days=5))
         self.due = attendance.event_deadline(self.ev)
+        # the reminder 24 hours before the deadline went out
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=24)), 1)
 
     def test_overdue_released_and_waiter_promoted(self):
         self.assertEqual(self.waiter.status, "waitlisted")
@@ -490,3 +492,72 @@ class ReleaseAttendanceTests(DjangoTestCase):
         self.assertEqual(code.uses, 0)
         entry = self.first.timeline.get(kind=self.K.ATTENDANCE_RELEASED)
         self.assertTrue(entry.data["code_returned"])
+
+
+class ReleaseWithoutNudgeTests(DjangoTestCase):
+    """A deadline only releases the place once the reminder could go out."""
+
+    K = TimelineEntry.Kind
+
+    def setUp(self):
+        self.ev = full_event()
+        self.first = reg(self.ev, "a@x.de", now=self.ev.starts_at - timedelta(days=9))
+        self.waiter = reg(self.ev, "b@x.de", now=self.ev.starts_at - timedelta(days=9))
+        services.request_attendance(now=self.ev.starts_at - timedelta(days=5))
+        self.due = attendance.event_deadline(self.ev)
+
+    def test_paused_event_without_nudge_moves_deadline(self):
+        self.ev.status = "paused"
+        self.ev.save()
+        now = self.due + timedelta(minutes=1)
+        self.assertEqual(services.release_overdue_attendance(now=now), 0)
+        self.first.refresh_from_db()
+        self.waiter.refresh_from_db()
+        self.assertEqual(self.first.status, CONFIRMED)
+        self.assertEqual(self.first.attendance_due_at, now + timedelta(hours=24))
+        self.assertEqual(self.waiter.status, "waitlisted")
+        self.assertFalse(self.first.timeline.filter(kind=self.K.ATTENDANCE_RELEASED).exists())
+
+    def test_missed_nudge_is_sent_then_released_after_new_deadline(self):
+        # the tick was down while the reminder was due
+        now = self.due + timedelta(hours=3)
+        self.assertEqual(services.release_overdue_attendance(now=now), 0)
+        self.assertEqual(services.nudge_attendance(now=now), 1)
+        self.first.refresh_from_db()
+        new_due = now + timedelta(hours=24)
+        self.assertEqual(self.first.attendance_due_at, new_due)
+        self.assertEqual(
+            services.release_overdue_attendance(now=new_due - timedelta(minutes=1)), 0
+        )
+        self.assertEqual(
+            services.release_overdue_attendance(now=new_due + timedelta(minutes=1)), 1
+        )
+        self.first.refresh_from_db()
+        self.waiter.refresh_from_db()
+        self.assertEqual(self.first.status, CANCELLED)
+        self.assertEqual(self.waiter.status, CONFIRMED)
+
+    def test_late_promotion_released_without_nudge(self):
+        services.confirm_attendance(self.first, now=self.due - timedelta(hours=30))
+        promoted_at = self.due - timedelta(hours=12)
+        services.cancel(self.first, now=promoted_at)
+        self.waiter.refresh_from_db()
+        self.assertEqual(self.waiter.status, CONFIRMED)
+        self.assertEqual(self.waiter.attendance_due_at, promoted_at + timedelta(hours=24))
+        now = self.waiter.attendance_due_at + timedelta(minutes=1)
+        self.assertEqual(services.release_overdue_attendance(now=now), 1)
+        self.waiter.refresh_from_db()
+        self.assertEqual(self.waiter.status, CANCELLED)
+
+    def test_moved_deadline_too_close_to_start_drops_obligation(self):
+        ev = att_event(attendance_deadline_days=1)
+        r = reg(ev, "c@x.de", now=ev.starts_at - timedelta(days=9))
+        services.request_attendance(now=ev.starts_at - timedelta(days=5))
+        r.refresh_from_db()
+        self.assertEqual(r.attendance_due_at, ev.starts_at - timedelta(days=1))
+        now = r.attendance_due_at + timedelta(minutes=1)
+        self.assertEqual(services.release_overdue_attendance(now=now), 0)
+        r.refresh_from_db()
+        self.assertEqual(r.status, CONFIRMED)
+        self.assertIsNone(r.attendance_due_at)
+        self.assertIsNone(r.attendance_requested_at)
