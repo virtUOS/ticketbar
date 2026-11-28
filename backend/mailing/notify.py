@@ -68,7 +68,7 @@ CHANGED_TEMPLATES = {
     CANCELLED: CANCELLED,
 }
 # Timeline kinds that never send a mail; catch_up() skips them.
-SILENT_KINDS = (Kind.EXPIRED, Kind.NOTE)
+SILENT_KINDS = (Kind.EXPIRED, Kind.NOTE, Kind.ATTENDANCE_CONFIRMED)
 
 
 def _with_ics(template, entry):

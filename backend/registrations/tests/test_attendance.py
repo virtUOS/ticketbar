@@ -1,11 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest import TestCase
 
-from registrations import attendance
+from django.contrib.auth import get_user_model
+from django.test import TestCase as DjangoTestCase
+from django.utils.timezone import now as real_now
+
+from events.testing import make_event
+from mailing.models import SentMail
+from registrations import attendance, services
+from registrations.engine.status import CANCELLED, CONFIRMED
+from registrations.models import TimelineEntry
+from registrations.services import RegistrationError, register
 
 START = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
 
@@ -59,3 +68,203 @@ class TimeHelperTests(TestCase):
         self.assertTrue(attendance.deadline_after_promote_cutoff(stub(promote_until_hours_before=72)))
         self.assertFalse(attendance.deadline_after_promote_cutoff(stub(promote_until_hours_before=24)))
         self.assertFalse(attendance.deadline_after_promote_cutoff(stub(promote_until_hours_before=None)))
+
+
+def reg(ev, email, **kw):
+    kw.setdefault("answers", {})
+    kw.setdefault("language", "de")
+    kw.setdefault("name", email.split("@")[0])
+    return register(ev, email=email, **kw)
+
+
+def att_event(**kw):
+    """Starts in 10 days; request 5 days before, deadline 2 days before."""
+    start = real_now().replace(microsecond=0) + timedelta(days=10)
+    kw.setdefault("starts_at", start)
+    kw.setdefault("ends_at", kw["starts_at"] + timedelta(hours=3))
+    kw.setdefault("attendance_enabled", True)
+    kw.setdefault("require_email_verification", False)
+    return make_event(**kw)
+
+
+def full_event(**kw):
+    ev = att_event(**kw)
+    q = ev.quotas.get()
+    q.seats = 1
+    q.save()
+    return ev
+
+
+def waiter_promoted(ev, now):
+    """Fill the single seat, queue a waiter, cancel the first; return the waiter."""
+    first = reg(ev, "a@x.de", now=now - timedelta(days=9))
+    waiter = reg(ev, "b@x.de", now=now - timedelta(days=9))
+    assert waiter.status == "waitlisted"
+    services.cancel(first, now=now)
+    waiter.refresh_from_db()
+    return waiter
+
+
+class ConfirmHookTests(DjangoTestCase):
+    def test_promotion_in_window_sets_deadline(self):
+        ev = full_event()
+        now = ev.starts_at - timedelta(days=4)
+        w = waiter_promoted(ev, now)
+        self.assertEqual(w.status, CONFIRMED)
+        self.assertEqual(w.attendance_requested_at, now)
+        self.assertEqual(w.attendance_due_at, attendance.event_deadline(ev))
+        self.assertIsNone(w.attendance_confirmed_at)
+
+    def test_promotion_one_day_before_start_needs_no_confirmation(self):
+        ev = full_event()
+        now = ev.starts_at - timedelta(days=1)
+        w = waiter_promoted(ev, now)
+        self.assertEqual(w.status, CONFIRMED)
+        self.assertIsNone(w.attendance_due_at)
+
+    def test_promotion_before_window_sets_nothing(self):
+        ev = full_event()
+        w = waiter_promoted(ev, ev.starts_at - timedelta(days=8))
+        self.assertEqual(w.status, CONFIRMED)
+        self.assertIsNone(w.attendance_requested_at)
+        self.assertIsNone(w.attendance_due_at)
+        self.assertIsNone(w.attendance_confirmed_at)
+
+    def test_promotion_with_feature_off_sets_nothing(self):
+        ev = full_event(attendance_enabled=False)
+        w = waiter_promoted(ev, ev.starts_at - timedelta(days=4))
+        self.assertIsNone(w.attendance_due_at)
+        self.assertIsNone(w.attendance_requested_at)
+
+    def test_direct_confirmed_in_window_counts_as_confirmed(self):
+        ev = att_event()
+        now = ev.starts_at - timedelta(days=4)
+        r = reg(ev, "a@x.de", now=now)
+        self.assertEqual(r.status, CONFIRMED)
+        self.assertEqual(r.attendance_confirmed_at, now)
+        self.assertIsNone(r.attendance_due_at)
+        self.assertIsNone(r.attendance_requested_at)
+
+    def test_direct_confirmed_before_window_sets_nothing(self):
+        ev = att_event()
+        r = reg(ev, "a@x.de", now=ev.starts_at - timedelta(days=8))
+        self.assertIsNone(r.attendance_confirmed_at)
+
+    def test_verification_in_window_counts_as_confirmed(self):
+        ev = att_event(require_email_verification=True)
+        now = ev.starts_at - timedelta(days=4)
+        r = reg(ev, "a@x.de", now=now)
+        self.assertEqual(r.status, CONFIRMED)
+        self.assertIsNone(r.attendance_confirmed_at)
+        later = now + timedelta(hours=1)
+        r = services.verify(r, now=later)
+        self.assertEqual(r.attendance_confirmed_at, later)
+
+    def test_verification_before_window_sets_nothing(self):
+        ev = att_event(require_email_verification=True)
+        now = ev.starts_at - timedelta(days=8)
+        r = services.verify(reg(ev, "a@x.de", now=now), now=now)
+        self.assertIsNone(r.attendance_confirmed_at)
+
+    def test_decide_pending_accept_in_window_sets_deadline(self):
+        ev = att_event()
+        q = ev.quotas.get()
+        q.acceptance = q.Acceptance.REVIEW
+        q.save()
+        now = ev.starts_at - timedelta(days=4)
+        r = reg(ev, "a@x.de", now=now)
+        self.assertEqual(r.status, "pending")
+        user = get_user_model().objects.create(username="u")
+        r = services.decide_pending(r, accept=True, actor=user, now=now)
+        self.assertEqual(r.attendance_due_at, attendance.event_deadline(ev))
+        self.assertEqual(r.attendance_requested_at, now)
+
+
+class ConfirmAttendanceTests(DjangoTestCase):
+    def setUp(self):
+        self.ev = att_event()
+        self.now = self.ev.starts_at - timedelta(days=4)
+        self.r = reg(self.ev, "a@x.de", now=self.ev.starts_at - timedelta(days=8))
+
+    def test_confirms_with_one_timeline_entry_and_no_mail(self):
+        user = get_user_model().objects.create(username="u")
+        r = services.confirm_attendance(self.r, actor=user, now=self.now)
+        self.assertEqual(r.attendance_confirmed_at, self.now)
+        entries = TimelineEntry.objects.filter(
+            registration=r, kind=TimelineEntry.Kind.ATTENDANCE_CONFIRMED
+        )
+        self.assertEqual(entries.count(), 1)
+        self.assertEqual(entries.get().actor, user)
+        self.assertEqual(SentMail.objects.count(), 0)
+
+    def test_second_call_not_confirmable(self):
+        services.confirm_attendance(self.r, now=self.now)
+        with self.assertRaises(RegistrationError) as cm:
+            services.confirm_attendance(self.r, now=self.now)
+        self.assertEqual(cm.exception.code, "not_confirmable")
+
+    def test_cancelled_not_confirmable(self):
+        services.cancel(self.r, now=self.now)
+        with self.assertRaises(RegistrationError) as cm:
+            services.confirm_attendance(self.r, now=self.now)
+        self.assertEqual(cm.exception.code, "not_confirmable")
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.status, CANCELLED)
+
+    def test_after_start_not_confirmable(self):
+        with self.assertRaises(RegistrationError) as cm:
+            services.confirm_attendance(self.r, now=self.ev.starts_at)
+        self.assertEqual(cm.exception.code, "not_confirmable")
+
+    def test_unverified_mail_not_confirmable(self):
+        ev = att_event(require_email_verification=True)
+        r = reg(ev, "c@x.de", now=ev.starts_at - timedelta(days=8))
+        with self.assertRaises(RegistrationError) as cm:
+            services.confirm_attendance(r, now=ev.starts_at - timedelta(days=4))
+        self.assertEqual(cm.exception.code, "not_confirmable")
+
+
+class EventChangeTests(DjangoTestCase):
+    def open_registration(self, ev, email, now):
+        r = reg(ev, email, now=ev.starts_at - timedelta(days=8))
+        r.attendance_requested_at = now
+        r.attendance_due_at = attendance.event_deadline(ev)
+        r.save()
+        return r
+
+    def test_switching_off_clears_open_deadlines_only(self):
+        ev = att_event()
+        user = get_user_model().objects.create(username="u")
+        now = ev.starts_at - timedelta(days=4)
+        open_r = self.open_registration(ev, "a@x.de", now)
+        done = self.open_registration(ev, "b@x.de", now)
+        done.attendance_confirmed_at = now
+        done.save()
+        services.update_event(ev, {"attendance_enabled": False}, actor=user)
+        open_r.refresh_from_db()
+        done.refresh_from_db()
+        self.assertIsNone(open_r.attendance_due_at)
+        self.assertEqual(done.attendance_due_at, attendance.event_deadline(ev))
+        self.assertEqual(done.attendance_confirmed_at, now)
+
+    def test_moving_start_recomputes_open_deadline(self):
+        ev = att_event()
+        user = get_user_model().objects.create(username="u")
+        r = self.open_registration(ev, "a@x.de", ev.starts_at - timedelta(days=4))
+        new_start = ev.starts_at + timedelta(days=3)
+        ev = services.update_event(
+            ev, {"starts_at": new_start, "ends_at": new_start + timedelta(hours=3)}, actor=user
+        )
+        r.refresh_from_db()
+        self.assertEqual(r.attendance_due_at, new_start - timedelta(days=2))
+
+    def test_moving_start_close_drops_deadline(self):
+        ev = att_event()
+        user = get_user_model().objects.create(username="u")
+        r = self.open_registration(ev, "a@x.de", ev.starts_at - timedelta(days=4))
+        new_start = real_now() + timedelta(hours=10)
+        services.update_event(
+            ev, {"starts_at": new_start, "ends_at": new_start + timedelta(hours=3)}, actor=user
+        )
+        r.refresh_from_db()
+        self.assertIsNone(r.attendance_due_at)
