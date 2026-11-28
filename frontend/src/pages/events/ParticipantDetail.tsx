@@ -111,7 +111,7 @@ function Registration({ registration: r, readOnly, mayNote, eventId, lang, onCha
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "–");
   const actions: RegistrationAction[] = readOnly ? [] : [
     ...ACTIONS[r.status],
-    ...(r.status === "confirmed" && r.attendance_due_at && !r.attendance_confirmed_at ? ["confirm_attendance" as const] : []),
+    ...(r.status === "confirmed" && !r.attendance_confirmed_at ? ["confirm_attendance" as const] : []),
   ];
   const attendance = attendanceLabel(r, t, date);
 
