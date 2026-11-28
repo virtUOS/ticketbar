@@ -12,7 +12,7 @@ from functools import partial
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q, Sum
+from django.db.models import Exists, F, OuterRef, Q, Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -594,6 +594,173 @@ def expire_unverified(now=None):
             count += len(expired)
             if expired:
                 _promote_locked(event, now)
+    return count
+
+
+def _mail_ok(event):
+    """Filter for registrations whose mail address counts as verified."""
+    if event.require_email_verification:
+        return Q(email_verified_at__isnull=False)
+    return Q()
+
+
+def release_overdue_attendance(now=None):
+    """Release the places of confirmed registrations that missed their deadline.
+
+    The registration is cancelled (personal code returned) and waiters move up.
+    Returns the number of released registrations. The conditions are checked
+    again on the rows re-read under the event lock, so a confirmation that
+    arrived in between keeps the place.
+    """
+    now = now or timezone.now()
+
+    def candidates(qs):
+        return qs.filter(
+            status=CONFIRMED,
+            attendance_due_at__lte=now,
+            attendance_confirmed_at__isnull=True,
+        )
+
+    event_ids = set(
+        candidates(Registration.objects.filter(event__starts_at__gt=now)).values_list(
+            "event_id", flat=True
+        )
+    )
+    count = 0
+    for event_id in sorted(event_ids):
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            if event.status not in PROMOTABLE_EVENT_STATUSES or now >= event.starts_at:
+                continue
+            overdue = list(
+                candidates(Registration.objects.select_for_update())
+                .filter(event=event)
+                .order_by("attendance_due_at", "id")
+            )
+            for registration in overdue:
+                data = {"from": registration.status}
+                _return_personal_code(registration, data)
+                _set_status(
+                    registration, CANCELLED, now, Kind.ATTENDANCE_RELEASED, data
+                )
+            count += len(overdue)
+            if overdue:
+                _promote_locked(event, now)
+    return count
+
+
+def request_attendance(now=None, limit=500):
+    """Send the attendance request to confirmed registrations once the window opens.
+
+    Sets the deadline (the event deadline, at least 48 hours away); where it
+    would not fall before the start nobody is asked. Returns the number of
+    requests; ``limit`` caps one run.
+    """
+    now = now or timezone.now()
+
+    def candidates(qs):
+        return qs.filter(
+            status=CONFIRMED,
+            attendance_requested_at__isnull=True,
+            attendance_due_at__isnull=True,
+            attendance_confirmed_at__isnull=True,
+        )
+
+    event_ids = set(
+        candidates(
+            Registration.objects.filter(
+                event__status=Event.Status.PUBLISHED, event__attendance_enabled=True
+            )
+        ).values_list("event_id", flat=True)
+    )
+    count = 0
+    for event_id in sorted(event_ids):
+        if count >= limit:
+            break
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            if (
+                event.status != Event.Status.PUBLISHED
+                or not attendance.request_window_open(event, now)
+            ):
+                continue
+            due = attendance.late_due(event, now, 48)
+            if due is None:
+                continue
+            asked = list(
+                candidates(Registration.objects.select_for_update())
+                .filter(event=event)
+                .filter(_mail_ok(event))
+                .order_by("created_at", "id")[: limit - count]
+            )
+            for registration in asked:
+                registration.attendance_requested_at = now
+                registration.attendance_due_at = due
+                registration.save(
+                    update_fields=["attendance_requested_at", "attendance_due_at"]
+                )
+                _add_timeline(
+                    registration,
+                    Kind.ATTENDANCE_REQUESTED,
+                    {"due_at": due.isoformat()},
+                    now,
+                )
+            count += len(asked)
+    return count
+
+
+def nudge_attendance(now=None, limit=500):
+    """Remind once, 24 hours before the deadline, those who have not answered.
+
+    Only when the request went out at least 48 hours before the deadline.
+    Returns the number of reminders.
+    """
+    now = now or timezone.now()
+
+    def candidates(qs):
+        return qs.filter(
+            status=CONFIRMED,
+            attendance_confirmed_at__isnull=True,
+            attendance_due_at__gt=now,
+            attendance_due_at__lte=now + timedelta(hours=24),
+            attendance_requested_at__lte=F("attendance_due_at") - timedelta(hours=48),
+        ).exclude(
+            Exists(
+                TimelineEntry.objects.filter(
+                    registration=OuterRef("pk"),
+                    kind=Kind.ATTENDANCE_NUDGED,
+                    created_at__gte=OuterRef("attendance_requested_at"),
+                )
+            )
+        )
+
+    event_ids = set(
+        candidates(
+            Registration.objects.filter(event__status=Event.Status.PUBLISHED)
+        ).values_list("event_id", flat=True)
+    )
+    count = 0
+    for event_id in sorted(event_ids):
+        if count >= limit:
+            break
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            if event.status != Event.Status.PUBLISHED:
+                continue
+            nudged = list(
+                candidates(Registration.objects.select_for_update())
+                .filter(event=event)
+                .filter(_mail_ok(event))
+                .order_by("attendance_due_at", "id")[: limit - count]
+            )
+            for registration in nudged:
+                _add_timeline(
+                    registration,
+                    Kind.ATTENDANCE_NUDGED,
+                    {"due_at": registration.attendance_due_at.isoformat()},
+                    now,
+                )
+            count += len(nudged)
     return count
 
 

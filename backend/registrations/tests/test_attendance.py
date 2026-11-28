@@ -289,3 +289,204 @@ class EventChangeTests(DjangoTestCase):
         )
         r.refresh_from_db()
         self.assertIsNone(r.attendance_due_at)
+
+
+def kinds(r):
+    return list(r.timeline.order_by("id").values_list("kind", flat=True))
+
+
+class RequestAttendanceTests(DjangoTestCase):
+    K = TimelineEntry.Kind
+
+    def setUp(self):
+        self.ev = att_event()
+        self.r = reg(self.ev, "a@x.de", now=self.ev.starts_at - timedelta(days=9))
+
+    def day(self, days_before, hours=0):
+        return self.ev.starts_at - timedelta(days=days_before) + timedelta(hours=hours)
+
+    def test_request_on_day_5_uses_event_deadline_once(self):
+        now = self.day(5)
+        self.assertEqual(services.request_attendance(now=now), 1)
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.attendance_requested_at, now)
+        self.assertEqual(self.r.attendance_due_at, attendance.event_deadline(self.ev))
+        entry = self.r.timeline.get(kind=self.K.ATTENDANCE_REQUESTED)
+        self.assertEqual(entry.data, {"due_at": self.r.attendance_due_at.isoformat()})
+        self.assertEqual(services.request_attendance(now=now + timedelta(hours=1)), 0)
+        self.assertEqual(self.r.timeline.filter(kind=self.K.ATTENDANCE_REQUESTED).count(), 1)
+
+    def test_before_window_nothing(self):
+        self.assertEqual(services.request_attendance(now=self.day(6)), 0)
+
+    def test_enabled_late_gets_48_hours(self):
+        now = self.day(2, -12)
+        self.assertEqual(services.request_attendance(now=now), 1)
+        self.r.refresh_from_db()
+        self.assertEqual(self.r.attendance_due_at, now + timedelta(hours=48))
+
+    def test_enabled_too_late_no_request(self):
+        self.assertEqual(services.request_attendance(now=self.day(1)), 0)
+        self.r.refresh_from_db()
+        self.assertIsNone(self.r.attendance_requested_at)
+        self.assertEqual(kinds(self.r), [self.K.REGISTERED])
+
+    def test_late_confirmation_without_obligation_not_requested_again(self):
+        self.r.attendance_requested_at = self.day(1)
+        self.r.save()
+        self.assertEqual(services.request_attendance(now=self.day(0, -12)), 0)
+
+    def test_draft_and_paused_no_request(self):
+        for status in ("draft", "paused"):
+            self.ev.status = status
+            self.ev.save()
+            self.assertEqual(services.request_attendance(now=self.day(5)), 0)
+
+    def test_disabled_no_request(self):
+        self.ev.attendance_enabled = False
+        self.ev.save()
+        self.assertEqual(services.request_attendance(now=self.day(5)), 0)
+
+    def test_unverified_mail_no_request(self):
+        ev = att_event(require_email_verification=True)
+        r = reg(ev, "c@x.de", now=ev.starts_at - timedelta(days=9))
+        now = ev.starts_at - timedelta(days=5)
+        services.request_attendance(now=now)
+        r.refresh_from_db()
+        self.assertIsNone(r.attendance_requested_at)
+        services.verify(r, now=ev.starts_at - timedelta(days=9))
+        services.request_attendance(now=now)
+        r.refresh_from_db()
+        self.assertEqual(r.attendance_requested_at, now)
+
+    def test_already_confirmed_and_waitlisted_skipped(self):
+        self.r.attendance_confirmed_at = self.day(6)
+        self.r.save()
+        ev = full_event()
+        reg(ev, "a@x.de", now=ev.starts_at - timedelta(days=9))
+        w = reg(ev, "b@x.de", now=ev.starts_at - timedelta(days=9))
+        self.assertEqual(w.status, "waitlisted")
+        self.assertEqual(
+            services.request_attendance(now=ev.starts_at - timedelta(days=5)), 1
+        )
+
+
+class NudgeAttendanceTests(DjangoTestCase):
+    K = TimelineEntry.Kind
+
+    def setUp(self):
+        self.ev = att_event()
+        self.r = reg(self.ev, "a@x.de", now=self.ev.starts_at - timedelta(days=9))
+        self.due = attendance.event_deadline(self.ev)
+        services.request_attendance(now=self.ev.starts_at - timedelta(days=5))
+
+    def nudges(self):
+        return self.r.timeline.filter(kind=self.K.ATTENDANCE_NUDGED).count()
+
+    def test_nudges_once_24h_before_deadline(self):
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=25)), 0)
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=24)), 1)
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=2)), 0)
+        self.assertEqual(self.nudges(), 1)
+
+    def test_not_at_or_after_deadline(self):
+        self.assertEqual(services.nudge_attendance(now=self.due), 0)
+
+    def test_no_nudge_when_requested_late(self):
+        self.r.attendance_requested_at = self.due - timedelta(hours=47)
+        self.r.save()
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=20)), 0)
+
+    def test_no_nudge_after_confirmation(self):
+        services.confirm_attendance(self.r, now=self.due - timedelta(hours=30))
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=20)), 0)
+
+    def test_paused_and_cancelled_registration_no_nudge(self):
+        self.ev.status = "paused"
+        self.ev.save()
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=20)), 0)
+        self.ev.status = "published"
+        self.ev.save()
+        services.cancel(self.r, now=self.due - timedelta(hours=30))
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=20)), 0)
+
+    def test_renewed_request_can_be_nudged_again(self):
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=20)), 1)
+        # a new request after the earlier nudge (e.g. attendance switched off and on)
+        self.r.refresh_from_db()
+        self.r.attendance_requested_at = self.due - timedelta(days=3)
+        self.r.save()
+        TimelineEntry.objects.filter(registration=self.r, kind=self.K.ATTENDANCE_NUDGED).update(
+            created_at=self.due - timedelta(days=4)
+        )
+        self.assertEqual(services.nudge_attendance(now=self.due - timedelta(hours=10)), 1)
+
+
+class ReleaseAttendanceTests(DjangoTestCase):
+    K = TimelineEntry.Kind
+
+    def setUp(self):
+        self.ev = full_event()
+        self.first = reg(self.ev, "a@x.de", now=self.ev.starts_at - timedelta(days=9))
+        self.waiter = reg(self.ev, "b@x.de", now=self.ev.starts_at - timedelta(days=9))
+        services.request_attendance(now=self.ev.starts_at - timedelta(days=5))
+        self.due = attendance.event_deadline(self.ev)
+
+    def test_overdue_released_and_waiter_promoted(self):
+        self.assertEqual(self.waiter.status, "waitlisted")
+        now = self.due + timedelta(minutes=1)
+        self.assertEqual(services.release_overdue_attendance(now=now), 1)
+        self.first.refresh_from_db()
+        self.waiter.refresh_from_db()
+        self.assertEqual(self.first.status, CANCELLED)
+        entry = self.first.timeline.get(kind=self.K.ATTENDANCE_RELEASED)
+        self.assertEqual(entry.data["from"], CONFIRMED)
+        self.assertEqual(self.waiter.status, CONFIRMED)
+        # promoted in the same run: late deadline of at least 24 hours
+        self.assertEqual(self.waiter.attendance_due_at, now + timedelta(hours=24))
+        self.assertEqual(services.release_overdue_attendance(now=now), 0)
+
+    def test_before_deadline_nothing(self):
+        self.assertEqual(
+            services.release_overdue_attendance(now=self.due - timedelta(minutes=1)), 0
+        )
+
+    def test_confirmed_participant_stays(self):
+        services.confirm_attendance(self.first, now=self.due - timedelta(minutes=5))
+        self.assertEqual(
+            services.release_overdue_attendance(now=self.due + timedelta(minutes=1)), 0
+        )
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.status, CONFIRMED)
+
+    def test_paused_event_releases(self):
+        self.ev.status = "paused"
+        self.ev.save()
+        self.assertEqual(
+            services.release_overdue_attendance(now=self.due + timedelta(minutes=1)), 1
+        )
+
+    def test_cancelled_event_nothing(self):
+        self.ev.status = "cancelled"
+        self.ev.save()
+        self.assertEqual(
+            services.release_overdue_attendance(now=self.due + timedelta(minutes=1)), 0
+        )
+
+    def test_after_start_nothing(self):
+        self.assertEqual(services.release_overdue_attendance(now=self.ev.starts_at), 0)
+
+    def test_personal_code_returned(self):
+        from events.models import InviteCode
+
+        code = InviteCode.objects.create(
+            quota=self.ev.quotas.get(), code="PERS1234", kind=InviteCode.Kind.PERSONAL, uses=1
+        )
+        self.first.refresh_from_db()
+        self.first.invite_code = code
+        self.first.save()
+        services.release_overdue_attendance(now=self.due + timedelta(minutes=1))
+        code.refresh_from_db()
+        self.assertEqual(code.uses, 0)
+        entry = self.first.timeline.get(kind=self.K.ATTENDANCE_RELEASED)
+        self.assertTrue(entry.data["code_returned"])

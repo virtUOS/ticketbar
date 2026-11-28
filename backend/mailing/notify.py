@@ -155,6 +155,7 @@ def _status_template(entry):
             Kind.CANCELLED_BY_PARTICIPANT,
             Kind.EVENT_CANCELLED,
             Kind.EXPIRED,
+            Kind.ATTENDANCE_RELEASED,
         ),
     ).exists():
         return None

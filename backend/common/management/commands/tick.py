@@ -44,7 +44,10 @@ class Command(BaseCommand):
         steps = (
             ("release_quotas", lambda: services.release_quotas()),
             ("expire_unverified", lambda: services.expire_unverified()),
+            ("release_attendance", lambda: services.release_overdue_attendance()),
             ("promote", _promote_all),
+            ("request_attendance", lambda: services.request_attendance()),
+            ("nudge_attendance", lambda: services.nudge_attendance()),
             ("messages", lambda: notify.send_messages()),
             ("catch_up", lambda: notify.catch_up()),
             ("retention", lambda: retention.run()),
