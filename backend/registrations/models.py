@@ -58,6 +58,9 @@ class Registration(models.Model):
     email_verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     status_changed_at = models.DateTimeField(default=timezone.now)
+    attendance_requested_at = models.DateTimeField(null=True, blank=True)
+    attendance_due_at = models.DateTimeField(null=True, blank=True)
+    attendance_confirmed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "id"]
@@ -92,6 +95,14 @@ class TimelineEntry(models.Model):
         EXPIRED = "expired", gettext_lazy("Expired")
         NOTE = "note", gettext_lazy("Note")
         MESSAGE = "message", gettext_lazy("Message")
+        REMINDER = "reminder", gettext_lazy("Reminder")
+        ATTENDANCE_REQUESTED = "attendance_requested", gettext_lazy("Attendance requested")
+        ATTENDANCE_NUDGED = "attendance_nudged", gettext_lazy("Attendance reminder")
+        ATTENDANCE_CONFIRMED = "attendance_confirmed", gettext_lazy("Attendance confirmed")
+        ATTENDANCE_RELEASED = (
+            "attendance_released",
+            gettext_lazy("Place released (no confirmation)"),
+        )
 
     registration = models.ForeignKey(
         Registration, on_delete=models.CASCADE, related_name="timeline"

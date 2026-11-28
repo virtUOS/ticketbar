@@ -996,3 +996,68 @@ class NonObjectBodyTests(EventSetup):
                 self.assertEqual(resp.status_code, 400, (method, url, body))
                 self.assertEqual(resp.json(), {"code": "invalid_json"})
         self.assertTrue(Event.objects.filter(pk=self.event.pk).exists())
+
+
+class EventReminderSettingsTests(EventSetup):
+    def setUp(self):
+        super().setUp()
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        self.as_user(self.creator)
+
+    def patch(self, **data):
+        return self.client.patch(f"{BASE}{self.event.pk}/", data, format="json")
+
+    def test_reminder_days_invalid(self):
+        for bad in ([3, 3], [0], [61], [1, 2, 3, 4], "7", [True], [1.5], ["1"]):
+            resp = self.patch(reminder_days=bad)
+            self.assertEqual(resp.status_code, 400, bad)
+            self.assertEqual(
+                resp.json(), {"code": "invalid", "fields": {"reminder_days": ["invalid"]}}, bad
+            )
+
+    def test_reminder_days_valid(self):
+        self.assertEqual(self.patch(reminder_days=[]).status_code, 200)
+        resp = self.patch(reminder_days=[14, 3, 1])
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["reminder_days"], [14, 3, 1])
+
+    def test_request_must_be_after_deadline(self):
+        resp = self.patch(attendance_request_days=2)  # stored deadline is 2
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"attendance_deadline_days": ["not_before_request"]})
+        resp = self.patch(attendance_deadline_days=5)  # stored request is 5
+        self.assertEqual(resp.json()["fields"], {"attendance_deadline_days": ["not_before_request"]})
+        resp = self.patch(attendance_request_days=10, attendance_deadline_days=3)
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def test_attendance_ranges(self):
+        for field, bad in (
+            ("attendance_request_days", 0),
+            ("attendance_request_days", 61),
+            ("attendance_deadline_days", 0),
+            ("attendance_deadline_days", 60),
+        ):
+            resp = self.patch(**{field: bad})
+            self.assertEqual(resp.status_code, 400, (field, bad))
+            self.assertIn(field, resp.json()["fields"])
+
+    def test_defaults_and_copy(self):
+        data = self.client.get(f"{BASE}{self.event.pk}/").json()
+        self.assertEqual(data["reminder_days"], [7, 1])
+        self.assertIs(data["attendance_enabled"], False)
+        self.assertEqual((data["attendance_request_days"], data["attendance_deadline_days"]), (5, 2))
+        self.assertEqual(
+            self.patch(
+                reminder_days=[2], attendance_enabled=True,
+                attendance_request_days=9, attendance_deadline_days=4,
+            ).status_code,
+            200,
+        )
+        resp = self.client.post(f"{BASE}{self.event.pk}/copy/", format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        copy = Event.objects.get(pk=resp.json()["id"])
+        self.assertEqual(
+            (copy.reminder_days, copy.attendance_enabled, copy.attendance_request_days,
+             copy.attendance_deadline_days),
+            ([2], True, 9, 4),
+        )

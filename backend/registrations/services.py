@@ -609,6 +609,10 @@ EVENT_COPY_FIELDS = (
     "verification_hours",
     "max_companions",
     "promote_until_hours_before",
+    "reminder_days",
+    "attendance_enabled",
+    "attendance_request_days",
+    "attendance_deadline_days",
     "contact_email",
 )
 QUOTA_COPY_FIELDS = (

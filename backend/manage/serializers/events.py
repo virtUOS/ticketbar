@@ -100,6 +100,25 @@ class EventDaySerializer(serializers.Serializer):
         return attrs
 
 
+class ReminderDaysField(serializers.Field):
+    """0-3 distinct whole numbers 1-60 (days before the start); anything else is ``invalid``."""
+
+    default_error_messages = {"invalid": "Invalid reminder days."}
+
+    def to_representation(self, value):
+        return list(value)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list) or len(data) > 3:
+            self.fail("invalid")
+        for n in data:
+            if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 60:
+                self.fail("invalid")
+        if len(set(data)) != len(data):
+            self.fail("invalid")
+        return data
+
+
 class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
     TRANSLATED = {"title": 200, "summary": None, "description": None}
 
@@ -110,6 +129,9 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
     promote_until_hours_before = serializers.IntegerField(
         min_value=0, max_value=720, allow_null=True, required=False
     )
+    reminder_days = ReminderDaysField(required=False)
+    attendance_request_days = serializers.IntegerField(min_value=1, max_value=60, required=False)
+    attendance_deadline_days = serializers.IntegerField(min_value=1, max_value=59, required=False)
     quotas = serializers.SerializerMethodField()
     days = EventDaySerializer(many=True, required=False)
 
@@ -136,6 +158,10 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "verification_hours",
             "max_companions",
             "promote_until_hours_before",
+            "reminder_days",
+            "attendance_enabled",
+            "attendance_request_days",
+            "attendance_deadline_days",
             "contact_email",
             "personal_data_deleted_at",
             "quotas",
@@ -151,6 +177,23 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "ends_at",
             "personal_data_deleted_at",
         ]
+
+    def validate(self, attrs):
+        # A PATCH may carry only one of the two: compare against the stored value.
+        current = self.instance
+        request = attrs.get(
+            "attendance_request_days", getattr(current, "attendance_request_days", 5)
+        )
+        deadline = attrs.get(
+            "attendance_deadline_days", getattr(current, "attendance_deadline_days", 2)
+        )
+        if request <= deadline and (
+            "attendance_request_days" in attrs or "attendance_deadline_days" in attrs
+        ):
+            raise serializers.ValidationError(
+                {"attendance_deadline_days": [ErrorDetail("", code="not_before_request")]}
+            )
+        return attrs
 
     def get_organizer(self, event):
         return {"slug": event.organizer.slug, "name": event.organizer.name}
