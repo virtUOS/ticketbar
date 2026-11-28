@@ -89,6 +89,8 @@ class ListTests(RegistrationSetup):
                 "companions": 0,
                 "created_at": first["created_at"],
                 "waitlist_position": None,
+                "attendance_due_at": None,
+                "attendance_confirmed_at": None,
             },
         )
         by_id = {r["id"]: r for r in data["results"]}
@@ -137,6 +139,28 @@ class ListTests(RegistrationSetup):
     def test_list_404_for_foreign_event(self):
         stranger = self.make_user(username="x")
         self.assertEqual(self.get(self.url, user=stranger).status_code, 404)
+
+
+    def test_attendance_filter_and_fields(self):
+        due = now() + timedelta(days=2)
+        open_ = add_registration(self.event, self.quota, CONFIRMED, name="Offen")
+        done = add_registration(self.event, self.quota, CONFIRMED, name="Zugesagt")
+        plain = add_registration(self.event, self.quota, CONFIRMED, name="Ohne")
+        waiting = add_registration(self.event, self.quota, WAITLISTED, name="Warte")
+        Registration.objects.filter(pk__in=[open_.pk, done.pk, waiting.pk]).update(attendance_due_at=due)
+        Registration.objects.filter(pk=done.pk).update(attendance_confirmed_at=now())
+        ids = lambda res: [r["id"] for r in res.json()["results"]]  # noqa: E731
+        self.assertEqual(ids(self.get(self.url, attendance="open")), [open_.pk])
+        self.assertEqual(ids(self.get(self.url, attendance="confirmed")), [done.pk])
+        self.assertEqual(len(ids(self.get(self.url, attendance="nope"))), 4)
+        by_id = {r["id"]: r for r in self.get(self.url).json()["results"]}
+        self.assertIsNotNone(by_id[open_.pk]["attendance_due_at"])
+        self.assertIsNone(by_id[open_.pk]["attendance_confirmed_at"])
+        self.assertIsNotNone(by_id[done.pk]["attendance_confirmed_at"])
+        self.assertIsNone(by_id[plain.pk]["attendance_due_at"])
+        detail = self.get(f"{self.url}{done.pk}/").json()
+        self.assertIsNotNone(detail["attendance_confirmed_at"])
+        self.assertIsNotNone(detail["attendance_due_at"])
 
 
 class DetailTests(RegistrationSetup):
@@ -242,6 +266,21 @@ class ActionTests(RegistrationSetup):
         self.assertEqual((res.status_code, res.json()), (409, {"code": "not_pending"}))
         res = self.post(f"{self.url}{c.pk}/cancel/")
         self.assertEqual((res.status_code, res.json()), (409, {"code": "not_cancellable"}))
+
+    def test_confirm_attendance_by_team(self):
+        r = add_registration(self.event, self.quota, CONFIRMED)
+        res = self.post(f"{self.url}{r.pk}/confirm_attendance/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIsNotNone(res.json()["attendance_confirmed_at"])
+        entry = r.timeline.get(kind="attendance_confirmed")
+        self.assertEqual(entry.actor, self.user)
+        res = self.post(f"{self.url}{r.pk}/confirm_attendance/")
+        self.assertEqual((res.status_code, res.json()), (409, {"code": "not_confirmable"}))
+        other = self.make_user(username="fremd", email="f@example.org")
+        r2 = add_registration(self.event, self.quota, CONFIRMED)
+        self.assertEqual(self.post(f"{self.url}{r2.pk}/confirm_attendance/", user=other).status_code, 404)
+        res = self.post(f"{self.url}bulk/", {"action": "confirm_attendance", "ids": [r2.pk]})
+        self.assertEqual(res.status_code, 400)
 
     def test_offer_ignores_cutoff_but_not_seats(self):
         Event.objects.filter(pk=self.event.pk).update(promote_until_hours_before=24 * 30)

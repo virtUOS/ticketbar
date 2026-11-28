@@ -48,6 +48,22 @@ def _answer(question, value):
     return str(value)
 
 
+def _attendance(registration):
+    if registration.attendance_confirmed_at is not None:
+        template, moment = (
+            pgettext("export value", "confirmed %(date)s"),
+            registration.attendance_confirmed_at,
+        )
+    elif registration.status == CONFIRMED and registration.attendance_due_at is not None:
+        template, moment = (
+            pgettext("export value", "open until %(date)s"),
+            registration.attendance_due_at,
+        )
+    else:
+        return ""
+    return template % {"date": timezone.localtime(moment).strftime(DATETIME_FORMAT)}
+
+
 def _sort_key(registration):
     return (
         STATUS_ORDER.get(registration.status, len(STATUS_ORDER)),
@@ -68,6 +84,7 @@ def rows(event, language) -> tuple[list[str], list[list[str]]]:
             pgettext("export column", "Name"),
             pgettext("export column", "Email"),
             pgettext("export column", "Status"),
+            pgettext("export column", "Attendance"),
             pgettext("export column", "Quota"),
             pgettext("export column", "Companions"),
             pgettext("export column", "Companion names"),
@@ -87,6 +104,7 @@ def rows(event, language) -> tuple[list[str], list[list[str]]]:
                         unverified=email_unverified(r),
                         position=positions.get(r.pk),
                     ),
+                    _attendance(r),
                     r.quota.name,
                     r.companions,
                     r.companion_names,

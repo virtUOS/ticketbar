@@ -458,6 +458,21 @@ msgctxt "export column"
 msgid "Companion names"
 msgstr "Namen der Begleitungen"
 
+#: manage/exports.py
+msgctxt "export column"
+msgid "Attendance"
+msgstr "Zusage"
+
+#: manage/exports.py
+msgctxt "export value"
+msgid "confirmed %(date)s"
+msgstr "zugesagt %(date)s"
+
+#: manage/exports.py
+msgctxt "export value"
+msgid "open until %(date)s"
+msgstr "offen bis %(date)s"
+
 #: manage/exports.py:75
 msgctxt "export column"
 msgid "Registered at"
