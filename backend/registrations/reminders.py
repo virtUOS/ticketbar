@@ -22,7 +22,7 @@ def due_reminder(registration, event, now):
     Candidate: the smallest ``d`` with ``reminder_time(d) <= now < starts_at``.
     Skipped if already sent, if the registration was confirmed (or its mail
     verified) after the reminder time, or if the attendance confirmation was
-    still open at the reminder time. The caller holds the event lock.
+    still open at the reminder time (requested, with a deadline). The caller holds the event lock.
     """
     if not now < event.starts_at:
         return None
@@ -40,7 +40,12 @@ def due_reminder(registration, event, now):
         return None
     requested = registration.attendance_requested_at
     confirmed = registration.attendance_confirmed_at
-    if requested is not None and requested <= at and (confirmed is None or confirmed > at):
+    if (
+        requested is not None
+        and registration.attendance_due_at is not None
+        and requested <= at
+        and (confirmed is None or confirmed > at)
+    ):
         return None
     return days
 

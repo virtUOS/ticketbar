@@ -289,6 +289,8 @@ class EventChangeTests(DjangoTestCase):
         )
         r.refresh_from_db()
         self.assertIsNone(r.attendance_due_at)
+        # without a deadline the request no longer counts as open
+        self.assertIsNone(r.attendance_requested_at)
 
 
 def kinds(r):

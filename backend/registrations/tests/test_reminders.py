@@ -80,14 +80,16 @@ class ReminderTests(TestCase):
 
     def test_open_attendance_at_reminder_time_skips_it(self):
         ev = make(reminder_days=[3, 1], attendance_enabled=True)
-        open_ = reg(ev, "o@x.de", attendance_requested_at=before(5))
+        open_ = reg(
+            ev, "o@x.de", attendance_requested_at=before(5), attendance_due_at=before(0, 2)
+        )
         early = reg(
             ev, "e@x.de", attendance_requested_at=before(5),
-            attendance_confirmed_at=before(4),
+            attendance_due_at=before(0, 2), attendance_confirmed_at=before(4),
         )
         late = reg(
             ev, "l@x.de", attendance_requested_at=before(5),
-            attendance_confirmed_at=before(2),
+            attendance_due_at=before(0, 2), attendance_confirmed_at=before(2),
         )
         self.assertEqual(reminders.send_reminders(now=before(3)), 1)
         self.assertEqual(sent(open_), [])
@@ -97,6 +99,12 @@ class ReminderTests(TestCase):
         self.assertEqual(sent(early), [1, 3])
         self.assertEqual(sent(open_), [])
         self.assertEqual(sent(late), [1])
+
+    def test_request_without_deadline_does_not_skip_reminder(self):
+        ev = make(reminder_days=[3], attendance_enabled=True)
+        r = reg(ev, "o@x.de", attendance_requested_at=before(5))
+        self.assertEqual(reminders.send_reminders(now=before(3)), 1)
+        self.assertEqual(sent(r), [3])
 
     def test_nothing_for_ineligible(self):
         ev = make(reminder_days=[])
