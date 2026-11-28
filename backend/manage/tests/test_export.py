@@ -90,18 +90,20 @@ class ExportTests(ManageTestCase):
         done = add_registration(self.event, self.quota, CONFIRMED, name="A", created_at=self.at(8))
         open_ = add_registration(self.event, self.quota, CONFIRMED, name="B", created_at=self.at(9))
         none = add_registration(self.event, self.quota, CONFIRMED, name="C", created_at=self.at(10))
+        gone = add_registration(self.event, self.quota, CANCELLED, name="D", created_at=self.at(11))
         moment = datetime(2026, 12, 1, 14, 30, tzinfo=BERLIN)
-        Registration.objects.filter(pk=done.pk).update(
+        Registration.objects.filter(pk__in=[done.pk, gone.pk]).update(
             attendance_due_at=moment, attendance_confirmed_at=moment
         )
         Registration.objects.filter(pk=open_.pk).update(attendance_due_at=moment)
         header, rows = exports.rows(self.event, "de")
         self.assertEqual(header[3], "Zusage")
-        self.assertEqual([r[3] for r in rows], ["zugesagt 2026-12-01 14:30", "offen bis 2026-12-01 14:30", ""])
+        self.assertEqual([r[3] for r in rows], ["zugesagt 2026-12-01 14:30", "offen bis 2026-12-01 14:30", "", ""])
         header, rows = exports.rows(self.event, "en")
         self.assertEqual(header[3], "Attendance")
         self.assertEqual(
-            [r[3] for r in rows], ["confirmed 2026-12-01 14:30", "open until 2026-12-01 14:30", ""]
+            [r[3] for r in rows],
+            ["confirmed 2026-12-01 14:30", "open until 2026-12-01 14:30", "", ""],
         )
         del none
 

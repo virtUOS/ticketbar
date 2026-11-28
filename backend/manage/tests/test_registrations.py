@@ -147,12 +147,14 @@ class ListTests(RegistrationSetup):
         done = add_registration(self.event, self.quota, CONFIRMED, name="Zugesagt")
         plain = add_registration(self.event, self.quota, CONFIRMED, name="Ohne")
         waiting = add_registration(self.event, self.quota, WAITLISTED, name="Warte")
+        # confirmed attendance, cancelled later: no longer counts as "confirmed"
+        gone = add_registration(self.event, self.quota, CANCELLED, name="Weg")
         Registration.objects.filter(pk__in=[open_.pk, done.pk, waiting.pk]).update(attendance_due_at=due)
-        Registration.objects.filter(pk=done.pk).update(attendance_confirmed_at=now())
+        Registration.objects.filter(pk__in=[done.pk, gone.pk]).update(attendance_confirmed_at=now())
         ids = lambda res: [r["id"] for r in res.json()["results"]]  # noqa: E731
         self.assertEqual(ids(self.get(self.url, attendance="open")), [open_.pk])
         self.assertEqual(ids(self.get(self.url, attendance="confirmed")), [done.pk])
-        self.assertEqual(len(ids(self.get(self.url, attendance="nope"))), 4)
+        self.assertEqual(len(ids(self.get(self.url, attendance="nope"))), 5)
         by_id = {r["id"]: r for r in self.get(self.url).json()["results"]}
         self.assertIsNotNone(by_id[open_.pk]["attendance_due_at"])
         self.assertIsNone(by_id[open_.pk]["attendance_confirmed_at"])

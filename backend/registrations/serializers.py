@@ -213,7 +213,12 @@ def _messages(registration, dt):
 
 
 def my_registration(registration, now=None):
-    """The participant's "My registration" view (never includes the token)."""
+    """The participant's "My registration" view.
+
+    Never includes the token as a field; only ``calendar_links`` carry it,
+    inside the "My registration" link in the calendar entry's description
+    (the participant already holds it, as the page is opened with it).
+    """
     now = now or timezone.now()
     event = registration.event
     dt = serializers.DateTimeField()

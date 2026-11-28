@@ -49,12 +49,14 @@ def _answer(question, value):
 
 
 def _attendance(registration):
+    if registration.status != CONFIRMED:
+        return ""
     if registration.attendance_confirmed_at is not None:
         template, moment = (
             pgettext("export value", "confirmed %(date)s"),
             registration.attendance_confirmed_at,
         )
-    elif registration.status == CONFIRMED and registration.attendance_due_at is not None:
+    elif registration.attendance_due_at is not None:
         template, moment = (
             pgettext("export value", "open until %(date)s"),
             registration.attendance_due_at,

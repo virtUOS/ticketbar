@@ -101,7 +101,10 @@ class RegistrationListView(ManageAPIView):
                 attendance_confirmed_at__isnull=True,
             )
         elif attendance == "confirmed":
-            qs = qs.filter(attendance_confirmed_at__isnull=False)
+            qs = qs.filter(
+                status=Registration.Status.CONFIRMED,
+                attendance_confirmed_at__isnull=False,
+            )
         search = params.get("q", "").strip()
         if search:
             qs = qs.filter(Q(name__icontains=search) | Q(email__icontains=search))
