@@ -620,6 +620,10 @@ msgstr[0] "die Veranstaltung findet in %(days)s Tag statt. Wir freuen uns auf Si
 msgstr[1] "die Veranstaltung findet in %(days)s Tagen statt. Wir freuen uns auf Sie!"
 
 #: mailing/templates/mailing/reminder.txt
+msgid "the event takes place today. We look forward to seeing you!"
+msgstr "die Veranstaltung findet heute statt. Wir freuen uns auf Sie!"
+
+#: mailing/templates/mailing/reminder.txt
 msgid "Can't make it? Please cancel so someone else can take your place."
 msgstr "Sie können nicht? Bitte sagen Sie ab, damit jemand nachrücken kann."
 

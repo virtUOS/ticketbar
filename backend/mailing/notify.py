@@ -221,7 +221,9 @@ def choose_template(entry):
         # Cancelled/rejected at send time: the message no longer applies.
         return MESSAGE if registration.status in ACTIVE else None
     if entry.kind == Kind.REMINDER:
-        return REMINDER if registration.status == CONFIRMED else None
+        # Too late once the event has started (e.g. sent by catch_up).
+        started = timezone.now() >= registration.event.starts_at
+        return REMINDER if registration.status == CONFIRMED and not started else None
     if entry.kind == Kind.ATTENDANCE_REQUESTED:
         return ATTENDANCE_REQUEST if _attendance_open(registration) else None
     if entry.kind == Kind.ATTENDANCE_NUDGED:
@@ -296,7 +298,11 @@ def on_timeline(entry):
             context["attend_yes_url"] = attend_url(registration, True)
             context["attend_no_url"] = attend_url(registration, False)
         if template == REMINDER:
-            context["reminder_days"] = entry.data.get("days", 0)
+            # The actual distance at sending time, not the configured day
+            # (the background run may have been late); 0 means today.
+            context["reminder_days"] = (
+                timezone.localdate(event.starts_at) - timezone.localdate()
+            ).days
         if template in HINT_TEMPLATES:
             context["has_messages"] = visible_messages(registration).exists()
         if message_texts is not None:

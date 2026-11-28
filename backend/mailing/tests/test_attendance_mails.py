@@ -2,6 +2,7 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 from datetime import date, datetime, time, timedelta
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
@@ -97,7 +98,11 @@ class AttendanceMailTests(TestCase):
         self.assertIn("20261211T080000Z/20261211T090000Z", links[1]["google"])
 
     def test_reminder_mail(self):
-        row = notify.on_timeline(self.entry(Kind.REMINDER, {"days": 7}))
+        with mock.patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 12, 3, 9, 0, tzinfo=BERLIN),
+        ):
+            row = notify.on_timeline(self.entry(Kind.REMINDER, {"days": 7}))
         self.assertIsNotNone(row)
         (m,) = mail.outbox
         self.assertEqual(m.subject, "Erinnerung: Kunst & Kühe")
@@ -107,6 +112,35 @@ class AttendanceMailTests(TestCase):
         self.assertIn("calendar.ics", m.body)
         self.assertIn("Sie können nicht? Bitte sagen Sie ab", m.body)
         self.assertIn(f"/r/{self.reg.token}", m.body)
+
+    def test_reminder_states_actual_distance(self):
+        # configured 7 days, but the tick was down: sent 2 days before
+        with mock.patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 12, 8, 9, 0, tzinfo=BERLIN),
+        ):
+            notify.on_timeline(self.entry(Kind.REMINDER, {"days": 7}))
+        (m,) = mail.outbox
+        self.assertIn("in 2 Tagen", m.body)
+        self.assertNotIn("7 Tagen", m.body)
+
+    def test_reminder_on_the_day_says_today(self):
+        with mock.patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 12, 10, 8, 0, tzinfo=BERLIN),
+        ):
+            notify.on_timeline(self.entry(Kind.REMINDER, {"days": 1}))
+        (m,) = mail.outbox
+        self.assertIn("findet heute statt", m.body)
+        self.assertNotIn("in 0 Tag", m.body)
+
+    def test_reminder_after_start_sends_nothing(self):
+        with mock.patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 12, 10, 10, 0, tzinfo=BERLIN),
+        ):
+            self.assertIsNone(notify.on_timeline(self.entry(Kind.REMINDER, {"days": 1})))
+        self.assertEqual(mail.outbox, [])
 
     def test_reminder_multi_day_has_no_google_link(self):
         from django.db import transaction
