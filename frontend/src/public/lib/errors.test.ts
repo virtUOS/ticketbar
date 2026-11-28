@@ -25,7 +25,7 @@ describe("publicErrorText", () => {
     const codes = [
       "already_registered", "closed", "no_open_quota", "full_closed", "invalid_answers",
       "too_many_companions", "code_unknown", "code_expired", "code_used_up",
-      "code_email_mismatch", "expired", "not_verifiable", "not_cancellable", "not_pending",
+      "code_email_mismatch", "expired", "not_verifiable", "not_cancellable", "not_confirmable", "not_pending",
       "not_found", "throttled", "invalid_json", "invalid", "network",
     ];
     for (const code of codes) {

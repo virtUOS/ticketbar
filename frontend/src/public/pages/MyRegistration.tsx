@@ -3,14 +3,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { PublicError, calendarUrl, cancel, verify } from "../api";
+import { PublicError, attend, calendarUrl, cancel, verify } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
-import { formatEventWhen } from "../lib/format";
+import { formatDateTime, formatEventWhen } from "../lib/format";
 import { MessageList } from "../components/MessageList";
 import { WhenList } from "../components/WhenList";
-import { actionsFor, formatAnswer, loadRegistration, mailUnverified, statusHeading, type MyRegistration } from "../lib/registration";
+import { actionsFor, attendIntent, calendarLinkLabel, formatAnswer, loadRegistration, mailUnverified, statusHeading, type MyRegistration } from "../lib/registration";
 
 const link = "text-brand-700 underline dark:text-brand-300";
 const primary = "rounded-md bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-60";
@@ -36,16 +36,18 @@ export function MyRegistrationPage({ token }: { token: string }) {
   const lang = useLang();
   const [params] = useSearchParams();
   const wantsVerify = params.get("verify") === "1";
+  const intent = attendIntent(params);
   useNoIndex();
 
   const [reg, setReg] = useState<MyRegistration | null>(null);
   const [missing, setMissing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [action, setAction] = useState<"verify" | "cancel" | null>(null);
+  const [action, setAction] = useState<"verify" | "cancel" | "attend" | null>(null);
   const [actionError, setActionError] = useState<{ code: string; text: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const verifyRef = useRef<HTMLElement>(null);
+  const attendRef = useRef<HTMLElement>(null);
   const statusRef = useRef<HTMLDivElement>(null);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const focused = useRef(false);
@@ -88,7 +90,12 @@ export function MyRegistrationPage({ token }: { token: string }) {
     if (!reg || focused.current) return;
     focused.current = true;
     if (wantsVerify && mailUnverified(reg)) verifyRef.current?.focus();
-  }, [reg, wantsVerify]);
+    // From the mail buttons: only look at the block / open the dialog, never save anything.
+    else if (intent === "yes" && actionsFor(reg).attend) {
+      attendRef.current?.scrollIntoView?.({ block: "start" });
+      attendRef.current?.focus();
+    } else if (intent === "no" && actionsFor(reg).cancel) setConfirmOpen(true);
+  }, [reg, wantsVerify, intent]);
 
   const wrap = (children: ReactNode) => <PageLayout>{children}</PageLayout>;
 
@@ -116,19 +123,22 @@ export function MyRegistrationPage({ token }: { token: string }) {
   }
 
   const actions = actionsFor(reg);
-  const heading = statusHeading(reg);
+  const heading = statusHeading(reg, lang);
   const ev = reg.event;
 
-  async function run(kind: "verify" | "cancel") {
+  async function run(kind: "verify" | "cancel" | "attend") {
     setAction(kind);
     setActionError(null);
     try {
-      const next = await (kind === "verify" ? verify<MyRegistration>(token, lang) : cancel<MyRegistration>(token, lang));
+      const call = kind === "verify" ? verify : kind === "attend" ? attend : cancel;
+      const next = await call<MyRegistration>(token, lang);
       setReg(next);
       setNotice(
         kind === "verify"
           ? t("Thank you, your e-mail address is confirmed.")
-          : t("Your registration has been cancelled. Your place becomes available for others."),
+          : kind === "attend"
+            ? t("Thank you, we are looking forward to seeing you.")
+            : t("Your registration has been cancelled. Your place becomes available for others."),
       );
       setConfirmOpen(false);
       // After the update the status block takes the focus (the trigger may be gone).
@@ -173,9 +183,39 @@ export function MyRegistrationPage({ token }: { token: string }) {
     </section>
   );
 
+  const attendBlock = actions.attend && reg.attendance.due_at && (
+    <section
+      ref={attendRef}
+      tabIndex={-1}
+      aria-labelledby="attend-h"
+      className="mb-6 rounded-md border-2 border-brand-600 bg-brand-50 p-4 text-slate-900 dark:border-brand-400 dark:bg-slate-900 dark:text-slate-100"
+    >
+      <h2 id="attend-h" className="text-lg font-semibold">{t("Are you still coming?")}</h2>
+      <p className="mt-1">
+        {t("Please let us know by {{date}} whether you will attend, so that places you do not need can go to others.", {
+          date: formatDateTime(reg.attendance.due_at, lang),
+        })}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button type="button" onClick={() => run("attend")} disabled={action !== null} className={primary}>
+          {action === "attend" ? t("Sending …") : t("I am coming")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirmOpen(true)}
+          disabled={action !== null || !actions.cancel}
+          className="rounded-md border border-red-700 px-5 py-2.5 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-60 dark:border-red-400 dark:text-red-200 dark:hover:bg-red-950"
+        >
+          {t("I am not coming")}
+        </button>
+      </div>
+    </section>
+  );
+
   return wrap(
     <>
       {verifyBlock}
+      {attendBlock}
       <p className="text-sm text-slate-600 dark:text-slate-300">{t("My registration")}</p>
       <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="mt-1">
         <h1 className="text-3xl font-bold">{t(heading.key, heading.vars)}</h1>
@@ -261,13 +301,34 @@ export function MyRegistrationPage({ token }: { token: string }) {
         </dl>
       </section>
 
-      {(actions.calendar || actions.cancel) && (
+      {actions.calendar && (
+        <section aria-labelledby="cal-h" className="mt-6">
+          <h2 id="cal-h" className="text-xl font-semibold">{t("Add to your calendar")}</h2>
+          <ul className="mt-3 space-y-2">
+            {reg.calendar_links.flatMap((l) =>
+              [
+                ["Google Calendar", l.google],
+                ["Outlook / Microsoft 365", l.outlook],
+              ].map(([label, href]) => (
+                <li key={`${l.day}-${label}`}>
+                  <a href={href} target="_blank" rel="noopener noreferrer" className={link}>
+                    {calendarLinkLabel(t(label), l, t)}
+                    <span className="sr-only"> ({t("Opens in a new tab")})</span>
+                  </a>
+                </li>
+              )),
+            )}
+            <li>
+              <a href={calendarUrl(token)} className={link}>
+                {t("Calendar file (Apple, SOGo, Thunderbird …)")}
+              </a>
+            </li>
+          </ul>
+        </section>
+      )}
+
+      {actions.cancel && (
         <div className="mt-6 flex flex-wrap gap-3">
-          {actions.calendar && (
-            <a href={calendarUrl(token)} className={`inline-block ${primary}`}>
-              {t("Add to calendar")}
-            </a>
-          )}
           {actions.cancel && (
             <button
               ref={cancelTrigger}
