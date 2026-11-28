@@ -5,7 +5,7 @@
 {% include "mailing/_details.txt" %}
 {% include "mailing/_calendar.txt" %}
 {% if attend_open %}
-{% blocktranslate with due=due_at|date:"DATE_FORMAT" %}Please confirm your attendance by {{ due }}: {{ attend_yes_url }}{% endblocktranslate %}
+{% blocktranslate with due=due_at|date:"DATETIME_FORMAT" %}Please confirm your attendance by {{ due }}: {{ attend_yes_url }}{% endblocktranslate %}
 {% blocktranslate %}I can't come: {{ attend_no_url }}{% endblocktranslate %}
 {% endif %}
 {% if has_messages %}{% include "mailing/_messages_hint.txt" %}

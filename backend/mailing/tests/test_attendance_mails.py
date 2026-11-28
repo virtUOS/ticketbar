@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from django.core import mail
 from django.test import TestCase
-from django.utils import timezone
+from django.utils import formats, timezone, translation
 
 from events.models import Event
 from events.schedule import set_days
@@ -51,6 +51,15 @@ class AttendanceMailTests(TestCase):
         self.reg.attendance_requested_at = timezone.now()
         self.reg.attendance_due_at = timezone.now() + timedelta(days=3)
         self.reg.save()
+
+    def due_text(self):
+        """The deadline as mails show it: German date with time of day."""
+        with translation.override("de"):
+            text = formats.date_format(
+                timezone.localtime(self.reg.attendance_due_at), "DATETIME_FORMAT"
+            )
+        self.assertRegex(text, r"\d{2}:\d{2}")
+        return text
 
     def test_links_single_day(self):
         (link,) = links_for(self.reg)
@@ -133,6 +142,7 @@ class AttendanceMailTests(TestCase):
         self.assertIn("?attend=0", m.body)
         self.assertEqual(m.attachments, [])
         self.assertIn("Zusage ausstehend bis", m.body)
+        self.assertIn(f"bis {self.due_text()} ", m.body)
 
     def test_nudge_subject(self):
         self.open_deadline()
@@ -140,6 +150,7 @@ class AttendanceMailTests(TestCase):
         (m,) = mail.outbox
         self.assertEqual(m.subject, "Kommen Sie noch? Kunst & Kühe")
         self.assertEqual(m.attachments, [])
+        self.assertIn(f"bis {self.due_text()} ", m.body)
 
     def test_request_after_confirmation_sends_nothing(self):
         self.open_deadline()
@@ -165,6 +176,7 @@ class AttendanceMailTests(TestCase):
         self.assertEqual(m.subject, "Platz freigegeben: Kunst & Kühe")
         self.assertIn("Ihr Platz wurde freigegeben, weil bis", m.body)
         self.assertIn("keine Zusage kam.", m.body)
+        self.assertIn(f"bis {self.due_text()} ", m.body)
         self.assertFalse(has_ics(m))
 
     def test_confirmation_with_open_deadline_has_hint_and_ics(self):
@@ -173,6 +185,7 @@ class AttendanceMailTests(TestCase):
         (m,) = mail.outbox
         self.assertEqual(m.subject, "Anmeldung bestätigt: Kunst & Kühe")
         self.assertIn("Bitte sagen Sie bis", m.body)
+        self.assertIn(f"bis {self.due_text()} ", m.body)
         self.assertIn("?attend=1", m.body)
         self.assertIn("Ich komme nicht:", m.body)
         self.assertIn("calendar.google.com", m.body)
@@ -191,6 +204,7 @@ class AttendanceMailTests(TestCase):
             self.assertEqual(notify.status_line(self.reg), "Bestätigt")
             self.open_deadline()
             self.assertIn(" – Zusage ausstehend bis ", notify.status_line(self.reg))
+            self.assertTrue(notify.status_line(self.reg).endswith(self.due_text()))
             self.reg.attendance_confirmed_at = timezone.now()
             self.assertEqual(
                 notify.status_line(self.reg), "Bestätigt – Teilnahme zugesagt"

@@ -139,8 +139,9 @@ def status_label(status, *, unverified=False, position=None):
     return pgettext("participant status", "Cancelled")
 
 
-def _local_date(value):
-    return formats.date_format(timezone.localtime(value), "DATE_FORMAT")
+def _local_datetime(value):
+    """Date and time of day: deadlines end at a time, not at midnight."""
+    return formats.date_format(timezone.localtime(value), "DATETIME_FORMAT")
 
 
 def _attendance_open(registration, now=None):
@@ -169,7 +170,7 @@ def status_line(registration):
             line += _(" – attendance confirmed")
         elif registration.attendance_due_at is not None:
             line += _(" – please confirm your attendance by %(date)s") % {
-                "date": _local_date(registration.attendance_due_at)
+                "date": _local_datetime(registration.attendance_due_at)
             }
     return line
 
