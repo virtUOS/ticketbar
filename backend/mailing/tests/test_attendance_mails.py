@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+from datetime import date, datetime, time, timedelta
+from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
+
+from django.core import mail
+from django.test import TestCase
+from django.utils import timezone
+
+from events.models import Event
+from events.schedule import set_days
+from events.testing import make_event
+from mailing import notify
+from mailing.calendar_links import links_for
+from mailing.models import SentMail
+from registrations import services
+from registrations.models import TimelineEntry
+
+Kind = TimelineEntry.Kind
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def has_ics(message):
+    return any(p.get_content_type() == "text/calendar" for p in message.message().walk())
+
+
+class AttendanceMailTests(TestCase):
+    def setUp(self):
+        start = datetime(2026, 12, 10, 10, 0, tzinfo=BERLIN)
+        self.event = make_event(
+            require_email_verification=False,
+            title="Kunst & Kühe",
+            starts_at=start,
+            ends_at=start + timedelta(hours=2),
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.reg = services.register(
+                self.event, email="a@x.de", name="Anna", answers={}, language="de"
+            )
+        self.event = Event.objects.get(pk=self.event.pk)
+        mail.outbox.clear()
+
+    def entry(self, kind, data=None):
+        return TimelineEntry.objects.create(
+            registration=self.reg, kind=kind, data=data or {}
+        )
+
+    def open_deadline(self):
+        self.reg.attendance_requested_at = timezone.now()
+        self.reg.attendance_due_at = timezone.now() + timedelta(days=3)
+        self.reg.save()
+
+    def test_links_single_day(self):
+        (link,) = links_for(self.reg)
+        self.assertIsNone(link["day"])
+        google = urlsplit(link["google"])
+        self.assertEqual(google.netloc, "calendar.google.com")
+        q = parse_qs(google.query)
+        self.assertEqual(q["dates"], ["20261210T090000Z/20261210T110000Z"])
+        self.assertEqual(q["text"], ["Kunst & Kühe"])
+        self.assertIn("Kunst%20%26%20K%C3%BChe", link["google"])
+        outlook = urlsplit(link["outlook"])
+        self.assertEqual(outlook.netloc, "outlook.office.com")
+        q = parse_qs(outlook.query)
+        self.assertEqual(q["startdt"], ["20261210T090000Z"])
+        self.assertEqual(q["enddt"], ["20261210T110000Z"])
+        self.assertEqual(q["path"], ["/calendar/action/compose"])
+        self.assertIn("path=%2Fcalendar%2Faction%2Fcompose", link["outlook"])
+        self.assertIn(self.reg.token, q["body"][0])
+
+    def test_links_two_days(self):
+        from django.db import transaction
+
+        with transaction.atomic():
+            set_days(
+                self.event,
+                [
+                    {"date": date(2026, 12, 10), "start_time": time(10), "duration_minutes": 120},
+                    {"date": date(2026, 12, 11), "start_time": time(9), "duration_minutes": 60},
+                ],
+            )
+        event = Event.objects.get(pk=self.event.pk)
+        self.reg.event = event
+        links = links_for(self.reg)
+        self.assertEqual([x["day"] for x in links], [1, 2])
+        self.assertIn("20261211T080000Z/20261211T090000Z", links[1]["google"])
+
+    def test_reminder_mail(self):
+        row = notify.on_timeline(self.entry(Kind.REMINDER, {"days": 7}))
+        self.assertIsNotNone(row)
+        (m,) = mail.outbox
+        self.assertEqual(m.subject, "Erinnerung: Kunst & Kühe")
+        self.assertEqual(m.attachments, [])
+        self.assertIn("in 7 Tagen", m.body)
+        self.assertIn("calendar.google.com", m.body)
+        self.assertIn("calendar.ics", m.body)
+        self.assertIn("Sie können nicht? Bitte sagen Sie ab", m.body)
+        self.assertIn(f"/r/{self.reg.token}", m.body)
+
+    def test_reminder_multi_day_has_no_google_link(self):
+        from django.db import transaction
+
+        with transaction.atomic():
+            set_days(
+                self.event,
+                [
+                    {"date": date(2026, 12, 10), "start_time": time(10), "duration_minutes": 120},
+                    {"date": date(2026, 12, 11), "start_time": time(9), "duration_minutes": 60},
+                ],
+            )
+        notify.on_timeline(self.entry(Kind.REMINDER, {"days": 1}))
+        (m,) = mail.outbox
+        self.assertNotIn("calendar.google.com", m.body)
+        self.assertIn("calendar.ics", m.body)
+        self.assertIn("Alle Tage einzeln:", m.body)
+
+    def test_reminder_for_cancelled_registration_sends_nothing(self):
+        self.reg.status = "cancelled"
+        self.reg.save()
+        before = SentMail.objects.count()
+        self.assertIsNone(notify.on_timeline(self.entry(Kind.REMINDER, {"days": 1})))
+        self.assertEqual(SentMail.objects.count(), before)
+        self.assertEqual(mail.outbox, [])
+
+    def test_request_mail(self):
+        self.open_deadline()
+        notify.on_timeline(self.entry(Kind.ATTENDANCE_REQUESTED))
+        (m,) = mail.outbox
+        self.assertEqual(m.subject, "Bitte Teilnahme bestätigen: Kunst & Kühe")
+        self.assertIn("?attend=1", m.body)
+        self.assertIn("?attend=0", m.body)
+        self.assertEqual(m.attachments, [])
+        self.assertIn("Zusage ausstehend bis", m.body)
+
+    def test_nudge_subject(self):
+        self.open_deadline()
+        notify.on_timeline(self.entry(Kind.ATTENDANCE_NUDGED))
+        (m,) = mail.outbox
+        self.assertEqual(m.subject, "Kommen Sie noch? Kunst & Kühe")
+        self.assertEqual(m.attachments, [])
+
+    def test_request_after_confirmation_sends_nothing(self):
+        self.open_deadline()
+        self.reg.attendance_confirmed_at = timezone.now()
+        self.reg.save()
+        self.assertIsNone(notify.on_timeline(self.entry(Kind.ATTENDANCE_REQUESTED)))
+        self.assertEqual(mail.outbox, [])
+
+    def test_request_after_deadline_sends_nothing(self):
+        self.open_deadline()
+        self.reg.attendance_due_at = timezone.now() - timedelta(hours=1)
+        self.reg.save()
+        self.assertIsNone(notify.on_timeline(self.entry(Kind.ATTENDANCE_NUDGED)))
+
+    def test_release_mail_once_without_ics(self):
+        self.open_deadline()
+        self.reg.status = "cancelled"
+        self.reg.save()
+        entry = self.entry(Kind.ATTENDANCE_RELEASED, {"from": "confirmed"})
+        notify.on_timeline(entry)
+        notify.on_timeline(entry)
+        (m,) = mail.outbox
+        self.assertEqual(m.subject, "Platz freigegeben: Kunst & Kühe")
+        self.assertIn("Ihr Platz wurde freigegeben, weil bis", m.body)
+        self.assertIn("keine Zusage kam.", m.body)
+        self.assertFalse(has_ics(m))
+
+    def test_confirmation_with_open_deadline_has_hint_and_ics(self):
+        self.open_deadline()
+        notify.on_timeline(self.entry(Kind.STATUS_CHANGED, {"to": "confirmed"}))
+        (m,) = mail.outbox
+        self.assertEqual(m.subject, "Anmeldung bestätigt: Kunst & Kühe")
+        self.assertIn("Bitte sagen Sie bis", m.body)
+        self.assertIn("?attend=1", m.body)
+        self.assertIn("Ich komme nicht:", m.body)
+        self.assertIn("calendar.google.com", m.body)
+        self.assertTrue(has_ics(m))
+
+    def test_confirmation_without_deadline_has_no_hint(self):
+        notify.on_timeline(self.entry(Kind.STATUS_CHANGED, {"to": "confirmed"}))
+        (m,) = mail.outbox
+        self.assertNotIn("Bitte sagen Sie bis", m.body)
+        self.assertNotIn("?attend=", m.body)
+
+    def test_status_line_suffixes(self):
+        from django.utils import translation
+
+        with translation.override("de"):
+            self.assertEqual(notify.status_line(self.reg), "Bestätigt")
+            self.open_deadline()
+            self.assertIn(" – Zusage ausstehend bis ", notify.status_line(self.reg))
+            self.reg.attendance_confirmed_at = timezone.now()
+            self.assertEqual(
+                notify.status_line(self.reg), "Bestätigt – Teilnahme zugesagt"
+            )

@@ -3,6 +3,11 @@
 {% blocktranslate %}your registration is confirmed. We look forward to seeing you! The attached calendar entry adds the event to your calendar.{% endblocktranslate %}
 
 {% include "mailing/_details.txt" %}
+{% include "mailing/_calendar.txt" %}
+{% if attend_open %}
+{% blocktranslate with due=due_at|date:"DATE_FORMAT" %}Please confirm your attendance by {{ due }}: {{ attend_yes_url }}{% endblocktranslate %}
+{% blocktranslate %}I can't come: {{ attend_no_url }}{% endblocktranslate %}
+{% endif %}
 {% if has_messages %}{% include "mailing/_messages_hint.txt" %}
 
 {% endif %}{% include "mailing/_footer.txt" %}{% endautoescape %}

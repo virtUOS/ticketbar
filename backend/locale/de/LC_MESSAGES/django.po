@@ -527,3 +527,122 @@ msgstr "Nach Status"
 #: registrations/models.py:122
 msgid "Selected registrations"
 msgstr "Ausgewählte Anmeldungen"
+
+#: registrations/models.py:98
+msgid "Reminder"
+msgstr "Erinnerung"
+
+#: registrations/models.py:99
+msgid "Attendance requested"
+msgstr "Zusage angefragt"
+
+#: registrations/models.py:100
+msgid "Attendance reminder"
+msgstr "Zusage nachgefragt"
+
+#: registrations/models.py:101
+msgid "Attendance confirmed"
+msgstr "Teilnahme zugesagt"
+
+#: registrations/models.py:104
+msgid "Place released (no confirmation)"
+msgstr "Platz freigegeben (keine Zusage)"
+
+#: mailing/notify.py
+#, python-format
+msgid "Reminder: %(title)s"
+msgstr "Erinnerung: %(title)s"
+
+#: mailing/notify.py
+#, python-format
+msgid "Are you still coming? %(title)s"
+msgstr "Kommen Sie noch? %(title)s"
+
+#: mailing/notify.py
+#, python-format
+msgid "Please confirm your attendance: %(title)s"
+msgstr "Bitte Teilnahme bestätigen: %(title)s"
+
+#: mailing/notify.py
+#, python-format
+msgid "Place released: %(title)s"
+msgstr "Platz freigegeben: %(title)s"
+
+#: mailing/notify.py
+#, python-format
+msgid " – attendance confirmed"
+msgstr " – Teilnahme zugesagt"
+
+#: mailing/notify.py
+#, python-format
+msgid " – please confirm your attendance by %(date)s"
+msgstr " – Zusage ausstehend bis %(date)s"
+
+#: mailing/templates/mailing/_calendar.txt
+msgid "Add to your calendar:"
+msgstr "Zum Kalender hinzufügen:"
+
+#: mailing/templates/mailing/_calendar.txt
+#, python-format
+msgid "Calendar file: %(calendar_file_url)s"
+msgstr "Kalenderdatei: %(calendar_file_url)s"
+
+#: mailing/templates/mailing/_calendar.txt
+#, python-format
+msgid "Add to your calendar (calendar file): %(calendar_file_url)s"
+msgstr "Zum Kalender hinzufügen (Kalenderdatei): %(calendar_file_url)s"
+
+#: mailing/templates/mailing/_calendar.txt
+#, python-format
+msgid "All days individually: %(manage_url)s"
+msgstr "Alle Tage einzeln: %(manage_url)s"
+
+#: mailing/templates/mailing/reminder.txt
+#, python-format
+msgid "the event takes place in %(days)s day. We look forward to seeing you!"
+msgid_plural "the event takes place in %(days)s days. We look forward to seeing you!"
+msgstr[0] "die Veranstaltung findet in %(days)s Tag statt. Wir freuen uns auf Sie!"
+msgstr[1] "die Veranstaltung findet in %(days)s Tagen statt. Wir freuen uns auf Sie!"
+
+#: mailing/templates/mailing/reminder.txt
+msgid "Can't make it? Please cancel so someone else can take your place."
+msgstr "Sie können nicht? Bitte sagen Sie ab, damit jemand nachrücken kann."
+
+#: mailing/templates/mailing/attendance_request.txt
+#, python-format
+msgid ""
+"please confirm by %(due)s that you will attend. Otherwise your place will be "
+"released so that someone else can take it."
+msgstr ""
+"bitte sagen Sie bis %(due)s zu. Andernfalls geben wir Ihren Platz frei, "
+"damit jemand anderes ihn bekommt."
+
+#: mailing/templates/mailing/attendance_request.txt
+#, python-format
+msgid "I'm coming: %(attend_yes_url)s"
+msgstr "Ich komme: %(attend_yes_url)s"
+
+#: mailing/templates/mailing/attendance_request.txt
+#, python-format
+msgid "I can't come: %(attend_no_url)s"
+msgstr "Ich komme nicht: %(attend_no_url)s"
+
+#: mailing/templates/mailing/attendance_nudge.txt
+#, python-format
+msgid ""
+"are you still coming? Please confirm your attendance by %(due)s, otherwise "
+"your place will be released."
+msgstr ""
+"kommen Sie noch? Bitte sagen Sie bis %(due)s zu, sonst geben wir Ihren Platz "
+"frei."
+
+#: mailing/templates/mailing/attendance_released.txt
+#, python-format
+msgid ""
+"Your place was released because no confirmation arrived by %(due)s."
+msgstr "Ihr Platz wurde freigegeben, weil bis %(due)s keine Zusage kam."
+
+#: mailing/templates/mailing/confirmed.txt
+#, python-format
+msgid "Please confirm your attendance by %(due)s: %(attend_yes_url)s"
+msgstr "Bitte sagen Sie bis %(due)s zu: %(attend_yes_url)s"

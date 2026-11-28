@@ -1,0 +1,11 @@
+{# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% blocktranslate %}Hello {{ name }},{% endblocktranslate %}
+
+{% blocktranslate count days=reminder_days %}the event takes place in {{ days }} day. We look forward to seeing you!{% plural %}the event takes place in {{ days }} days. We look forward to seeing you!{% endblocktranslate %}
+
+{% include "mailing/_details.txt" %}
+{% include "mailing/_calendar.txt" %}
+
+{% translate "Can't make it? Please cancel so someone else can take your place." %}
+{{ manage_url }}
+
+{% include "mailing/_footer.txt" %}{% endautoescape %}

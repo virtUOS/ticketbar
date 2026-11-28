@@ -15,13 +15,14 @@ from datetime import timedelta
 from django.db.models import CharField, Exists, OuterRef, Value
 from django.db.models.functions import Cast, Concat
 from django.template.loader import render_to_string
-from django.utils import timezone, translation
+from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
 from events.schedule import event_day_bounds
+from mailing.calendar_links import links_for
 from mailing.ics import ICS_FILENAME, ICS_MIMETYPE, build_ics
-from mailing.links import manage_url, verify_url
+from mailing.links import attend_url, calendar_file_url, manage_url, verify_url
 from mailing.models import SentMail
 from mailing.send import send_once
 from registrations.engine.status import (
@@ -53,6 +54,10 @@ VERIFY = "verify"
 EVENT_CANCELLED = "event_cancelled"
 EVENT_CHANGED = "event_changed"
 MESSAGE = "message"
+REMINDER = "reminder"
+ATTENDANCE_REQUEST = "attendance_request"
+ATTENDANCE_NUDGE = "attendance_nudge"
+ATTENDANCE_RELEASED = "attendance_released"
 # Templates that point to the team's notes (see _messages_hint.txt).
 HINT_TEMPLATES = (CONFIRMED, PENDING, WAITLISTED)
 
@@ -67,6 +72,8 @@ CHANGED_TEMPLATES = {
     REJECTED: REJECTED,
     CANCELLED: CANCELLED,
 }
+CALENDAR_TEMPLATES = (CONFIRMED, REMINDER, ATTENDANCE_REQUEST)
+ATTENDANCE_TEMPLATES = (ATTENDANCE_REQUEST, ATTENDANCE_NUDGE, ATTENDANCE_RELEASED)
 # Timeline kinds that never send a mail; catch_up() skips them.
 SILENT_KINDS = (Kind.EXPIRED, Kind.NOTE, Kind.ATTENDANCE_CONFIRMED)
 
@@ -78,7 +85,7 @@ def _with_ics(template, entry):
         return entry.data.get("from") == CONFIRMED
     if template == EVENT_CHANGED:
         return entry.registration.status == CONFIRMED
-    return template == CONFIRMED
+    return template == CONFIRMED  # no calendar file with reminder/attendance mails
 
 
 def _subject(template, title):
@@ -91,6 +98,10 @@ def _subject(template, title):
         CANCELLED: _("Registration cancelled: %(title)s"),
         EVENT_CANCELLED: _("Event cancelled: %(title)s"),
         EVENT_CHANGED: _("Change: %(title)s"),
+        REMINDER: _("Reminder: %(title)s"),
+        ATTENDANCE_NUDGE: _("Are you still coming? %(title)s"),
+        ATTENDANCE_REQUEST: _("Please confirm your attendance: %(title)s"),
+        ATTENDANCE_RELEASED: _("Place released: %(title)s"),
     }
     return subjects[template] % {"title": title}
 
@@ -128,6 +139,21 @@ def status_label(status, *, unverified=False, position=None):
     return pgettext("participant status", "Cancelled")
 
 
+def _local_date(value):
+    return formats.date_format(timezone.localtime(value), "DATE_FORMAT")
+
+
+def _attendance_open(registration, now=None):
+    """Confirmed, not yet confirmed attendance and the deadline still ahead."""
+    due = registration.attendance_due_at
+    return (
+        registration.status == CONFIRMED
+        and registration.attendance_confirmed_at is None
+        and due is not None
+        and due > (now or timezone.now())
+    )
+
+
 def status_line(registration):
     """Status name as shown to participants (spec §6.3), in the active language."""
     status = registration.status
@@ -137,7 +163,15 @@ def status_line(registration):
         if status == WAITLISTED and not unverified
         else None
     )
-    return status_label(status, unverified=unverified, position=position)
+    line = status_label(status, unverified=unverified, position=position)
+    if status == CONFIRMED and not unverified:
+        if registration.attendance_confirmed_at is not None:
+            line += _(" – attendance confirmed")
+        elif registration.attendance_due_at is not None:
+            line += _(" – please confirm your attendance by %(date)s") % {
+                "date": _local_date(registration.attendance_due_at)
+            }
+    return line
 
 
 def _status_template(entry):
@@ -185,7 +219,15 @@ def choose_template(entry):
     if entry.kind == Kind.MESSAGE:
         # Cancelled/rejected at send time: the message no longer applies.
         return MESSAGE if registration.status in ACTIVE else None
-    return None  # expired, note
+    if entry.kind == Kind.REMINDER:
+        return REMINDER if registration.status == CONFIRMED else None
+    if entry.kind == Kind.ATTENDANCE_REQUESTED:
+        return ATTENDANCE_REQUEST if _attendance_open(registration) else None
+    if entry.kind == Kind.ATTENDANCE_NUDGED:
+        return ATTENDANCE_NUDGE if _attendance_open(registration) else None
+    if entry.kind == Kind.ATTENDANCE_RELEASED:
+        return ATTENDANCE_RELEASED
+    return None  # expired, note, attendance confirmed
 
 
 def _change_labels(entry):
@@ -243,6 +285,17 @@ def on_timeline(entry):
             "contact_email": contact,
             "changes": _change_labels(entry),
         }
+        if template in CALENDAR_TEMPLATES:
+            context["calendar_links"] = links_for(registration)
+            context["calendar_file_url"] = calendar_file_url(registration)
+        if template in ATTENDANCE_TEMPLATES or template == CONFIRMED:
+            due = registration.attendance_due_at
+            context["due_at"] = timezone.localtime(due) if due else None
+            context["attend_open"] = _attendance_open(registration)
+            context["attend_yes_url"] = attend_url(registration, True)
+            context["attend_no_url"] = attend_url(registration, False)
+        if template == REMINDER:
+            context["reminder_days"] = entry.data.get("days", 0)
         if template in HINT_TEMPLATES:
             context["has_messages"] = visible_messages(registration).exists()
         if message_texts is not None:
