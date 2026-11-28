@@ -171,7 +171,7 @@ class AttendanceMailTests(TestCase):
         self.open_deadline()
         notify.on_timeline(self.entry(Kind.ATTENDANCE_REQUESTED))
         (m,) = mail.outbox
-        self.assertEqual(m.subject, "Bitte Teilnahme bestätigen: Kunst & Kühe")
+        self.assertEqual(m.subject, "Kommen Sie noch? Kunst & Kühe")
         self.assertIn("?attend=1", m.body)
         self.assertIn("?attend=0", m.body)
         self.assertEqual(m.attachments, [])
@@ -182,7 +182,7 @@ class AttendanceMailTests(TestCase):
         self.open_deadline()
         notify.on_timeline(self.entry(Kind.ATTENDANCE_NUDGED))
         (m,) = mail.outbox
-        self.assertEqual(m.subject, "Kommen Sie noch? Kunst & Kühe")
+        self.assertEqual(m.subject, "Bitte Teilnahme zusagen: Kunst & Kühe")
         self.assertEqual(m.attachments, [])
         self.assertIn(f"bis {self.due_text()} ", m.body)
 

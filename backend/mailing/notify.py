@@ -99,8 +99,8 @@ def _subject(template, title):
         EVENT_CANCELLED: _("Event cancelled: %(title)s"),
         EVENT_CHANGED: _("Change: %(title)s"),
         REMINDER: _("Reminder: %(title)s"),
-        ATTENDANCE_NUDGE: _("Are you still coming? %(title)s"),
-        ATTENDANCE_REQUEST: _("Please confirm your attendance: %(title)s"),
+        ATTENDANCE_REQUEST: _("Are you still coming? %(title)s"),
+        ATTENDANCE_NUDGE: _("Please confirm your attendance: %(title)s"),
         ATTENDANCE_RELEASED: _("Place released: %(title)s"),
     }
     return subjects[template] % {"title": title}

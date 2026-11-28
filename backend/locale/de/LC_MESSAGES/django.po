@@ -576,7 +576,7 @@ msgstr "Kommen Sie noch? %(title)s"
 #: mailing/notify.py
 #, python-format
 msgid "Please confirm your attendance: %(title)s"
-msgstr "Bitte Teilnahme bestätigen: %(title)s"
+msgstr "Bitte Teilnahme zusagen: %(title)s"
 
 #: mailing/notify.py
 #, python-format
