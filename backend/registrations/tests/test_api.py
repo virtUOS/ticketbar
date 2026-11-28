@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
+import json
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -526,7 +527,7 @@ class MyRegistrationTests(ApiTestCase):
         return f"/api/public/registrations/{r.token}/{suffix}"
 
     def test_unknown_token_404(self):
-        for path in ("", "verify/", "cancel/"):
+        for path in ("", "verify/", "cancel/", "attend/"):
             method = self.client.get if path == "" else self.client.post
             resp = method(f"/api/public/registrations/unknown-token/{path}")
             self.assertEqual(resp.status_code, 404)
@@ -596,7 +597,10 @@ class MyRegistrationTests(ApiTestCase):
             body["event"]["contact_email"], self.ev.effective_contact_email()
         )
         self.assertNotIn("token", body)
-        self.assertNotIn(r.token, self.client.get(self.url(r)).content.decode())
+        body = self.client.get(self.url(r)).json()
+        # The calendar links deliberately carry the participant's own page link.
+        body.pop("calendar_links")
+        self.assertNotIn(r.token, json.dumps(body))
 
     def test_online_url_only_when_confirmed_and_verified(self):
         self.ev.online_url = "https://meet.example.org/x"
@@ -742,6 +746,79 @@ class MyRegistrationTests(ApiTestCase):
         r = reg(self.ev)
         Event.objects.filter(pk=self.ev.pk).update(starts_at=now() - timedelta(hours=1))
         self.assertFalse(self.client.get(self.url(r)).json()["can_cancel"])
+
+    def _confirmed_with_due(self):
+        r = reg(self.ev)
+        verify(r)
+        due = now() + timedelta(days=1)
+        Registration.objects.filter(pk=r.pk).update(attendance_due_at=due)
+        return r
+
+    def test_attendance_and_calendar_links(self):
+        r = self._confirmed_with_due()
+        body = self.client.get(self.url(r)).json()
+        att = body["attendance"]
+        self.assertTrue(att["can_confirm"])
+        self.assertIsNotNone(att["due_at"])
+        self.assertIsNone(att["confirmed_at"])
+        self.assertEqual(len(body["calendar_links"]), 1)
+        self.assertEqual(set(body["calendar_links"][0]), {"day", "google", "outlook"})
+
+    def test_waitlisted_has_no_links_and_cannot_confirm(self):
+        self.quota.seats = 1
+        self.quota.when_full = Quota.WhenFull.WAITLIST
+        self.quota.save()
+        reg(self.ev, "first@x.de")
+        r = reg(self.ev, "w@x.de")
+        self.assertEqual(r.status, WAITLISTED)
+        body = self.client.get(self.url(r)).json()
+        self.assertEqual(body["calendar_links"], [])
+        self.assertFalse(body["attendance"]["can_confirm"])
+
+    def test_unverified_has_no_links_and_cannot_confirm(self):
+        r = reg(self.ev)
+        Registration.objects.filter(pk=r.pk).update(attendance_due_at=now() + timedelta(days=1))
+        body = self.client.get(self.url(r)).json()
+        self.assertEqual(body["calendar_links"], [])
+        self.assertFalse(body["attendance"]["can_confirm"])
+
+    def test_can_confirm_needs_due_date(self):
+        r = reg(self.ev)
+        verify(r)
+        self.assertFalse(self.client.get(self.url(r)).json()["attendance"]["can_confirm"])
+
+    def test_get_with_attend_param_changes_nothing(self):
+        r = self._confirmed_with_due()
+        self.client.get(self.url(r) + "?attend=1")
+        self.client.get(self.url(r, "attend/") + "?attend=1")
+        r.refresh_from_db()
+        self.assertIsNone(r.attendance_confirmed_at)
+
+    def test_attend(self):
+        r = self._confirmed_with_due()
+        resp = self.client.post(self.url(r, "attend/"))
+        self.assertEqual(resp.status_code, 200)
+        att = resp.json()["attendance"]
+        self.assertIsNotNone(att["confirmed_at"])
+        self.assertFalse(att["can_confirm"])
+        r.refresh_from_db()
+        self.assertIsNotNone(r.attendance_confirmed_at)
+        resp = self.client.post(self.url(r, "attend/"))
+        self.assertEqual((resp.status_code, resp.json()), (409, {"code": "not_confirmable"}))
+
+    def test_attend_requires_confirmed(self):
+        self.quota.seats = 1
+        self.quota.when_full = Quota.WhenFull.WAITLIST
+        self.quota.save()
+        reg(self.ev, "first@x.de")
+        r = reg(self.ev, "w@x.de")
+        resp = self.client.post(self.url(r, "attend/"))
+        self.assertEqual((resp.status_code, resp.json()), (409, {"code": "not_confirmable"}))
+
+    def test_attend_view_shares_base_with_cancel(self):
+        from registrations import api
+
+        self.assertEqual(api.AttendView.__bases__, api.CancelView.__bases__)
 
     def test_ics_only_when_confirmed(self):
         self.quota.acceptance = Quota.Acceptance.REVIEW

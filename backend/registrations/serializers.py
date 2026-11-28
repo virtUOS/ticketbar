@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from events.models import Event, Quota
 from events.schedule import event_day_bounds
+from mailing.calendar_links import links_for
 from registrations.engine.allocation import is_open
 from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
 from registrations.messages import visible_messages
@@ -218,6 +219,7 @@ def my_registration(registration, now=None):
     dt = serializers.DateTimeField()
     status = registration.status
     unverified = event.require_email_verification and registration.email_verified_at is None
+    confirmed = status == CONFIRMED and not unverified
     return {
         "status": status,
         "email_unverified": unverified,
@@ -225,6 +227,17 @@ def my_registration(registration, now=None):
             waitlist_position(registration) if status == WAITLISTED else None
         ),
         "can_cancel": status in ACTIVE and now < event.starts_at,
+        "attendance": {
+            "due_at": _iso(registration.attendance_due_at),
+            "confirmed_at": _iso(registration.attendance_confirmed_at),
+            "can_confirm": (
+                confirmed
+                and now < event.starts_at
+                and registration.attendance_confirmed_at is None
+                and registration.attendance_due_at is not None
+            ),
+        },
+        "calendar_links": links_for(registration) if confirmed else [],
         "name": registration.name,
         "email": registration.email,
         "companions": registration.companions,
@@ -241,7 +254,7 @@ def my_registration(registration, now=None):
             "days": _days(event),
             **_venue_fields(event),
             # Only for a confirmed, verified registration.
-            "online_url": event.online_url if status == CONFIRMED and not unverified else "",
+            "online_url": event.online_url if confirmed else "",
             "contact_email": event.effective_contact_email(),
         },
     }

@@ -4,7 +4,7 @@
 """Public, unauthenticated registration API.
 
 No session authentication (hence no CSRF), throttled per hashed client IP.
-GET requests never change state: verifying and cancelling are POST-only, so
+GET requests never change state: verifying, cancelling and confirming attendance are POST-only, so
 link scanners following mail links cannot trigger them.
 """
 import math
@@ -34,7 +34,13 @@ from registrations.serializers import (
     public_event_list_item,
 )
 
-CONFLICT_CODES = {"already_registered", "closed", "no_open_quota", "full_closed"}
+CONFLICT_CODES = {
+    "already_registered",
+    "closed",
+    "no_open_quota",
+    "full_closed",
+    "not_confirmable",
+}
 NOT_FOUND = {"code": "not_found"}
 
 
@@ -222,6 +228,18 @@ class CancelView(_RegistrationView):
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         try:
             services.cancel(registration)
+        except services.RegistrationError as exc:
+            return error_response(exc)
+        return self.respond(request, _registration(token))
+
+
+class AttendView(_RegistrationView):
+    def post(self, request, token):
+        registration = _registration(token)
+        if registration is None:
+            return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
+        try:
+            services.confirm_attendance(registration)
         except services.RegistrationError as exc:
             return error_response(exc)
         return self.respond(request, _registration(token))
