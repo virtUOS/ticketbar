@@ -47,3 +47,14 @@ export function attendanceLabel(
   if (entry.attendance_due_at) return t("Attendance open until {{date}}", { date: formatDate(entry.attendance_due_at) });
   return "";
 }
+
+/** Whether the team may record an attendance confirmation (mirrors `services.confirm_attendance`):
+ *  confirmed, mail verified, not yet confirmed, event not started. */
+export function canRecordAttendance(
+  r: { status: RegistrationStatus; email_unverified: boolean; attendance_confirmed_at: string | null },
+  startsAt: string,
+  now: Date = new Date(),
+): boolean {
+  return r.status === "confirmed" && !r.email_unverified && !r.attendance_confirmed_at
+    && now < new Date(startsAt);
+}

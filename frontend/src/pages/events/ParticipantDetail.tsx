@@ -12,7 +12,7 @@ import type { RegistrationAction, RegistrationDetail, RegistrationStatus, Timeli
 import { useConfirm } from "../../components/ConfirmProvider";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, ErrorNote, Field, PageIntro, TextArea } from "../../components/ui";
-import { attendanceLabel } from "../../lib/attendance";
+import { attendanceLabel, canRecordAttendance } from "../../lib/attendance";
 import { formatDateTime } from "../../lib/format";
 import { describeTimeline } from "../../lib/timeline";
 import { useApi } from "../../lib/useApi";
@@ -58,15 +58,16 @@ export function ParticipantDetail() {
       <ErrorNote error={error} />
       {loading && !data && <p className="text-sm text-slate-500">{t("Loading…")}</p>}
       {data && data.id === rid && (
-        <Registration registration={data} readOnly={readOnly} mayNote={mayNote} eventId={event.id} lang={i18n.language}
+        <Registration registration={data} readOnly={readOnly} mayNote={mayNote} eventId={event.id}
+                      eventStartsAt={event.starts_at} lang={i18n.language}
                       onChanged={reload} onStatusChanged={() => { reload(); reloadEvent(); }} />
       )}
     </div>
   );
 }
 
-function Registration({ registration: r, readOnly, mayNote, eventId, lang, onChanged, onStatusChanged }: {
-  registration: RegistrationDetail; readOnly: boolean; mayNote: boolean; eventId: number; lang: string;
+function Registration({ registration: r, readOnly, mayNote, eventId, eventStartsAt, lang, onChanged, onStatusChanged }: {
+  registration: RegistrationDetail; readOnly: boolean; mayNote: boolean; eventId: number; eventStartsAt: string; lang: string;
   onChanged: () => void; onStatusChanged: () => void;
 }) {
   const { t } = useTranslation();
@@ -111,7 +112,7 @@ function Registration({ registration: r, readOnly, mayNote, eventId, lang, onCha
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "–");
   const actions: RegistrationAction[] = readOnly ? [] : [
     ...ACTIONS[r.status],
-    ...(r.status === "confirmed" && !r.attendance_confirmed_at ? ["confirm_attendance" as const] : []),
+    ...(canRecordAttendance(r, eventStartsAt) ? ["confirm_attendance" as const] : []),
   ];
   const attendance = attendanceLabel(r, t, date);
 

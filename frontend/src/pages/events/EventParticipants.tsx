@@ -189,8 +189,8 @@ export function EventParticipants() {
           <Select value={filter.attendance ?? ""}
                   onChange={(e) => setFilter({ attendance: (e.target.value || undefined) as AttendanceFilter | undefined })}>
             <option value="">{t("All")}</option>
-            <option value="open">{t("Open")}</option>
-            <option value="confirmed">{t("Confirmed")}</option>
+            <option value="open">{t("Pending attendance")}</option>
+            <option value="confirmed">{t("Confirmed attendance")}</option>
           </Select>
         </Field>
         <Field label={t("Quota")} singleLine>

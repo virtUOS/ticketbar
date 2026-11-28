@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import de from "../locales/de/translation.json";
-import { attendanceLabel, formatReminderDays, parseReminderDays, showsPromoteWarning } from "./attendance";
+import { attendanceLabel, canRecordAttendance, formatReminderDays, parseReminderDays, showsPromoteWarning } from "./attendance";
 
 type Opts = Record<string, unknown> | undefined;
 const interpolate = (text: string, opts: Opts) =>
@@ -64,5 +64,27 @@ describe("attendanceLabel", () => {
   it("is empty without a request or for other statuses", () => {
     expect(attendanceLabel(entry, tEn, fmt)).toBe("");
     expect(attendanceLabel({ ...entry, status: "cancelled", attendance_due_at: "2027-01-01T10:00:00Z" }, tEn, fmt)).toBe("");
+  });
+});
+
+describe("canRecordAttendance", () => {
+  const start = "2026-12-10T09:00:00Z";
+  const before = new Date("2026-12-09T09:00:00Z");
+  const r = { status: "confirmed" as const, email_unverified: false, attendance_confirmed_at: null as string | null };
+  it("allows a confirmed, verified registration before the start", () => {
+    expect(canRecordAttendance(r, start, before)).toBe(true);
+  });
+  it("refuses once confirmed, for other statuses, unverified mail or after the start", () => {
+    expect(canRecordAttendance({ ...r, attendance_confirmed_at: "2026-12-01T10:00:00Z" }, start, before)).toBe(false);
+    expect(canRecordAttendance({ ...r, status: "pending" }, start, before)).toBe(false);
+    expect(canRecordAttendance({ ...r, email_unverified: true }, start, before)).toBe(false);
+    expect(canRecordAttendance(r, start, new Date(start))).toBe(false);
+  });
+});
+
+describe("attendance filter labels", () => {
+  it("have their own German texts, not the status name", () => {
+    expect(tDe("Confirmed attendance")).toBe("Zugesagt");
+    expect(tDe("Pending attendance")).toBe("Zusage offen");
   });
 });

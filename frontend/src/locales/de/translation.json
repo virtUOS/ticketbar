@@ -634,7 +634,8 @@
   "Places released after this deadline are no longer filled automatically from the waiting list.": "Plätze, die nach dieser Frist frei werden, werden nicht mehr automatisch von der Nachrückerliste besetzt.",
   "Attendance": "Zusage",
   "All": "Alle",
-  "Open": "Offen",
+  "Pending attendance": "Zusage offen",
+  "Confirmed attendance": "Zugesagt",
   "Record attendance confirmation": "Zusage eintragen",
   "Record the attendance confirmation of {{name}}?": "Zusage von {{name}} eintragen?",
   "Use this if the person confirmed attendance in another way, for example by phone. The seat stays with them.": "Nutzen Sie dies, wenn die Person ihre Teilnahme auf anderem Weg zugesagt hat, etwa telefonisch. Der Platz bleibt erhalten."

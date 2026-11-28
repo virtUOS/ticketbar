@@ -140,6 +140,9 @@ describe("statusHeading attendance", () => {
     for (const k of ["Confirmed – please confirm your attendance by {{date}}", "Confirmed – attendance confirmed"]) {
       expect(d[k], k).toBeTruthy();
     }
+    // wording of the spec (date with time, see the "open deadline" case)
+    expect(d["Confirmed – please confirm your attendance by {{date}}"]).toBe("Bestätigt – Zusage ausstehend bis {{date}}");
+    expect(d["Confirmed – attendance confirmed"]).toBe("Bestätigt – Teilnahme zugesagt");
   });
 });
 
