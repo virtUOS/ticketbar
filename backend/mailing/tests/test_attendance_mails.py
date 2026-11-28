@@ -195,3 +195,23 @@ class AttendanceMailTests(TestCase):
             self.assertEqual(
                 notify.status_line(self.reg), "Bestätigt – Teilnahme zugesagt"
             )
+
+    def test_online_url_only_for_confirmed_verified(self):
+        Event.objects.filter(pk=self.event.pk).update(online_url="https://meet.example/x")
+        self.reg.event = Event.objects.get(pk=self.event.pk)
+        (link,) = links_for(self.reg)
+        self.assertEqual(parse_qs(urlsplit(link["google"]).query)["location"], ["https://meet.example/x"])
+        self.assertEqual(parse_qs(urlsplit(link["outlook"]).query)["location"], ["https://meet.example/x"])
+        self.reg.event.location_text = "Aula"
+        (link,) = links_for(self.reg)
+        q = parse_qs(urlsplit(link["google"]).query)
+        self.assertEqual(q["location"], ["Aula"])
+        self.assertTrue(q["details"][0].endswith("\nhttps://meet.example/x"))
+        self.reg.status = "waitlisted"
+        (link,) = links_for(self.reg)
+        self.assertNotIn("meet.example", link["google"] + link["outlook"])
+        self.reg.status = "confirmed"
+        self.reg.event.require_email_verification = True
+        self.reg.email_verified_at = None
+        (link,) = links_for(self.reg)
+        self.assertNotIn("meet.example", link["google"] + link["outlook"])

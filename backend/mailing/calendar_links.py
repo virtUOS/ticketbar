@@ -11,6 +11,7 @@ from urllib.parse import quote, urlencode
 
 from events.schedule import event_day_bounds
 from mailing.links import manage_url
+from registrations.engine.status import CONFIRMED
 
 GOOGLE_URL = "https://calendar.google.com/calendar/render"
 OUTLOOK_URL = "https://outlook.office.com/calendar/0/deeplink/compose"
@@ -28,6 +29,16 @@ def _query(params, *, keep_slash=False):
     return urlencode(params, quote_via=_quote_keep_slash if keep_slash else quote)
 
 
+def _online_url(registration):
+    """The event's online link, only for confirmed registrations with verified
+    mail (same rule as the "My registration" API)."""
+    event = registration.event
+    unverified = event.require_email_verification and registration.email_verified_at is None
+    if registration.status == CONFIRMED and not unverified:
+        return event.online_url
+    return ""
+
+
 def links_for(registration):
     """One entry per event day: ``{"day": n | None, "google": url, "outlook": url}``.
 
@@ -37,6 +48,12 @@ def links_for(registration):
     bounds = event_day_bounds(event)
     description = manage_url(registration)
     location = event.location_line()
+    online_url = _online_url(registration)
+    if online_url:
+        if location:
+            description = f"{description}\n{online_url}"
+        else:
+            location = online_url
     links = []
     for n, (start, end) in enumerate(bounds, start=1):
         google = {
