@@ -31,6 +31,7 @@ class TickTests(TestCase):
             "promote",
             "request_attendance",
             "nudge_attendance",
+            "reminders",
             "messages",
             "catch_up",
             "retention",

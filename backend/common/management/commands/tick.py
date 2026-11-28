@@ -13,7 +13,7 @@ from django.core.management.base import BaseCommand, CommandError
 from events.models import Event
 from mailing import notify, send
 from organizers import invitations as organizer_invitations
-from registrations import retention, services
+from registrations import reminders, retention, services
 from registrations.models import Registration
 
 logger = logging.getLogger(__name__)
@@ -36,8 +36,9 @@ def _promote_all():
 
 class Command(BaseCommand):
     help = (
-        "Release quotas, expire unverified registrations, promote waiters, "
-        "send missed mails, delete personal data past its retention period, retry mails."
+        "Release quotas, expire unverified registrations, release overdue "
+        "attendance confirmations, promote waiters, request and nudge attendance "
+        "confirmations, send reminders, send missed mails, delete personal data past its retention period, retry mails."
     )
 
     def handle(self, *args, **options):
@@ -48,6 +49,7 @@ class Command(BaseCommand):
             ("promote", _promote_all),
             ("request_attendance", lambda: services.request_attendance()),
             ("nudge_attendance", lambda: services.nudge_attendance()),
+            ("reminders", lambda: reminders.send_reminders()),
             ("messages", lambda: notify.send_messages()),
             ("catch_up", lambda: notify.catch_up()),
             ("retention", lambda: retention.run()),
