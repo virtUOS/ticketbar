@@ -121,6 +121,7 @@ class ConfirmHookTests(DjangoTestCase):
         w = waiter_promoted(ev, now)
         self.assertEqual(w.status, CONFIRMED)
         self.assertIsNone(w.attendance_due_at)
+        self.assertIsNone(w.attendance_requested_at)
 
     def test_promotion_before_window_sets_nothing(self):
         ev = full_event()
@@ -165,6 +166,20 @@ class ConfirmHookTests(DjangoTestCase):
         now = ev.starts_at - timedelta(days=8)
         r = services.verify(reg(ev, "a@x.de", now=now), now=now)
         self.assertIsNone(r.attendance_confirmed_at)
+
+    def test_promote_manually_in_window_sets_deadline(self):
+        ev = full_event()
+        now = ev.starts_at - timedelta(days=4)
+        reg(ev, "a@x.de", now=now - timedelta(days=1))
+        w = reg(ev, "b@x.de", now=now - timedelta(days=1))
+        q = ev.quotas.get()
+        q.seats = 2
+        q.save()
+        user = get_user_model().objects.create(username="u")
+        w = services.promote_manually(w, actor=user, now=now)
+        self.assertEqual(w.status, CONFIRMED)
+        self.assertEqual(w.attendance_requested_at, now)
+        self.assertEqual(w.attendance_due_at, attendance.event_deadline(ev))
 
     def test_decide_pending_accept_in_window_sets_deadline(self):
         ev = att_event()
@@ -244,8 +259,14 @@ class EventChangeTests(DjangoTestCase):
         open_r.refresh_from_db()
         done.refresh_from_db()
         self.assertIsNone(open_r.attendance_due_at)
+        self.assertIsNone(open_r.attendance_requested_at)
         self.assertEqual(done.attendance_due_at, attendance.event_deadline(ev))
+        self.assertEqual(done.attendance_requested_at, now)
         self.assertEqual(done.attendance_confirmed_at, now)
+        services.update_event(ev, {"attendance_enabled": True}, actor=user)
+        open_r.refresh_from_db()
+        self.assertIsNone(open_r.attendance_requested_at)
+        self.assertIsNone(open_r.attendance_due_at)
 
     def test_moving_start_recomputes_open_deadline(self):
         ev = att_event()

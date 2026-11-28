@@ -791,7 +791,13 @@ def _adjust_open_deadlines(event, *, was_enabled, start_moved):
         attendance_confirmed_at__isnull=True,
     )
     if was_enabled and not event.attendance_enabled:
-        open_ones.update(attendance_due_at=None)
+        # Also forget the request: "requested, not confirmed" means "open".
+        Registration.objects.filter(
+            Q(attendance_requested_at__isnull=False) | Q(attendance_due_at__isnull=False),
+            event=event,
+            status=CONFIRMED,
+            attendance_confirmed_at__isnull=True,
+        ).update(attendance_due_at=None, attendance_requested_at=None)
     elif event.attendance_enabled and start_moved:
         open_ones.update(attendance_due_at=attendance.late_due(event, timezone.now(), 24))
 
