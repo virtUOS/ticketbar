@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import de from "../locales/de.json";
 import {
   actionsFor,
+  attendIntent,
+  calendarLinkLabel,
   formatAnswer,
   loadRegistration,
   statusHeading,
@@ -23,6 +25,8 @@ const base: MyRegistration = {
   answers: [],
   language: "de",
   messages: [],
+  attendance: { due_at: null, confirmed_at: null, can_confirm: false },
+  calendar_links: [],
   event: {
     slug: "hoi-1",
     title: "Opening",
@@ -70,7 +74,7 @@ describe("statusHeading", () => {
 
 describe("actionsFor", () => {
   it("confirmed: calendar, online link, cancel", () => {
-    expect(actionsFor(base)).toEqual({ verify: false, calendar: true, onlineLink: true, cancel: true });
+    expect(actionsFor(base)).toEqual({ verify: false, calendar: true, onlineLink: true, cancel: true, attend: false });
   });
   it("unverified: only verify (and cancel if allowed); no calendar, no online link", () => {
     expect(actionsFor(reg({ email_unverified: true }))).toEqual({
@@ -78,6 +82,7 @@ describe("actionsFor", () => {
       calendar: false,
       onlineLink: false,
       cancel: true,
+      attend: false,
     });
   });
   it("online link and calendar only when confirmed", () => {
@@ -100,7 +105,61 @@ describe("actionsFor", () => {
       calendar: false,
       onlineLink: false,
       cancel: false,
+      attend: false,
     });
+  });
+  it("attend follows attendance.can_confirm", () => {
+    const att = { due_at: "2027-02-10T10:00:00Z", confirmed_at: null };
+    expect(actionsFor(reg({ attendance: { ...att, can_confirm: true } })).attend).toBe(true);
+    expect(actionsFor(reg({ attendance: { ...att, can_confirm: false } })).attend).toBe(false);
+  });
+});
+
+describe("statusHeading attendance", () => {
+  const due = "2027-02-10T10:00:00Z";
+  it("open deadline asks for the confirmation with the date", () => {
+    const h = statusHeading(reg({ attendance: { due_at: due, confirmed_at: null, can_confirm: true } }), "de");
+    expect(h.key).toBe("Confirmed – please confirm your attendance by {{date}}");
+    expect(h.vars?.date).toBe("10.02.2027, 11:00");
+  });
+  it("confirmed attendance", () => {
+    expect(statusHeading(reg({ attendance: { due_at: due, confirmed_at: "2027-02-01T08:00:00Z", can_confirm: false } })).key).toBe(
+      "Confirmed – attendance confirmed",
+    );
+  });
+  it("no attendance request: plain Confirmed", () => {
+    expect(statusHeading(base).key).toBe("Confirmed");
+  });
+  it("only for confirmed registrations", () => {
+    expect(
+      statusHeading(reg({ status: "cancelled", attendance: { due_at: due, confirmed_at: null, can_confirm: true } })).key,
+    ).toBe("Cancelled");
+  });
+  it("has German texts", () => {
+    const d = de as Record<string, string>;
+    for (const k of ["Confirmed – please confirm your attendance by {{date}}", "Confirmed – attendance confirmed"]) {
+      expect(d[k], k).toBeTruthy();
+    }
+    // wording of the spec (date with time, see the "open deadline" case)
+    expect(d["Confirmed – please confirm your attendance by {{date}}"]).toBe("Bestätigt – Zusage ausstehend bis {{date}}");
+    expect(d["Confirmed – attendance confirmed"]).toBe("Bestätigt – Teilnahme zugesagt");
+  });
+});
+
+describe("attendIntent", () => {
+  it("reads ?attend=1 and ?attend=0 only", () => {
+    expect(attendIntent(new URLSearchParams("attend=1"))).toBe("yes");
+    expect(attendIntent(new URLSearchParams("attend=0"))).toBe("no");
+    expect(attendIntent(new URLSearchParams("attend=2"))).toBeNull();
+    expect(attendIntent(new URLSearchParams(""))).toBeNull();
+  });
+});
+
+describe("calendarLinkLabel", () => {
+  it("adds the day only for multi-day events", () => {
+    const t = (k: string, v?: Record<string, string | number>) => (v ? `${k}|${v.n}` : k);
+    expect(calendarLinkLabel("Google Calendar", { day: null }, t)).toBe("Google Calendar");
+    expect(calendarLinkLabel("Google Calendar", { day: 2 }, t)).toBe("Google Calendar (Day {{n}}|2)");
   });
 });
 

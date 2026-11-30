@@ -25,6 +25,8 @@ def list_entry(registration, positions):
         "companions": registration.companions,
         "created_at": registration.created_at,
         "waitlist_position": positions.get(registration.pk),
+        "attendance_due_at": registration.attendance_due_at,
+        "attendance_confirmed_at": registration.attendance_confirmed_at,
     }
 
 

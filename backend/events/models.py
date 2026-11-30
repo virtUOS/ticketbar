@@ -20,6 +20,10 @@ from organizers.models import Organizer
 from venues.models import Venue
 
 
+def default_reminder_days():
+    return [7, 1]
+
+
 class Event(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", gettext_lazy("Draft")
@@ -58,6 +62,12 @@ class Event(models.Model):
     max_companions = models.PositiveIntegerField(default=0)
     # null = promote until the event starts
     promote_until_hours_before = models.PositiveIntegerField(null=True, blank=True)
+    # Reminder mails n days before the start (0-3 distinct values, 1-60).
+    reminder_days = models.JSONField(default=default_reminder_days, blank=True)
+    # Ask participants to confirm attendance; days before the start.
+    attendance_enabled = models.BooleanField(default=False)
+    attendance_request_days = models.PositiveSmallIntegerField(default=5)
+    attendance_deadline_days = models.PositiveSmallIntegerField(default=2)
     contact_email = models.EmailField(blank=True)
     ics_sequence = models.PositiveIntegerField(default=0)
     # High-water mark of days ever saved: calendar UIDs are positional, so

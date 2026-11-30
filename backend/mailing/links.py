@@ -12,3 +12,15 @@ def manage_url(registration):
 
 def verify_url(registration):
     return f"{manage_url(registration)}?verify=1"
+
+
+def attend_url(registration, yes):
+    """"My registration" with the attendance answer preselected (GET changes nothing)."""
+    return f"{manage_url(registration)}?attend={1 if yes else 0}"
+
+
+def calendar_file_url(registration):
+    return (
+        f"{settings.TICKETBAR_PUBLIC_BASE_URL}/api/public/registrations/"
+        f"{registration.token}/calendar.ics"
+    )

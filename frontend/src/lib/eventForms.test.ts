@@ -15,6 +15,7 @@ const event = {
   registration_opens_at: null, registration_closes_at: "2027-02-10T12:00:00Z",
   require_email_verification: true, verification_hours: 24, max_companions: 0,
   promote_until_hours_before: null, contact_email: "",
+  reminder_days: [7, 1], attendance_enabled: false, attendance_request_days: 5, attendance_deadline_days: 2,
 } as unknown as Event;
 
 describe("overviewPatch", () => {
@@ -51,6 +52,14 @@ describe("settingsPatch", () => {
     })).toEqual({ max_companions: 2, registration_closes_at: null, registration_opens_at: "2027-01-01T08:00:00.000Z" });
     expect(settingsPatch(f, { ...f, promote_until_hours_before: "6", contact_email: " a@b.de " }))
       .toEqual({ promote_until_hours_before: 6, contact_email: "a@b.de" });
+  });
+  it("sends reminders and attendance settings as numbers and a list", () => {
+    const f = settingsForm(event);
+    expect(f.reminder_days).toBe("7, 1");
+    expect(settingsPatch(f, { ...f, reminder_days: "14,7, 1", attendance_enabled: true, attendance_request_days: "6", attendance_deadline_days: "3" }))
+      .toEqual({ reminder_days: [14, 7, 1], attendance_enabled: true, attendance_request_days: 6, attendance_deadline_days: 3 });
+    expect(settingsPatch(f, { ...f, reminder_days: "" })).toEqual({ reminder_days: [] });
+    expect(settingsPatch(f, { ...f, reminder_days: "x" })).toEqual({});
   });
 });
 

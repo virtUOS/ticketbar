@@ -12,13 +12,14 @@ from functools import partial
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q, Sum
+from django.db.models import Exists, F, OuterRef, Q, Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
 from events import codes, schedule
 from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from mailing import notify
+from registrations import attendance
 from registrations.engine.allocation import (
     QuotaState,
     WaitEntry,
@@ -217,6 +218,8 @@ def register(
         _add_timeline(
             registration, TimelineEntry.Kind.REGISTERED, {"status": decision.status}, now
         )
+        if decision.status == CONFIRMED and not event.require_email_verification:
+            _attendance_on_confirm(registration, event, now, by_participant=True)
     return registration
 
 
@@ -258,10 +261,35 @@ def _lock_registration(pk):
     return Registration.objects.select_for_update().get(pk=pk)
 
 
-def _set_status(registration, new, now, kind, data, actor=None):
+def _attendance_on_confirm(registration, event, now, *, by_participant):
+    """Set the attendance state of a newly confirmed registration.
+
+    The caller holds the event lock. Only inside the request window: a
+    participant who confirmed by signing up counts as attending; one confirmed
+    by promotion or the team gets a late deadline (none if it would not fall
+    before the start).
+    """
+    if not attendance.request_window_open(event, now):
+        return
+    if by_participant:
+        registration.attendance_confirmed_at = now
+        registration.save(update_fields=["attendance_confirmed_at"])
+        return
+    due = attendance.late_due(event, now, 24)
+    if due is None:
+        return
+    registration.attendance_requested_at = now
+    registration.attendance_due_at = due
+    registration.save(update_fields=["attendance_requested_at", "attendance_due_at"])
+
+
+def _set_status(registration, new, now, kind, data, actor=None, event=None):
+    """Change the status; pass the locked ``event`` when ``new`` may be CONFIRMED."""
     registration.status = new
     registration.status_changed_at = now
     registration.save(update_fields=["status", "quota", "status_changed_at"])
+    if new == CONFIRMED and event is not None:
+        _attendance_on_confirm(registration, event, now, by_participant=False)
     _add_timeline(registration, kind, data, now, actor)
 
 
@@ -320,7 +348,7 @@ def _promote_locked(event, now):
         if quota_id != registration.quota_id:
             data["quota_id"] = quota_id
             registration.quota_id = quota_id
-        _set_status(registration, status, now, Kind.STATUS_CHANGED, data)
+        _set_status(registration, status, now, Kind.STATUS_CHANGED, data, event=event)
         promoted.append(registration)
     return promoted
 
@@ -361,10 +389,31 @@ def verify(registration, now=None):
             registration.email_verified_at = now
             registration.save(update_fields=["email_verified_at"])
             _add_timeline(registration, Kind.VERIFIED, {}, now)
+            if registration.status == CONFIRMED:
+                _attendance_on_confirm(registration, event, now, by_participant=True)
             _promote_locked(event, now)
             registration.refresh_from_db()
             return registration
     raise RegistrationError("expired")
+
+
+def confirm_attendance(registration, *, actor=None, now=None):
+    """Record "I am coming" (by the participant, or by the team via ``actor``)."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        event = _lock_event(registration.event_id)
+        registration = _lock_registration(registration.pk)
+        if (
+            registration.status != CONFIRMED
+            or (event.require_email_verification and registration.email_verified_at is None)
+            or now >= event.starts_at
+            or registration.attendance_confirmed_at is not None
+        ):
+            raise RegistrationError("not_confirmable")
+        registration.attendance_confirmed_at = now
+        registration.save(update_fields=["attendance_confirmed_at"])
+        _add_timeline(registration, Kind.ATTENDANCE_CONFIRMED, {}, now, actor)
+    return registration
 
 
 def cancel(registration, *, by_participant=True, actor=None, now=None):
@@ -408,7 +457,7 @@ def decide_pending(registration, *, accept, actor, now=None):
         new = CONFIRMED if accept else REJECTED
         _set_status(
             registration, new, now, Kind.STATUS_CHANGED,
-            {"from": PENDING, "to": new}, actor,
+            {"from": PENDING, "to": new}, actor, event=event,
         )
         if not accept:
             _promote_locked(event, now)
@@ -441,6 +490,7 @@ def promote_manually(registration, *, actor, now=None):
         _set_status(
             registration, decision.status, now, Kind.STATUS_CHANGED,
             {"from": WAITLISTED, "to": decision.status, "manual": True}, actor,
+            event=event,
         )
     return registration
 
@@ -547,6 +597,219 @@ def expire_unverified(now=None):
     return count
 
 
+def _mail_ok(event):
+    """Filter for registrations whose mail address counts as verified."""
+    if event.require_email_verification:
+        return Q(email_verified_at__isnull=False)
+    return Q()
+
+
+# The nudge goes out 24 hours before the deadline, only if the request was
+# sent at least this many hours before it.
+NUDGE_MIN_LEAD_HOURS = 48
+
+
+def release_overdue_attendance(now=None):
+    """Release the places of confirmed registrations that missed their deadline.
+
+    The registration is cancelled (personal code returned) and waiters move up.
+    Returns the number of released registrations. The conditions are checked
+    again on the rows re-read under the event lock, so a confirmation that
+    arrived in between keeps the place.
+
+    A registration that should have been reminded (see ``nudge_attendance``)
+    but was not (event paused, background run down) keeps its place: the
+    deadline moves to 24 hours from now so the reminder can still go out, or,
+    if that is not before the start, the confirmation is no longer required.
+    """
+    now = now or timezone.now()
+
+    def candidates(qs):
+        return qs.filter(
+            status=CONFIRMED,
+            attendance_due_at__lte=now,
+            attendance_confirmed_at__isnull=True,
+        )
+
+    event_ids = set(
+        candidates(Registration.objects.filter(event__starts_at__gt=now)).values_list(
+            "event_id", flat=True
+        )
+    )
+    count = 0
+    for event_id in sorted(event_ids):
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            if event.status not in PROMOTABLE_EVENT_STATUSES or now >= event.starts_at:
+                continue
+            overdue = list(
+                candidates(Registration.objects.select_for_update())
+                .filter(event=event)
+                .order_by("attendance_due_at", "id")
+            )
+            released = 0
+            for registration in overdue:
+                if _missed_nudge(registration):
+                    _defer_deadline(registration, event, now)
+                    continue
+                data = {"from": registration.status}
+                _return_personal_code(registration, data)
+                _set_status(
+                    registration, CANCELLED, now, Kind.ATTENDANCE_RELEASED, data
+                )
+                released += 1
+            count += released
+            if released:
+                _promote_locked(event, now)
+    return count
+
+
+def _nudge_eligible(registration):
+    """The request went out at least 48 hours before the deadline."""
+    requested = registration.attendance_requested_at
+    due = registration.attendance_due_at
+    return (
+        requested is not None
+        and due is not None
+        and requested <= due - timedelta(hours=NUDGE_MIN_LEAD_HOURS)
+    )
+
+
+def _missed_nudge(registration):
+    """Eligible for the reminder before the deadline, but none was written."""
+    return _nudge_eligible(registration) and not registration.timeline.filter(
+        kind=Kind.ATTENDANCE_NUDGED,
+        created_at__gte=registration.attendance_requested_at,
+    ).exists()
+
+
+def _defer_deadline(registration, event, now):
+    """Give an unreminded registration 24 more hours (caller holds the event lock)."""
+    due = now + timedelta(hours=24)
+    if due < event.starts_at:
+        registration.attendance_due_at = due
+    else:
+        registration.attendance_due_at = None
+        registration.attendance_requested_at = None
+    registration.save(update_fields=["attendance_due_at", "attendance_requested_at"])
+
+
+def request_attendance(now=None, limit=500):
+    """Send the attendance request to confirmed registrations once the window opens.
+
+    Sets the deadline (the event deadline, at least 48 hours away); where it
+    would not fall before the start nobody is asked. Returns the number of
+    requests; ``limit`` caps one run.
+    """
+    now = now or timezone.now()
+
+    def candidates(qs):
+        return qs.filter(
+            status=CONFIRMED,
+            attendance_requested_at__isnull=True,
+            attendance_due_at__isnull=True,
+            attendance_confirmed_at__isnull=True,
+        )
+
+    event_ids = set(
+        candidates(
+            Registration.objects.filter(
+                event__status=Event.Status.PUBLISHED, event__attendance_enabled=True
+            )
+        ).values_list("event_id", flat=True)
+    )
+    count = 0
+    for event_id in sorted(event_ids):
+        if count >= limit:
+            break
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            if (
+                event.status != Event.Status.PUBLISHED
+                or not attendance.request_window_open(event, now)
+            ):
+                continue
+            due = attendance.late_due(event, now, 48)
+            if due is None:
+                continue
+            asked = list(
+                candidates(Registration.objects.select_for_update())
+                .filter(event=event)
+                .filter(_mail_ok(event))
+                .order_by("created_at", "id")[: limit - count]
+            )
+            for registration in asked:
+                registration.attendance_requested_at = now
+                registration.attendance_due_at = due
+                registration.save(
+                    update_fields=["attendance_requested_at", "attendance_due_at"]
+                )
+                _add_timeline(
+                    registration,
+                    Kind.ATTENDANCE_REQUESTED,
+                    {"due_at": due.isoformat()},
+                    now,
+                )
+            count += len(asked)
+    return count
+
+
+def nudge_attendance(now=None, limit=500):
+    """Remind once, 24 hours before the deadline, those who have not answered.
+
+    Only when the request went out at least 48 hours before the deadline.
+    Returns the number of reminders.
+    """
+    now = now or timezone.now()
+
+    def candidates(qs):
+        return qs.filter(
+            status=CONFIRMED,
+            attendance_confirmed_at__isnull=True,
+            attendance_due_at__gt=now,
+            attendance_due_at__lte=now + timedelta(hours=24),
+            attendance_requested_at__lte=F("attendance_due_at")
+            - timedelta(hours=NUDGE_MIN_LEAD_HOURS),
+        ).exclude(
+            Exists(
+                TimelineEntry.objects.filter(
+                    registration=OuterRef("pk"),
+                    kind=Kind.ATTENDANCE_NUDGED,
+                    created_at__gte=OuterRef("attendance_requested_at"),
+                )
+            )
+        )
+
+    event_ids = set(
+        candidates(
+            Registration.objects.filter(event__status=Event.Status.PUBLISHED)
+        ).values_list("event_id", flat=True)
+    )
+    count = 0
+    for event_id in sorted(event_ids):
+        if count >= limit:
+            break
+        with transaction.atomic():
+            event = _lock_event(event_id)
+            if event.status != Event.Status.PUBLISHED:
+                continue
+            nudged = list(
+                candidates(Registration.objects.select_for_update())
+                .filter(event=event)
+                .filter(_mail_ok(event))
+                .order_by("attendance_due_at", "id")[: limit - count]
+            )
+            for registration in nudged:
+                _add_timeline(
+                    registration,
+                    Kind.ATTENDANCE_NUDGED,
+                    {"due_at": registration.attendance_due_at.isoformat()},
+                    now,
+                )
+            count += len(nudged)
+    return count
+
+
 def cancel_event(event, *, actor, now=None):
     """Cancel ``event`` and all its active registrations; return their count.
 
@@ -609,6 +872,10 @@ EVENT_COPY_FIELDS = (
     "verification_hours",
     "max_companions",
     "promote_until_hours_before",
+    "reminder_days",
+    "attendance_enabled",
+    "attendance_request_days",
+    "attendance_deadline_days",
     "contact_email",
 )
 QUOTA_COPY_FIELDS = (
@@ -701,11 +968,15 @@ def update_event(event, data, *, actor):
         locked = _lock_event(event.pk)
         old_sequence = locked.ics_sequence
         old = {f: getattr(locked, f) for f in Event.ICS_FIELDS}
+        was_enabled = locked.attendance_enabled
         for name, value in data.items():
             setattr(locked, name, value)
         locked.full_clean()
         locked.save()
         days_changed = _apply_days(locked, days) if days is not None else False
+        _adjust_open_deadlines(
+            locked, was_enabled=was_enabled, start_moved=old["starts_at"] != locked.starts_at
+        )
         if locked.ics_sequence > old_sequence and locked.status in (
             Event.Status.PUBLISHED,
             Event.Status.PAUSED,
@@ -720,6 +991,33 @@ def update_event(event, data, *, actor):
             if changes:
                 notify_event_changed(locked, actor=actor, changes=changes)
     return locked
+
+
+def _adjust_open_deadlines(event, *, was_enabled, start_moved):
+    """Switching attendance off drops open deadlines; moving the start recomputes them.
+
+    The caller holds the event lock. Confirmed attendance is never touched."""
+    open_ones = Registration.objects.filter(
+        event=event,
+        status=CONFIRMED,
+        attendance_due_at__isnull=False,
+        attendance_confirmed_at__isnull=True,
+    )
+    if was_enabled and not event.attendance_enabled:
+        # Also forget the request: "requested, not confirmed" means "open".
+        Registration.objects.filter(
+            Q(attendance_requested_at__isnull=False) | Q(attendance_due_at__isnull=False),
+            event=event,
+            status=CONFIRMED,
+            attendance_confirmed_at__isnull=True,
+        ).update(attendance_due_at=None, attendance_requested_at=None)
+    elif event.attendance_enabled and start_moved:
+        due = attendance.late_due(event, timezone.now(), 24)
+        if due is None:
+            # No confirmation needed any more: also forget the request.
+            open_ones.update(attendance_due_at=None, attendance_requested_at=None)
+        else:
+            open_ones.update(attendance_due_at=due)
 
 
 def notify_event_changed(event, *, actor, changes):

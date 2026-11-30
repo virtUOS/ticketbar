@@ -2,11 +2,12 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Event tab "Einstellungen": e-mail confirmation, companions, waiting-list
- *  promotion, contact address, registration period. Saves only changed fields. */
+ *  promotion, reminders, attendance confirmation, contact address, registration period. Saves only changed fields. */
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { patchEvent } from "../../api/manage";
 import { Button, Card, ErrorNote, Field, TextInput } from "../../components/ui";
+import { parseReminderDays, showsPromoteWarning } from "../../lib/attendance";
 import { errorFields, fieldError } from "../../lib/errors";
 import { SETTINGS_FIELDS, settingsForm, settingsPatch, type SettingsForm } from "../../lib/eventForms";
 import { SavedNote, useEventContext } from "./EventEditor";
@@ -21,12 +22,13 @@ export function EventSettings() {
   const [saved, setSaved] = useState(false);
   const fields = errorFields(error);
   const patch = useMemo(() => settingsPatch(initial, form), [initial, form]);
+  const remindersInvalid = parseReminderDays(form.reminder_days) === null;
   const dirty = Object.keys(patch).length > 0;
   const set = (p: Partial<SettingsForm>) => { setSaved(false); setForm((f) => ({ ...f, ...p })); };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!dirty) return;
+    if (!dirty || remindersInvalid) return;
     setSaving(true);
     try {
       const updated = await patchEvent(event.id, patch);
@@ -92,6 +94,46 @@ export function EventSettings() {
           </Field>
         </Card>
         <Card className="space-y-4">
+          <h2 className="text-base font-semibold">{t("Reminders")}</h2>
+          <Field label={t("Days before the start")}
+                 error={remindersInvalid
+                   ? t("Please enter up to 3 different whole numbers between 1 and 60, separated by commas.")
+                   : fieldError(fields, "reminder_days", t)}
+                 hint={t("Days before start, comma-separated, max. 3")}>
+            <TextInput inputMode="numeric" className="max-w-48" placeholder="7, 1" value={form.reminder_days}
+                       onChange={(e) => set({ reminder_days: e.target.value })} />
+          </Field>
+        </Card>
+        <Card className="space-y-4">
+          <h2 className="text-base font-semibold">{t("Confirm attendance")}</h2>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={form.attendance_enabled}
+                   onChange={(e) => set({ attendance_enabled: e.target.checked })} />
+            <span>{t("Ask confirmed participants to confirm their attendance")}</span>
+          </label>
+          {form.attendance_enabled && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t("Request … days before the start")} error={fieldError(fields, "attendance_request_days", t)}
+                       hint={t("1–60 days. The request is sent by e-mail.")}>
+                  <TextInput type="number" min={1} max={60} className="max-w-32" value={form.attendance_request_days}
+                             onChange={(e) => set({ attendance_request_days: e.target.value })} />
+                </Field>
+                <Field label={t("Deadline … days before the start")} error={fieldError(fields, "attendance_deadline_days", t)}
+                       hint={t("1–59 days. Without a confirmation by then, the seat is released and the next person moves up.")}>
+                  <TextInput type="number" min={1} max={59} className="max-w-32" value={form.attendance_deadline_days}
+                             onChange={(e) => set({ attendance_deadline_days: e.target.value })} />
+                </Field>
+              </div>
+              {showsPromoteWarning(form) && (
+                <p role="note" className="text-sm text-amber-800 dark:text-amber-300">
+                  {t("Places released after this deadline are no longer filled automatically from the waiting list.")}
+                </p>
+              )}
+            </>
+          )}
+        </Card>
+        <Card className="space-y-4">
           <h2 className="text-base font-semibold">{t("Contact")}</h2>
           <Field label={t("Contact address for questions")} error={fieldError(fields, "contact_email", t)}
                  hint={t("Optional. Empty: the organizer's contact address.")}>
@@ -101,7 +143,7 @@ export function EventSettings() {
         {!readOnly && (
           <div className="flex items-center justify-end gap-3">
             <SavedNote show={saved && !dirty} />
-            <Button type="submit" variant="primary" disabled={!dirty || saving}>{t("Save")}</Button>
+            <Button type="submit" variant="primary" disabled={!dirty || saving || remindersInvalid}>{t("Save")}</Button>
           </div>
         )}
       </fieldset>

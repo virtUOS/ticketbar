@@ -77,6 +77,8 @@ export const verify = <T = unknown>(token: string, lang: Lang) =>
   post(`/registrations/${enc(token)}/verify/?lang=${lang}`) as Promise<T>;
 export const cancel = <T = unknown>(token: string, lang: Lang) =>
   post(`/registrations/${enc(token)}/cancel/?lang=${lang}`) as Promise<T>;
+export const attend = <T = unknown>(token: string, lang: Lang) =>
+  post(`/registrations/${enc(token)}/attend/?lang=${lang}`) as Promise<T>;
 
 /** Plain link (a GET that only reads); the browser downloads the .ics. */
 export const calendarUrl = (token: string) => `${PREFIX}/registrations/${enc(token)}/calendar.ics`;

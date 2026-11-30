@@ -14,5 +14,6 @@ urlpatterns = [
     path("registrations/<str:token>/", api.MyRegistrationView.as_view()),
     path("registrations/<str:token>/verify/", api.VerifyView.as_view()),
     path("registrations/<str:token>/cancel/", api.CancelView.as_view()),
+    path("registrations/<str:token>/attend/", api.AttendView.as_view()),
     path("registrations/<str:token>/calendar.ics", api.CalendarView.as_view()),
 ]

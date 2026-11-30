@@ -9,7 +9,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Download } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { bulkRegistrations, exportRegistrations, listRegistrations } from "../../api/manage";
-import type { BulkAction, RegistrationFilter, RegistrationStatus } from "../../api/types";
+import type { AttendanceFilter, BulkAction, RegistrationFilter, RegistrationStatus } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { SentNote, MessageForm, type SentResult } from "./EventMessages";
 import { ResultList } from "../../components/ResultList";
@@ -20,6 +20,7 @@ import {
   REGISTRATION_STATUSES, bulkResultRows, exportFilename, filterFromQuery, queryFromFilter, waitlistPlace, type ResultRow,
 } from "../../lib/participants";
 import { saveBlob } from "../../lib/saveFile";
+import { attendanceLabel } from "../../lib/attendance";
 import { statusLabel } from "../../lib/status";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
@@ -172,7 +173,7 @@ export function EventParticipants() {
           })}
         </p>
       )}
-      <div className="grid gap-3 sm:grid-cols-[1fr_12rem_12rem]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_12rem_12rem_12rem]">
         <Field label={t("Search")} singleLine>
           <TextInput type="search" value={search} placeholder={t("Name or e-mail")}
                      onChange={(e) => setSearch(e.target.value)} />
@@ -182,6 +183,14 @@ export function EventParticipants() {
                   onChange={(e) => setFilter({ status: (e.target.value || undefined) as RegistrationStatus | undefined })}>
             <option value="">{t("All statuses")}</option>
             {statusOptions.map((s) => <option key={s} value={s}>{statusLabel(s, false, t)}</option>)}
+          </Select>
+        </Field>
+        <Field label={t("Attendance")} singleLine>
+          <Select value={filter.attendance ?? ""}
+                  onChange={(e) => setFilter({ attendance: (e.target.value || undefined) as AttendanceFilter | undefined })}>
+            <option value="">{t("All")}</option>
+            <option value="open">{t("Pending attendance")}</option>
+            <option value="confirmed">{t("Confirmed attendance")}</option>
           </Select>
         </Field>
         <Field label={t("Quota")} singleLine>
@@ -245,7 +254,12 @@ export function EventParticipants() {
                   </Link>
                 </td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{r.email}</td>
-                <td className="px-3 py-2"><StatusBadge status={r.status} emailUnverified={r.email_unverified} /></td>
+                <td className="px-3 py-2">
+                  <StatusBadge status={r.status} emailUnverified={r.email_unverified} />
+                  <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    {attendanceLabel(r, t, (v) => formatDateTime(v, i18n.language))}
+                  </div>
+                </td>
                 <td className="px-3 py-2">{r.quota.name}</td>
                 <td className="px-3 py-2 tabular-nums">{r.companions}</td>
                 <td className="px-3 py-2 tabular-nums">{waitlistPlace(r, t)}</td>

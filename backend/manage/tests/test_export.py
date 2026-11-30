@@ -65,24 +65,47 @@ class ExportTests(ManageTestCase):
         header, rows = exports.rows(self.event, "de")
         self.assertEqual(
             header,
-            ["Name", "E-Mail", "Status", "Kontingent", "Begleitungen", "Namen der Begleitungen",
-             "Essen", "Bus", "Angemeldet am", "Mail bestätigt"],
+            ["Name", "E-Mail", "Status", "Zusage", "Kontingent", "Begleitungen",
+             "Namen der Begleitungen", "Essen", "Bus", "Angemeldet am", "Mail bestätigt"],
         )
         self.assertEqual(
             [r[0] for r in rows], ["Anna", "Jörg Übel", "Pia", "Wolf", "Rita", "Zoe"]
         )
         joerg = rows[1]
-        self.assertEqual(joerg[2:5], ["Bestätigt", "Allgemein", "1"])
-        self.assertEqual(joerg[6:], ["Veggie, Fleisch", "Ja", "2026-11-20 12:05", "Ja"])
-        self.assertEqual(rows[0][6:8], ["", "Nein"])
+        self.assertEqual(joerg[2:6], ["Bestätigt", "", "Allgemein", "1"])
+        self.assertEqual(joerg[7:], ["Veggie, Fleisch", "Ja", "2026-11-20 12:05", "Ja"])
+        self.assertEqual(rows[0][7:9], ["", "Nein"])
         self.assertEqual(rows[2][2], "Mail unbestätigt")
         self.assertEqual(rows[2][-1], "Nein")
-        self.assertEqual(rows[3][2:4], ["Nachrückerliste (Platz 1)", "VIP"])
+        self.assertEqual(rows[3][2:5], ["Nachrückerliste (Platz 1)", "", "VIP"])
         self.assertEqual([r[2] for r in rows[4:]], ["Abgelehnt", "Abgesagt"])
         header_en, rows_en = exports.rows(self.event, "en")
-        self.assertEqual(header_en[:3] + header_en[6:7], ["Name", "Email", "Status", "Food"])
+        self.assertEqual(header_en[:3] + header_en[7:8], ["Name", "Email", "Status", "Food"])
         self.assertEqual(rows_en[1][2], "Confirmed")
-        self.assertEqual(rows_en[1][7], "Yes")
+        self.assertEqual(rows_en[1][8], "Yes")
+
+    def test_attendance_column(self):
+        from registrations.models import Registration
+
+        done = add_registration(self.event, self.quota, CONFIRMED, name="A", created_at=self.at(8))
+        open_ = add_registration(self.event, self.quota, CONFIRMED, name="B", created_at=self.at(9))
+        none = add_registration(self.event, self.quota, CONFIRMED, name="C", created_at=self.at(10))
+        gone = add_registration(self.event, self.quota, CANCELLED, name="D", created_at=self.at(11))
+        moment = datetime(2026, 12, 1, 14, 30, tzinfo=BERLIN)
+        Registration.objects.filter(pk__in=[done.pk, gone.pk]).update(
+            attendance_due_at=moment, attendance_confirmed_at=moment
+        )
+        Registration.objects.filter(pk=open_.pk).update(attendance_due_at=moment)
+        header, rows = exports.rows(self.event, "de")
+        self.assertEqual(header[3], "Zusage")
+        self.assertEqual([r[3] for r in rows], ["zugesagt 2026-12-01 14:30", "offen bis 2026-12-01 14:30", "", ""])
+        header, rows = exports.rows(self.event, "en")
+        self.assertEqual(header[3], "Attendance")
+        self.assertEqual(
+            [r[3] for r in rows],
+            ["confirmed 2026-12-01 14:30", "open until 2026-12-01 14:30", "", ""],
+        )
+        del none
 
     def test_safe_cell(self):
         for raw in ("=1+1", "+49 541", "-x", "@SUM(A1)", "\t=1+1", "\r=1+1", "|cmd"):
@@ -121,14 +144,14 @@ class ExportTests(ManageTestCase):
         r.companion_names = "+Paul"
         r.save()
         header, rows = exports.rows(self.event, "de")
-        self.assertEqual(header[7], "'=HYPERLINK(1)")
+        self.assertEqual(header[8], "'=HYPERLINK(1)")
         self.assertEqual(rows[0][0], "'=cmd|' /C calc'!A0")
-        self.assertEqual(rows[0][5], "'+Paul")
+        self.assertEqual(rows[0][6], "'+Paul")
         res = self.as_user(self.user).get(f"{self.url}.xlsx")
         sheet = load_workbook(io.BytesIO(res.content)).active
         self.assertEqual(sheet["A2"].value, "'=cmd|' /C calc'!A0")
         self.assertEqual(sheet["A2"].data_type, "s")
-        self.assertEqual(sheet["H1"].data_type, "s")
+        self.assertEqual(sheet["I1"].data_type, "s")
 
     def test_xlsx_control_characters_cannot_uncover_formula(self):
         data = exports.to_xlsx(["\x07=A1"], [["\x01+1"]])
@@ -146,8 +169,8 @@ class ExportTests(ManageTestCase):
         self.assertTrue(res["Content-Disposition"].endswith('.xlsx"'))
         sheet = load_workbook(io.BytesIO(res.content)).active
         rows = list(sheet.iter_rows(values_only=True))
-        self.assertEqual(rows[0][:6], ("Name", "E-Mail", "Status", "Kontingent",
-                                       "Begleitungen", "Namen der Begleitungen"))
+        self.assertEqual(rows[0][:6], ("Name", "E-Mail", "Status", "Zusage", "Kontingent",
+                                       "Begleitungen"))
         self.assertTrue(sheet["A1"].font.bold)
         self.assertEqual(rows[1][0], "JörgÜbel")
 

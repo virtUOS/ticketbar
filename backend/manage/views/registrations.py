@@ -63,7 +63,17 @@ def _offer(registration, actor):
     return services.promote_manually(registration, actor=actor)
 
 
-ACTIONS = {"accept": _accept, "reject": _reject, "cancel": _cancel, "offer": _offer}
+def _confirm_attendance(registration, actor):
+    return services.confirm_attendance(registration, actor=actor)
+
+
+ACTIONS = {
+    "accept": _accept,
+    "reject": _reject,
+    "cancel": _cancel,
+    "offer": _offer,
+    "confirm_attendance": _confirm_attendance,
+}
 BULK_ACTIONS = ("accept", "reject", "cancel")
 
 
@@ -83,6 +93,18 @@ class RegistrationListView(ManageAPIView):
                 qs = qs.filter(quota_id=int(quota))
             except ValueError:
                 raise ValidationError({"quota": ["invalid"]}, code="invalid") from None
+        attendance = params.get("attendance")
+        if attendance == "open":
+            qs = qs.filter(
+                status=Registration.Status.CONFIRMED,
+                attendance_due_at__isnull=False,
+                attendance_confirmed_at__isnull=True,
+            )
+        elif attendance == "confirmed":
+            qs = qs.filter(
+                status=Registration.Status.CONFIRMED,
+                attendance_confirmed_at__isnull=False,
+            )
         search = params.get("q", "").strip()
         if search:
             qs = qs.filter(Q(name__icontains=search) | Q(email__icontains=search))

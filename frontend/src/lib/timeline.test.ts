@@ -86,4 +86,17 @@ describe("describeTimeline", () => {
     expect(describeTimeline(entry("message", { message_id: 1, subject: "Laptop" }), tDe).title).toBe("Mitteilung");
     expect(describeTimeline(entry("message", { message_id: 1 }), tEn).details).toEqual([]);
   });
+
+  it("labels the reminder and attendance kinds", () => {
+    for (const [kind, de_, en] of [
+      ["reminder", "Erinnerung", "Reminder"],
+      ["attendance_requested", "Zusage angefragt", "Attendance requested"],
+      ["attendance_nudged", "Zusage nachgefragt", "Attendance requested again"],
+      ["attendance_confirmed", "Teilnahme zugesagt", "Attendance confirmed"],
+      ["attendance_released", "Platz freigegeben (keine Zusage)", "Seat released (no confirmation)"],
+    ]) {
+      expect(describeTimeline(entry(kind), tDe).title).toBe(de_);
+      expect(describeTimeline(entry(kind), tEn).title).toBe(en);
+    }
+  });
 });

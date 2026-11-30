@@ -27,7 +27,11 @@ class TickTests(TestCase):
         steps = (
             "release_quotas",
             "expire_unverified",
+            "release_attendance",
             "promote",
+            "request_attendance",
+            "nudge_attendance",
+            "reminders",
             "messages",
             "catch_up",
             "retention",

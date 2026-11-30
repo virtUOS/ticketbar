@@ -22,6 +22,14 @@ describe("filterFromQuery", () => {
       .toEqual({});
     expect(filterFromQuery(new URLSearchParams("quota=-1&page=1.5"))).toEqual({});
   });
+
+  it("reads the attendance filter and drops unknown values", () => {
+    expect(filterFromQuery(new URLSearchParams("attendance=open"))).toEqual({ attendance: "open" });
+    expect(filterFromQuery(new URLSearchParams("attendance=confirmed"))).toEqual({ attendance: "confirmed" });
+    expect(filterFromQuery(new URLSearchParams("attendance=x"))).toEqual({});
+    const f = { attendance: "open" as const, status: "confirmed" as const };
+    expect(filterFromQuery(new URLSearchParams(queryFromFilter(f)))).toEqual(f);
+  });
 });
 
 describe("queryFromFilter", () => {
