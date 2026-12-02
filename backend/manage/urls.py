@@ -17,6 +17,7 @@ from manage.views.events import (
     QuotaDetailView,
     QuotaListView,
 )
+from manage.views.inquiries import InquiryListView
 from manage.views.members import (
     MemberDetailView,
     MemberInvitationResendView,
@@ -82,6 +83,7 @@ urlpatterns = [
     path("events/<int:pk>/quotas/<int:qid>/", QuotaDetailView.as_view()),
     path("events/<int:pk>/questions/", QuestionListView.as_view()),
     path("events/<int:pk>/questions/<int:qid>/", QuestionDetailView.as_view()),
+    path("events/<int:pk>/questions/<int:qid>/inquiries/", InquiryListView.as_view()),
     path("events/<int:pk>/codes/", CodeListView.as_view()),
     path("events/<int:pk>/codes/send/", CodeSendView.as_view()),
     path("events/<int:pk>/codes/<int:cid>/", CodeDetailView.as_view()),

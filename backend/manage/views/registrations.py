@@ -16,13 +16,15 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from common.pagination import StandardPagination
+from events.models import Question
 from manage import exports
 from manage.constants import BULK_MAX
 from manage.permissions import get_managed_event, get_writable_event
 from manage.serializers.registrations import detail_entry, list_entry, timeline_entry
 from manage.views.base import ManageAPIView
+from manage.views.inquiries import deliver_inquiry
 from registrations import services
-from registrations.models import Registration
+from registrations.models import Message, Registration
 from registrations.queries import waitlist_positions
 from registrations.services import RegistrationError
 
@@ -74,7 +76,7 @@ ACTIONS = {
     "offer": _offer,
     "confirm_attendance": _confirm_attendance,
 }
-BULK_ACTIONS = ("accept", "reject", "cancel")
+BULK_ACTIONS = ("accept", "reject", "cancel", "inquiry")
 
 
 class RegistrationListView(ManageAPIView):
@@ -140,6 +142,24 @@ class RegistrationNoteView(ManageAPIView):
         return Response(timeline_entry(entry), status=http.HTTP_201_CREATED)
 
 
+def _bulk_inquiry(request, event, ids):
+    """One inquiry for the selected registrations; answers ``{sent, skipped}``.
+
+    A missing, malformed or foreign ``question_id`` is a 400 like any other
+    invalid bulk input.
+    """
+    question_id = request.data.get("question_id")
+    question = None
+    if isinstance(question_id, int) and not isinstance(question_id, bool):
+        question = Question.objects.filter(event=event, pk=question_id).first()
+    if question is None:
+        raise ValidationError({"question_id": ["invalid"]}, code="invalid")
+    inquiry, skipped = deliver_inquiry(
+        event, question, request.user, audience=Message.Audience.SELECTED, ids=ids
+    )
+    return Response({"sent": inquiry.recipient_count, "skipped": skipped})
+
+
 class RegistrationBulkView(ManageAPIView):
     def post(self, request, pk):
         event = get_writable_event(request.user, pk)
@@ -153,6 +173,8 @@ class RegistrationBulkView(ManageAPIView):
             or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
         ):
             raise ValidationError({"ids": ["invalid"]}, code="invalid")
+        if action == "inquiry":
+            return _bulk_inquiry(request, event, ids)
         # Each id runs in its own service transaction; one failure does not
         # undo the others.
         results = {}

@@ -32,6 +32,7 @@ from manage.serializers.events import (
 )
 from manage.views.base import ManageAPIView
 from registrations import services
+from registrations.inquiries import answered_count
 from registrations.models import Registration
 from registrations.queries import quota_usage
 
@@ -230,7 +231,13 @@ def _apply_template(event, data):
 class QuestionListView(ManageAPIView):
     def get(self, request, pk):
         event = get_managed_event(request.user, pk)
-        return Response(QuestionSerializer(event.questions.order_by("position", "id"), many=True).data)
+        entries = []
+        for question in event.questions.order_by("position", "id"):
+            answered, base = answered_count(question)
+            entries.append(
+                {**QuestionSerializer(question).data, "answered": answered, "answer_base": base}
+            )
+        return Response(entries)
 
     def post(self, request, pk):
         event = get_writable_event(request.user, pk)
@@ -254,6 +261,10 @@ class QuestionDetailView(ManageAPIView):
 
     def delete(self, request, pk, qid):
         event = get_writable_event(request.user, pk)
+        question = _get_question(event, qid)
+        if question.inquiries.exists():
+            # The inquiry history references the question (PROTECT).
+            raise ApiError("question_has_inquiries", status=http.HTTP_409_CONFLICT)
         # Stored answers keep the key; exports ignore unknown question ids.
-        _get_question(event, qid).delete()
+        question.delete()
         return Response(status=http.HTTP_204_NO_CONTENT)
