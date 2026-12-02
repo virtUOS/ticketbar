@@ -39,6 +39,7 @@ from registrations.engine.status import (
 from registrations.models import Registration, TimelineEntry
 
 TEXT_MAX_LENGTH = 2000
+OTHER_MAX_LENGTH = 200
 NOTE_MAX_LENGTH = 2000
 UNIQUE_EMAIL_CONSTRAINT = "registrations_one_active_per_email"
 
@@ -96,16 +97,26 @@ def quota_states(event, *, lock):
     ]
 
 
+def _valid_choice(question, value):
+    if value in question.options:
+        return True
+    return question.allow_other and 1 <= len(value.strip()) <= OTHER_MAX_LENGTH
+
+
 def _valid_answer(question, value):
     """Return True if ``value`` is acceptable for ``question`` (value present)."""
     kind = question.kind
     if kind == Question.Kind.CHOICE:
-        return isinstance(value, str) and value in question.options
+        return isinstance(value, str) and _valid_choice(question, value)
     if kind == Question.Kind.MULTI:
+        if not isinstance(value, list) or len(set(map(str, value))) != len(value):
+            return False
+        if not all(isinstance(v, str) for v in value):
+            return False
+        others = [v for v in value if v not in question.options]
         return (
-            isinstance(value, list)
-            and all(isinstance(v, str) and v in question.options for v in value)
-            and len(set(value)) == len(value)
+            len(others) <= 1
+            and all(_valid_choice(question, v) for v in value)
             and (bool(value) or not question.required)
         )
     if kind == Question.Kind.BOOL:
@@ -123,7 +134,7 @@ def validate_answers(event, answers):
     """Check answers against the event's questions; return a clean dict."""
     if not isinstance(answers, dict):
         raise RegistrationError("invalid_answers")
-    questions = {str(q.id): q for q in event.questions.all()}
+    questions = {str(q.id): q for q in event.questions.all() if q.in_form}
     if set(answers) - set(questions):
         raise RegistrationError("invalid_answers")
     clean = {}
@@ -884,6 +895,7 @@ QUOTA_COPY_FIELDS = (
 )
 QUESTION_COPY_FIELDS = (
     *_translated("label", "hint"), "position", "kind", "options", "options_en", "required",
+    "in_form", "allow_other",
 )
 
 

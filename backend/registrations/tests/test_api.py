@@ -284,11 +284,21 @@ class PublicEventTests(ApiTestCase):
             body["questions"],
             [{"id": q.id, "label": "Food?", "kind": "choice",
               "options": ["veg", "meat"], "option_labels": ["veg", "meat"],
-              "hint": "", "required": True}],
+              "hint": "", "required": True, "allow_other": False}],
         )
         body = self.client.get("/api/public/events/sommerfest/?lang=de").json()
         self.assertEqual(body["title"], "Sommerfest")
         self.assertEqual(body["questions"][0]["label"], "Essen?")
+
+    def test_public_questions_hide_in_form_false_and_expose_allow_other(self):
+        Question.objects.create(
+            event=self.ev, label="Sichtbar", kind=Question.Kind.CHOICE,
+            options=["a", "b"], allow_other=True,
+        )
+        Question.objects.create(event=self.ev, label="Versteckt", kind="text", in_form=False)
+        qs = self.client.get("/api/public/events/sommerfest/").json()["questions"]
+        self.assertEqual([q["label"] for q in qs], ["Sichtbar"])
+        self.assertTrue(qs[0]["allow_other"])
 
     def test_public_question_option_labels_en(self):
         Question.objects.create(

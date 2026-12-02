@@ -287,6 +287,32 @@ class RegisterTests(TestCase):
                 reg(self.ev, email=f"u{i}@x.de", answers={**ok, **patch})
         reg(self.ev, answers=ok)
 
+    def test_allow_other_choice(self):
+        c = self._q("choice", options=["a", "b"])
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, email="n@x.de", answers={str(c.id): "Laktosefrei"})
+        Question.objects.filter(pk=c.pk).update(allow_other=True)
+        r = reg(self.ev, email="o@x.de", answers={str(c.id): "Laktosefrei"})
+        self.assertEqual(r.answers, {str(c.id): "Laktosefrei"})
+        for i, bad in enumerate([" ", "x" * 201]):
+            with self.subTest(bad=len(bad)), self.assertCode("invalid_answers"):
+                reg(self.ev, email=f"p{i}@x.de", answers={str(c.id): bad})
+        reg(self.ev, email="q@x.de", answers={str(c.id): "x" * 200})
+
+    def test_allow_other_multi_at_most_one_other(self):
+        m = self._q("multi", options=["Vegan", "Halal"])
+        Question.objects.filter(pk=m.pk).update(allow_other=True)
+        reg(self.ev, email="a@x.de", answers={str(m.id): ["Vegan", "Nüsse"]})
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, email="b@x.de", answers={str(m.id): ["A-frei", "B-frei"]})
+
+    def test_hidden_question_not_required_and_not_answerable(self):
+        q = self._q("text", required=True)
+        Question.objects.filter(pk=q.pk).update(in_form=False)
+        reg(self.ev, email="a@x.de")
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, email="b@x.de", answers={str(q.id): "x"})
+
     def test_answers_must_be_dict(self):
         with self.assertCode("invalid_answers"):
             reg(self.ev, answers=["x"])

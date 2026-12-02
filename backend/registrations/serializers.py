@@ -159,8 +159,10 @@ def public_event(event, now=None):
                 "option_labels": q.option_labels(_active_language()),
                 "hint": q.hint or "",
                 "required": q.required,
+                "allow_other": q.allow_other,
             }
             for q in event.questions.all()
+            if q.in_form
         ],
         "quotas": quotas,
     }

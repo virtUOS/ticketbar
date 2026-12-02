@@ -128,6 +128,16 @@ class QuestionTemplateTests(EventSetup):
             self.assertEqual(getattr(question, key), value, key)
         self.assertEqual(resp.json()["hint_en"], "Please choose")
 
+    def test_apply_template_carries_allow_other_and_in_form(self):
+        template = make_template(allow_other=True, in_form=False)
+        resp = self.as_user(self.member).post(
+            self.questions_url(), {"template": template.pk}, format="json"
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        question = Question.objects.get(pk=resp.json()["id"])
+        self.assertTrue(question.allow_other)
+        self.assertFalse(question.in_form)
+
     def test_template_change_does_not_touch_question(self):
         template = make_template()
         resp = self.as_user(self.member).post(
