@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
+from unittest import mock
+
+from django.test import SimpleTestCase
+from django.utils import translation
+
+from mailing.blocks import (
+    Button,
+    Greeting,
+    Mail,
+    Paragraph,
+    Section,
+    TeamText,
+    Ticket,
+)
+from mailing.render import render_both, render_html, render_text
+
+XSS = "<script>alert(1)</script>"
+
+
+class RenderTests(SimpleTestCase):
+    def test_text_sections_and_buttons(self):
+        mail = Mail(
+            [
+                Greeting("Hallo A,"),
+                Section(
+                    "Kommen Sie?",
+                    "Bitte bis X.",
+                    [Button("Ich komme", "https://x/a?attend=1", True, "✓")],
+                ),
+            ]
+        )
+        text = render_text(mail)
+        self.assertIn("Kommen Sie?\nBitte bis X.\n✓ Ich komme: https://x/a?attend=1", text)
+        self.assertTrue(text.endswith("\n"))
+        self.assertFalse(text.endswith("\n\n"))
+        self.assertNotIn("\n\n\n", text)
+
+    def test_text_ticket_single_and_multi_day(self):
+        with translation.override("en"):
+            single = render_text(
+                Mail([Ticket("Confirmed", "ok", "Workshop", ["Thu 10:00 – 12:00"])])
+            )
+            multi = render_text(
+                Mail(
+                    [
+                        Ticket(
+                            "Confirmed",
+                            "ok",
+                            "Workshop",
+                            ["Thu 10:00 – 12:00", "Fri 10:00 – 12:00"],
+                            location="Room 1",
+                            code="ABC",
+                        )
+                    ]
+                )
+            )
+        self.assertIn("When: Thu 10:00 – 12:00", single)
+        self.assertNotIn("Dates:", single)
+        self.assertNotIn("Where:", single)
+        self.assertIn("Status: Confirmed", single)
+        self.assertIn("Dates:", multi)
+        self.assertIn("Thu 10:00 – 12:00", multi)
+        self.assertIn("Fri 10:00 – 12:00", multi)
+        self.assertNotIn("When:", multi)
+        self.assertIn("Where: Room 1", multi)
+        self.assertIn("Your invitation code: ABC", multi)
+
+    def test_html_escapes_data(self):
+        mail = Mail(
+            [
+                Ticket(XSS, "ok", XSS, [XSS], location=XSS),
+                Paragraph(XSS),
+                Section(XSS, XSS, [Button(XSS, "https://x/y", True)]),
+            ]
+        )
+        html = render_html(mail)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+
+    def test_team_text_linkifies_only_http(self):
+        html = render_html(
+            Mail(
+                [
+                    TeamText(
+                        "Siehe https://a.de/x?y=1&z=2\n<b>x</b> javascript:alert(1)"
+                    )
+                ]
+            )
+        )
+        self.assertIn('<a href="https://a.de/x?y=1&amp;z=2"', html)
+        self.assertIn("<br>", html)
+        self.assertIn("&lt;b&gt;", html)
+        self.assertNotIn('href="javascript:', html)
+
+    def test_html_has_buttons_logo_preheader(self):
+        mail = Mail(
+            [
+                Section(
+                    "Kommen Sie?",
+                    "Bitte.",
+                    [Button("Ich komme", "https://x/a?attend=1&b=2", True, "✓")],
+                )
+            ],
+            preheader="Vorschautext",
+        )
+        html = render_html(mail)
+        self.assertIn('href="https://x/a?attend=1&amp;b=2"', html)
+        self.assertIn("cid:ticketbar-logo", html)
+        self.assertIn("Vorschautext", html)
+        self.assertIn("color-scheme", html)
+        self.assertNotIn('src="http', html)
+
+    def test_render_both_falls_back_to_text_only(self):
+        mail = Mail([Paragraph("Hallo")])
+        with mock.patch("mailing.render.render_html", side_effect=RuntimeError("x")):
+            with self.assertLogs("mailing.render", "ERROR"):
+                text, html = render_both(mail)
+        self.assertEqual(text, "Hallo\n")
+        self.assertEqual(html, "")

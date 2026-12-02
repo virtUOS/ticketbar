@@ -227,6 +227,11 @@ msgstr "Zeit"
 msgid "place"
 msgstr "Ort"
 
+#: mailing/render.py
+#, python-format
+msgid "When: %(when)s"
+msgstr "Wann: %(when)s"
+
 #: mailing/templates/mailing/_details.txt:1
 #, python-format
 msgid "Status: %(status_line)s"
