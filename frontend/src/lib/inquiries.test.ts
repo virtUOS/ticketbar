@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import de from "../locales/de/translation.json";
-import { answeredText, canSendInquiry, defaultInquiryStatuses } from "./inquiries";
+import { ApiError } from "../api/client";
+import { answeredText, canSendInquiry, defaultInquiryStatuses, inquiryErrorMessage } from "./inquiries";
 
 type Opts = Record<string, unknown> | undefined;
 const interpolate = (text: string, opts: Opts) =>
@@ -40,5 +41,19 @@ describe("canSendInquiry", () => {
   });
   it("is not possible when the event is read-only", () => {
     expect(canSendInquiry(event, true, before)).toBe(false);
+  });
+});
+
+describe("inquiryErrorMessage", () => {
+  it("uses a follow-up specific text for no_recipients", () => {
+    const err = new ApiError(409, "no_recipients");
+    expect(inquiryErrorMessage(err, tEn)).toBe("Nobody to ask: everyone has already answered or cannot receive mail.");
+    expect(inquiryErrorMessage(err, tDe)).toBe("Niemand zu fragen: Alle haben bereits geantwortet oder können keine Mail erhalten.");
+  });
+  it("leaves other errors to errorMessage", () => {
+    expect(inquiryErrorMessage(new ApiError(409, "event_started"), tEn)).toBe("The event has already started.");
+  });
+  it("has a German text for the skipped note", () => {
+    expect((de as Record<string, string>)["{{count}} people were skipped (already answered, cancelled or e-mail not confirmed)."]).toContain("bereits beantwortet");
   });
 });

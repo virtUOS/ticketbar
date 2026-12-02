@@ -7,7 +7,7 @@ import { PublicError, answer, attend, calendarUrl, cancel, verify } from "../api
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
 import { QuestionField } from "../components/QuestionField";
-import { answerLabel, initialDraft, resetSavedDraft, isEmptyAnswer, questionIntent, submitValue } from "../lib/answers";
+import { answerLabel, initialDrafts, resetSavedDraft, isEmptyAnswer, questionIntent, submitValue } from "../lib/answers";
 import { publicErrorText } from "../lib/errors";
 import type { AnswerValue, Question } from "../lib/form";
 import { formatDateTime, formatEventWhen } from "../lib/format";
@@ -80,7 +80,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
         // Once: fields start with the saved answer or the mail preselection (never saved by this).
         if (!draftsReady.current) {
           draftsReady.current = true;
-          setDrafts(Object.fromEntries(data.questions.map((q) => [q.id, initialDraft(q, qIntent?.a ?? null)])));
+          setDrafts(initialDrafts(data.questions, qIntent));
         }
       },
       (err: unknown) => {

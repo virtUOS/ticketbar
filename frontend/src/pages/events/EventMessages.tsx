@@ -98,14 +98,19 @@ export function EventMessages() {
 }
 
 /** Confirmation after sending (also shown by the participants list). */
-export function SentNote({ result }: { result: { message: Pick<MessageEntry, "recipient_count">; skipped: number } }) {
+export function SentNote({ result, skippedText }: {
+  result: { message: Pick<MessageEntry, "recipient_count">; skipped: number };
+  skippedText?: (count: number) => string;
+}) {
   const { t } = useTranslation();
   return (
     <div role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
       <p>{t("Will be sent to {{count}} people within the next few minutes.", { count: result.message.recipient_count })}</p>
       {result.skipped > 0 && (
         <p className="mt-1">
-          {t("{{count}} selected people were skipped (cancelled, declined or e-mail not confirmed).", { count: result.skipped })}
+          {skippedText
+            ? skippedText(result.skipped)
+            : t("{{count}} selected people were skipped (cancelled, declined or e-mail not confirmed).", { count: result.skipped })}
         </p>
       )}
     </div>

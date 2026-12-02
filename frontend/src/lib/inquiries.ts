@@ -4,7 +4,8 @@
 /** Pure helpers for follow-up questions ("Nachfragen"): an event question sent by e-mail
  *  to people who have not answered it yet. */
 import type { Event, MessageStatus } from "../api/types";
-import type { Translate } from "./errors";
+import { ApiError } from "../api/client";
+import { errorMessage, type Translate } from "./errors";
 
 /** Statuses preselected in the send dialog. */
 export function defaultInquiryStatuses(): MessageStatus[] {
@@ -24,4 +25,12 @@ export function canSendInquiry(
   now: Date = new Date(),
 ): boolean {
   return !readOnly && now.getTime() < new Date(event.starts_at).getTime();
+}
+
+/** Error text for sending a follow-up: `no_recipients` says who is excluded (answered or no mail). */
+export function inquiryErrorMessage(error: unknown, t: Translate): string {
+  if (error instanceof ApiError && error.code === "no_recipients") {
+    return t("Nobody to ask: everyone has already answered or cannot receive mail.");
+  }
+  return errorMessage(error, t);
 }

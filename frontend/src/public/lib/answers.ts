@@ -66,6 +66,16 @@ export function initialDraft(question: Question, a: string | null): Draft {
   return preselect(question, a) ?? (question.kind === "multi" ? [] : question.kind === "bool" ? null : "");
 }
 
+/** Starting drafts of all questions; only the question the mail link points at gets its preselection. */
+export function initialDrafts(
+  questions: Question[],
+  intent: { questionId: number; a: string | null } | null,
+): Record<number, Draft> {
+  return Object.fromEntries(
+    questions.map((q) => [q.id, initialDraft(q, intent !== null && intent.questionId === q.id ? intent.a : null)]),
+  );
+}
+
 /** What is sent to the server; null when there is nothing to send. */
 export function submitValue(question: Question, draft: Draft): AnswerValue | null {
   if (isEmptyAnswer(draft)) return null;

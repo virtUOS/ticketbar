@@ -934,6 +934,34 @@ class LockedAndCancelledTests(EventSetup):
 
 
 class DeleteServiceTests(EventSetup):
+    def _inquire(self):
+        from registrations.inquiries import send_inquiry
+
+        question = Question.objects.create(
+            event=self.event, label_de="Essen?", kind="text", in_form=False
+        )
+        add_registration(self.event, self.quota, "confirmed")
+        send_inquiry(
+            self.event, question, author=None, audience="statuses", statuses=["confirmed"]
+        )
+
+    def test_event_with_inquiry_can_be_deleted(self):
+        from registrations import services
+        from registrations.models import Inquiry
+
+        self._inquire()
+        services.delete_event(self.event, actor=self.hoi_admin, confirm_title="Sommerfest")
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+        self.assertFalse(Inquiry.objects.exists())
+
+    def test_api_delete_event_with_inquiry(self):
+        self._inquire()
+        resp = self.as_user(self.hoi_admin).delete(
+            self.url(), {"confirm_title": "Sommerfest"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 204, resp.content)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+
     def test_confirmation_is_checked_inside_the_service(self):
         from registrations import services
 

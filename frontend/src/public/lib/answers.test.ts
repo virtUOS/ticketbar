@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Question } from "./form";
-import { answerLabel, initialDraft, isEmptyAnswer, joinOther, preselect, questionIntent, resetSavedDraft, splitOther, submitValue } from "./answers";
+import { answerLabel, initialDraft, initialDrafts, isEmptyAnswer, joinOther, preselect, questionIntent, resetSavedDraft, splitOther, submitValue } from "./answers";
 
 const q = (over: Partial<Question>): Question => ({
   id: 12,
@@ -121,5 +121,20 @@ describe("answerLabel", () => {
     expect(answerLabel(q({}), "Dienstag", "Yes", "No")).toBe("Dienstag");
     expect(answerLabel(q({ kind: "multi" }), ["Ja", "Vielleicht", "Dienstag"], "Yes", "No")).toBe("Yes, Maybe, Dienstag");
     expect(answerLabel(q({ kind: "bool", options: [] }), false, "Yes", "No")).toBe("No");
+  });
+});
+
+describe("initialDrafts", () => {
+  const a = q({ id: 1 });
+  const b = q({ id: 2 });
+  it("preselects only the question the mail link points at", () => {
+    expect(initialDrafts([a, b], { questionId: 2, a: "1" })).toEqual({ 1: "", 2: "Nein" });
+  });
+  it("preselects nothing without intent or answer index", () => {
+    expect(initialDrafts([a, b], null)).toEqual({ 1: "", 2: "" });
+    expect(initialDrafts([a, b], { questionId: 1, a: null })).toEqual({ 1: "", 2: "" });
+  });
+  it("keeps saved answers", () => {
+    expect(initialDrafts([q({ id: 1, answer: "Ja" })], { questionId: 1, a: "1" })).toEqual({ 1: "Ja" });
   });
 });

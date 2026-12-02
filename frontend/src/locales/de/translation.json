@@ -576,6 +576,8 @@
   "Send to {{count}} people": "An {{count}} Personen senden",
   "Will be sent to {{count}} people within the next few minutes.": "Wird in den nächsten Minuten an {{count}} Personen verschickt.",
   "{{count}} selected people were skipped (cancelled, declined or e-mail not confirmed).": "{{count}} ausgewählte Personen wurden übersprungen (abgesagt, abgelehnt oder Mail nicht bestätigt).",
+  "{{count}} people were skipped (already answered, cancelled or e-mail not confirmed).": "{{count}} Personen wurden übersprungen (bereits beantwortet, abgesagt oder Mail nicht bestätigt).",
+  "Nobody to ask: everyone has already answered or cannot receive mail.": "Niemand zu fragen: Alle haben bereits geantwortet oder können keine Mail erhalten.",
   "Nobody in the chosen groups can receive this message.": "In den gewählten Gruppen kann niemand diese Mitteilung erhalten.",
   "Also people who join later see the message on “My registration”.": "Auch wer später dazukommt, sieht die Mitteilung auf „Meine Anmeldung“.",
   "The German subject is required.": "Der deutsche Betreff ist erforderlich.",

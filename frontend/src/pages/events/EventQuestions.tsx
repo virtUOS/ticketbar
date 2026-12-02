@@ -19,14 +19,14 @@ import {
 } from "../../components/ui";
 import { errorFields } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
-import { answeredText, canSendInquiry, defaultInquiryStatuses } from "../../lib/inquiries";
+import { answeredText, canSendInquiry, defaultInquiryStatuses, inquiryErrorMessage } from "../../lib/inquiries";
 import { MESSAGE_STATUSES } from "../../lib/messages";
 import { statusLabel } from "../../lib/status";
 import { localized } from "../../lib/i18nFields";
 import { emptyQuestionForm, englishOptionsIncomplete, formToInput, hasOptions, questionToForm, type QuestionFormValue } from "../../lib/questions";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
-import { audienceText } from "./EventMessages";
+import { audienceText, SentNote } from "./EventMessages";
 
 function label(q: Pick<Question, "label_de" | "label_en">, lang: string) {
   return localized(q.label_de, q.label_en, lang);
@@ -126,9 +126,9 @@ export function EventQuestions() {
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{hasOptions(q.kind) ? q.options.join(", ") : "–"}</td>
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap items-center justify-end gap-2">
-                    {canInquire && (
-                      <Button onClick={(e) => { e.stopPropagation(); setInquiring(q); }}>{t("Send as follow-up question")}</Button>
-                    )}
+                    <Button onClick={(e) => { e.stopPropagation(); setInquiring(q); }}>
+                      {canInquire ? t("Send as follow-up question") : t("Earlier follow-up questions")}
+                    </Button>
                     {!readOnly && <RowActions onEdit={() => setEditing(q)} onDelete={() => void remove(q)} />}
                   </div>
                 </td>
@@ -161,7 +161,7 @@ function InquiryDialog({ eventId, question, canSend, onClose, onSent }: {
   const [statuses, setStatuses] = useState<MessageStatus[]>(defaultInquiryStatuses);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ count: number; skipped: number } | null>(null);
+  const [result, setResult] = useState<{ count: number } | null>(null);
   const toggle = (s: MessageStatus) =>
     setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
 
@@ -179,11 +179,11 @@ function InquiryDialog({ eventId, question, canSend, onClose, onSent }: {
     try {
       const sent = await sendInquiry(eventId, question.id, { audience: "statuses", statuses });
       setError(null);
-      setResult({ count: sent.inquiry.recipient_count, skipped: sent.skipped });
+      setResult({ count: sent.inquiry.recipient_count });
       reload();
       onSent();
     } catch (err) {
-      setError(err);
+      setError(inquiryErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -194,16 +194,7 @@ function InquiryDialog({ eventId, question, canSend, onClose, onSent }: {
       <div className="space-y-4">
         <p className="font-medium">{label(question, i18n.language)}</p>
         <ErrorNote error={error ?? loadError} />
-        {result && (
-          <div role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-            <p>{t("Will be sent to {{count}} people within the next few minutes.", { count: result.count })}</p>
-            {result.skipped > 0 && (
-              <p className="mt-1">
-                {t("{{count}} selected people were skipped (cancelled, declined or e-mail not confirmed).", { count: result.skipped })}
-              </p>
-            )}
-          </div>
-        )}
+        {result && <SentNote result={{ message: { recipient_count: result.count }, skipped: 0 }} />}
         {canSend && (
           <form className="space-y-3" onSubmit={submit} noValidate>
             <fieldset>

@@ -460,8 +460,9 @@ def send_messages(days=30, limit=500):
         TimelineEntry.objects.filter(
             kind__in=(Kind.MESSAGE, Kind.INQUIRY),
             created_at__gte=since,
-            # Mirrors choose_template: entries of inactive registrations never
-            # get a SentMail and must not occupy the limited slots.
+            # Only the active-status filter is mirrored from choose_template
+            # (inactive registrations never get a SentMail and must not occupy
+            # the limited slots); the remaining checks happen in choose_template.
             registration__status__in=ACTIVE,
         )
         .exclude(Exists(mailed))

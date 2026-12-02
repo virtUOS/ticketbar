@@ -36,7 +36,7 @@ from registrations.engine.status import (
     REJECTED,
     WAITLISTED,
 )
-from registrations.models import Registration, TimelineEntry
+from registrations.models import Inquiry, Registration, TimelineEntry
 
 TEXT_MAX_LENGTH = 2000
 OTHER_MAX_LENGTH = 200
@@ -166,8 +166,8 @@ def validate_answers(event, answers):
         value = _clean_value(question, value)
         if value is None:
             raise RegistrationError("invalid_answers")
-        if value == "":
-            continue  # optional text left blank: not answered, key absent
+        if value == "" or value == []:
+            continue  # optional answer left empty: not answered, key absent
         clean[key] = value
     return clean
 
@@ -1178,6 +1178,8 @@ def delete_event(event, *, actor, confirm_title=None):
             raise RegistrationError("confirmation_required")
         # Registration.quota is PROTECT: remove registrations before quotas.
         Registration.objects.filter(event=locked).delete()
+        # Inquiry.question is PROTECT: remove inquiries before questions.
+        Inquiry.objects.filter(event=locked).delete()
         locked.delete()
 
 

@@ -258,6 +258,12 @@ class RegisterTests(TestCase):
         r.refresh_from_db()
         self.assertEqual(r.answers, answers)
 
+    def test_empty_list_for_optional_multi_is_not_stored(self):
+        m = self._q("multi", options=["x", "y"])
+        r = reg(self.ev, answers={str(m.id): []})
+        r.refresh_from_db()
+        self.assertEqual(r.answers, {})
+
     def test_optional_questions_may_be_omitted(self):
         self._q("choice", options=["a", "b"])
         self._q("text")

@@ -48,7 +48,7 @@ def send_inquiry(event, question, *, author, audience, statuses=None, ids=None, 
             author=author,
             recipient_count=len(recipients),
         )
-        # Task 3 wires the mail (like messages: sent by the tick step).
+        # The tick step `send_messages` sends the mails.
         TimelineEntry.objects.bulk_create(
             [
                 TimelineEntry(

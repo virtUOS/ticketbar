@@ -16,7 +16,7 @@ import { ResultList } from "../../components/ResultList";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, EmptyState, ErrorNote, Field, PageIntro, Select, Table, TextInput } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
-import { canSendInquiry } from "../../lib/inquiries";
+import { canSendInquiry, inquiryErrorMessage } from "../../lib/inquiries";
 import {
   REGISTRATION_STATUSES, bulkResultRows, exportFilename, filterFromQuery, queryFromFilter, waitlistPlace, type ResultRow,
 } from "../../lib/participants";
@@ -146,7 +146,7 @@ export function EventParticipants() {
   );
 
   async function sendFollowUp() {
-    const ids = rows.filter((r) => selected.has(r.id)).map((r) => r.id);
+    const ids = [...selected];
     const question = (questions ?? []).find((q) => String(q.id) === inquiryQuestion);
     if (!ids.length || !question) return;
     const ok = await confirm({
@@ -165,7 +165,7 @@ export function EventParticipants() {
       setSelected(new Set());
       reload();
     } catch (err) {
-      setActionError(err);
+      setActionError(inquiryErrorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -240,7 +240,10 @@ export function EventParticipants() {
       </div>
       <ErrorNote error={showError ?? actionError} />
       {sent && <SentNote result={sent} />}
-      {inquirySent && <SentNote result={{ message: { recipient_count: inquirySent.sent }, skipped: inquirySent.skipped }} />}
+      {inquirySent && (
+        <SentNote result={{ message: { recipient_count: inquirySent.sent }, skipped: inquirySent.skipped }}
+                  skippedText={(count) => t("{{count}} people were skipped (already answered, cancelled or e-mail not confirmed).", { count })} />
+      )}
       {composing && (
         <Card>
           <MessageForm eventId={event.id} target={{ kind: "selected", ids: [...selected] }}
