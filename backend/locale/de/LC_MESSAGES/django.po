@@ -665,3 +665,33 @@ msgstr "Ihr Platz wurde freigegeben, weil bis %(due)s keine Zusage kam."
 #, python-format
 msgid "Please confirm your attendance by %(due)s: %(attend_yes_url)s"
 msgstr "Bitte sagen Sie bis %(due)s zu: %(attend_yes_url)s"
+
+#: mailing/notify.py
+#, python-format
+msgid "A question about %(title)s"
+msgstr "Eine Frage zu %(title)s"
+
+#: mailing/notify.py
+msgctxt "inquiry answer"
+msgid "Yes"
+msgstr "Ja"
+
+#: mailing/notify.py
+msgctxt "inquiry answer"
+msgid "No"
+msgstr "Nein"
+
+#: mailing/notify.py
+msgctxt "inquiry answer"
+msgid "Answer"
+msgstr "Antworten"
+
+#: mailing/notify.py
+msgctxt "inquiry answer"
+msgid "Other"
+msgstr "Sonstiges"
+
+#: mailing/templates/mailing/inquiry.txt
+#, python-format
+msgid "The team of \"%(title)s\" has a question for you:"
+msgstr "Das Team von „%(title)s“ hat eine Frage an Sie:"

@@ -19,6 +19,12 @@ def attend_url(registration, yes):
     return f"{manage_url(registration)}?attend={1 if yes else 0}"
 
 
+def answer_url(registration, question_id, index=None):
+    """"My registration" with a question (and option index) preselected (GET changes nothing)."""
+    url = f"{manage_url(registration)}?q={question_id}"
+    return url if index is None else f"{url}&a={index}"
+
+
 def calendar_file_url(registration):
     return (
         f"{settings.TICKETBAR_PUBLIC_BASE_URL}/api/public/registrations/"
