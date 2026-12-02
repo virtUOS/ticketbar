@@ -7,7 +7,7 @@ import { PublicError, answer, attend, calendarUrl, cancel, verify } from "../api
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
 import { QuestionField } from "../components/QuestionField";
-import { initialDraft, isEmptyAnswer, questionIntent, submitValue } from "../lib/answers";
+import { answerLabel, initialDraft, resetSavedDraft, isEmptyAnswer, questionIntent, submitValue } from "../lib/answers";
 import { publicErrorText } from "../lib/errors";
 import type { AnswerValue, Question } from "../lib/form";
 import { formatDateTime, formatEventWhen } from "../lib/format";
@@ -184,10 +184,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
     try {
       const next = await answer<MyRegistration>(token, lang, question.id, value);
       setReg(next);
-      setDrafts((d) => ({
-        ...d,
-        ...Object.fromEntries(next.questions.map((q) => [q.id, initialDraft(q, null)])),
-      }));
+      setDrafts((d) => resetSavedDraft(d, next.questions.find((q) => q.id === question.id)));
       setEditing((ids) => ids.filter((id) => id !== question.id));
       setActionError(null);
       setNotice(t("Thank you, your answer has been saved."));
@@ -393,7 +390,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
             </div>
           ) : (
             <p key={q.id} id={`ask-${q.id}`} tabIndex={-1} className="mt-2">
-              <span className="font-semibold">{q.label}</span>: {formatAnswer(q.answer as AnswerValue, t)}{" "}
+              <span className="font-semibold">{q.label}</span>: {answerLabel(q, q.answer, t("Yes"), t("No"))}{" "}
               <button type="button" onClick={() => setEditing((ids) => [...ids, q.id])} className={link}>
                 {t("Change")}
                 <span className="sr-only">: {q.label}</span>

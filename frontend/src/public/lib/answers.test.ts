@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Question } from "./form";
-import { initialDraft, isEmptyAnswer, joinOther, preselect, questionIntent, splitOther, submitValue } from "./answers";
+import { answerLabel, initialDraft, isEmptyAnswer, joinOther, preselect, questionIntent, resetSavedDraft, splitOther, submitValue } from "./answers";
 
 const q = (over: Partial<Question>): Question => ({
   id: 12,
@@ -100,5 +100,26 @@ describe("initialDraft / submitValue", () => {
     expect(submitValue(q({ kind: "text", options: [] }), "  hi ")).toBe("hi");
     expect(submitValue(q({}), "")).toBeNull();
     expect(submitValue(q({ kind: "bool", options: [] }), false)).toBe(false);
+  });
+});
+
+describe("resetSavedDraft", () => {
+  it("resets only the saved question", () => {
+    const saved = q({ id: 1, answer: "Ja" });
+    const next = resetSavedDraft({ 1: "Nein", 2: "typed" }, saved);
+    expect(next).toEqual({ 1: "Ja", 2: "typed" });
+  });
+  it("keeps drafts when the question is gone", () => {
+    const drafts = { 2: "x" };
+    expect(resetSavedDraft(drafts, undefined)).toBe(drafts);
+  });
+});
+
+describe("answerLabel", () => {
+  it("shows option labels and other text as is", () => {
+    expect(answerLabel(q({}), "Ja", "Yes", "No")).toBe("Yes");
+    expect(answerLabel(q({}), "Dienstag", "Yes", "No")).toBe("Dienstag");
+    expect(answerLabel(q({ kind: "multi" }), ["Ja", "Vielleicht", "Dienstag"], "Yes", "No")).toBe("Yes, Maybe, Dienstag");
+    expect(answerLabel(q({ kind: "bool", options: [] }), false, "Yes", "No")).toBe("No");
   });
 });

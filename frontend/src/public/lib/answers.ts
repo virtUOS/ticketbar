@@ -4,7 +4,7 @@
 /** Pure helpers for answering follow-up questions on "My registration" and for
  *  the free-text "Other" entry. Reading `?q=&a=` only preselects; saving is a
  *  separate POST started by the person. */
-import type { Question } from "./form";
+import { optionLabel, type Question } from "./form";
 
 export type AnswerValue = string | string[] | boolean;
 type Draft = AnswerValue | null;
@@ -70,4 +70,19 @@ export function initialDraft(question: Question, a: string | null): Draft {
 export function submitValue(question: Question, draft: Draft): AnswerValue | null {
   if (isEmptyAnswer(draft)) return null;
   return question.kind === "text" && typeof draft === "string" ? draft.trim() : (draft as AnswerValue);
+}
+
+/** After a save: only the saved question's draft restarts from its new answer; other drafts stay. */
+export function resetSavedDraft(
+  drafts: Record<number, Draft>,
+  saved: Question | undefined,
+): Record<number, Draft> {
+  return saved ? { ...drafts, [saved.id]: initialDraft(saved, null) } : drafts;
+}
+
+/** Answer as shown: options by their label in the active language, other text unchanged. */
+export function answerLabel(question: Question, value: Draft | undefined, yes: string, no: string): string {
+  if (typeof value === "boolean") return value ? yes : no;
+  if (Array.isArray(value)) return value.map((v) => optionLabel(question, v)).join(", ");
+  return typeof value === "string" ? optionLabel(question, value) : "";
 }
