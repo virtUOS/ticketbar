@@ -120,3 +120,27 @@ class RenderTests(SimpleTestCase):
                 text, html = render_both(mail)
         self.assertEqual(text, "Hallo\n")
         self.assertEqual(html, "")
+
+    def test_ticket_stub_hidden_in_outlook(self):
+        html = render_html(
+            Mail([Ticket("Confirmed", "ok", "Workshop", ["Thu 10:00 – 12:00"])])
+        )
+        start = html.index("<!--[if !mso]><!-->")
+        end = html.index("<!--<![endif]-->")
+        self.assertIn("TICKET", html[start:end])
+        self.assertEqual(html.count("TICKET"), 1)
+
+    def test_primary_button_has_bgcolor_cell(self):
+        html = render_html(
+            Mail(
+                [
+                    Section(
+                        "H",
+                        "",
+                        [Button("Ja", "https://x/a", True), Button("Nein", "https://x/b")],
+                    )
+                ]
+            )
+        )
+        self.assertRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="https://x/a"')
+        self.assertRegex(html, r'<td bgcolor="#ffffff"[^>]*><a href="https://x/b"')
