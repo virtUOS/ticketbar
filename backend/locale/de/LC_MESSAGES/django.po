@@ -777,3 +777,11 @@ msgstr "Sie können nicht kommen?"
 #: mailing/compose.py
 msgid "Please cancel your registration so that someone else can take your place."
 msgstr "Bitte melden Sie sich ab, damit jemand anderes nachrücken kann."
+
+#: mailing/compose.py
+msgid "Message from the team"
+msgstr "Mitteilung des Teams"
+
+#: mailing/compose.py
+msgid "One click opens your registration with this answer selected. It is only saved when you press \"Submit\"."
+msgstr "Ein Klick öffnet Ihre Anmeldung mit dieser Antwort. Gespeichert wird erst mit „Absenden“."

@@ -8,7 +8,8 @@ from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 
 from mailing.invitations import _language
-from mailing.notify import _tidy, mail_days
+from mailing.notify import mail_days
+from mailing.render import _tidy
 from mailing.send import send_once
 
 

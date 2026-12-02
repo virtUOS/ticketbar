@@ -9,12 +9,10 @@ committed state and nothing is sent for rolled-back transactions. Each entry
 sends at most one mail (key ``tl:<entry id>``).
 """
 import logging
-import re
 from datetime import timedelta
 
 from django.db.models import CharField, Exists, OuterRef, Value
 from django.db.models.functions import Cast, Concat
-from django.template.loader import render_to_string
 from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
@@ -22,7 +20,7 @@ from django.utils.translation import pgettext
 from events.models import Question
 from events.schedule import event_day_bounds
 from mailing.calendar_links import links_for
-from mailing.compose import PARTICIPANT_TEMPLATES, participant_mail
+from mailing.compose import participant_mail
 from mailing.ics import ICS_FILENAME, ICS_MIMETYPE, build_ics
 from mailing.links import answer_url, attend_url, calendar_file_url, manage_url, verify_url
 from mailing.models import SentMail
@@ -62,7 +60,7 @@ REMINDER = "reminder"
 ATTENDANCE_REQUEST = "attendance_request"
 ATTENDANCE_NUDGE = "attendance_nudge"
 ATTENDANCE_RELEASED = "attendance_released"
-# Templates that point to the team's notes (see _messages_hint.txt).
+# Templates that point to the team's notes (my_registration_section).
 HINT_TEMPLATES = (CONFIRMED, PENDING, WAITLISTED)
 
 # Mail for a registration's current status (after "registered"/"verified").
@@ -114,11 +112,6 @@ def _subject(template, title):
         INQUIRY: _("A question about %(title)s"),
     }
     return subjects[template] % {"title": title}
-
-
-def _tidy(text):
-    """Collapse the blank lines template tags leave behind."""
-    return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
 
 
 def _needs_verification(registration):
@@ -364,11 +357,7 @@ def on_timeline(entry):
             context["has_messages"] = visible_messages(registration).exists()
         if message_texts is not None:
             context["message_body"] = message_texts[1]
-        html = ""
-        if template in PARTICIPANT_TEMPLATES:
-            body, html = render_both(participant_mail(template, context))
-        else:
-            body = _tidy(render_to_string(f"mailing/{template}.txt", context))
+        body, html = render_both(participant_mail(template, context))
         if message_texts is not None:
             subject = f"{event.title}: {message_texts[0]}"
             limit = SentMail._meta.get_field("subject").max_length

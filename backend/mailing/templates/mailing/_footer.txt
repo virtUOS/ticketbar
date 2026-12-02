@@ -1,4 +1,0 @@
-{# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% blocktranslate %}My registration: {{ manage_url }}{% endblocktranslate %}
-
-{% blocktranslate %}Questions? Contact us at {{ contact_email }} or simply reply to this mail.{% endblocktranslate %}
-{% endautoescape %}

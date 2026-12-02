@@ -43,7 +43,10 @@ def ticket(context, *, status=None, tone=None):
 
 
 def calendar_section(context, *, attached):
+    """The calendar section, or None if there is no calendar link at all."""
     links = context["calendar_links"]
+    if not links:
+        return None
     text = _(
         "One click opens the event in your calendar. The calendar file (.ics) "
         "works with Apple Calendar, Thunderbird and other programs."
@@ -54,7 +57,7 @@ def calendar_section(context, *, attached):
     if len(links) == 1:
         buttons = [
             Button(_("Google Calendar"), links[0]["google"]),
-            Button("Outlook", links[0]["outlook"]),
+            Button(_("Outlook"), links[0]["outlook"]),
             file_button,
         ]
     else:
@@ -85,12 +88,15 @@ def my_registration_section(context, *, short=False):
     )
 
 
-def attendance_section(context):
-    due = formats.date_format(context["due_at"], "DATETIME_FORMAT")
-    text = _(
-        "Please confirm by %(due)s. Without confirmation, your place will be "
-        "released so that someone else can take it."
-    ) % {"due": due}
+def attendance_section(context, *, explain=True):
+    """"Are you coming?"; ``explain=False``: buttons only (the intro names the deadline)."""
+    text = ""
+    if explain:
+        due = formats.date_format(context["due_at"], "DATETIME_FORMAT")
+        text = _(
+            "Please confirm by %(due)s. Without confirmation, your place will be "
+            "released so that someone else can take it."
+        ) % {"due": due}
     return Section(
         _("Are you coming?"),
         text,
@@ -111,15 +117,18 @@ def participant_footer(context):
     )
 
 
-def _mail(context, intro, *sections, **ticket_kw):
-    blocks = [
-        Greeting(_("Hello %(name)s,") % {"name": context["name"]}),
-        Paragraph(intro),
-        ticket(context, **ticket_kw),
-        *sections,
-        participant_footer(context),
-    ]
-    return Mail(blocks, preheader=intro)
+def _mail(
+    context, intro, *sections, with_ticket=True, preheader=None, **ticket_kw
+):
+    """Greeting, optional intro and ticket card, then the sections (None is skipped)."""
+    blocks = [Greeting(_("Hello %(name)s,") % {"name": context["name"]})]
+    if intro:
+        blocks.append(Paragraph(intro))
+    if with_ticket:
+        blocks.append(ticket(context, **ticket_kw))
+    blocks.extend(s for s in sections if s is not None)
+    blocks.append(participant_footer(context))
+    return Mail(blocks, preheader=intro if preheader is None else preheader)
 
 
 def _verify(c):
@@ -216,6 +225,89 @@ def _reminder(c):
     )
 
 
+def _due(c):
+    return (
+        formats.date_format(c["due_at"], "DATETIME_FORMAT") if c.get("due_at") else ""
+    )
+
+
+def _attendance_request(c):
+    intro = _(
+        "please confirm by %(due)s that you will attend. Otherwise your place "
+        "will be released so that someone else can take it."
+    ) % {"due": _due(c)}
+    return _mail(
+        c,
+        intro,
+        attendance_section(c, explain=False),
+        calendar_section(c, attached=False),
+        my_registration_section(c),
+    )
+
+
+def _attendance_nudge(c):
+    intro = _(
+        "are you still coming? Please confirm your attendance by %(due)s, "
+        "otherwise your place will be released."
+    ) % {"due": _due(c)}
+    return _mail(
+        c, intro, attendance_section(c, explain=False), my_registration_section(c)
+    )
+
+
+def _attendance_released(c):
+    intro = _(
+        "Your place was released because no confirmation arrived by %(due)s."
+    ) % {"due": _due(c)}
+    return _mail(c, intro, my_registration_section(c, short=True))
+
+
+def _first_line(text, limit=120):
+    for line in text.splitlines():
+        line = line.strip()
+        if line:
+            return line if len(line) <= limit else line[: limit - 1] + "…"
+    return ""
+
+
+def _message(c):
+    return _mail(
+        c,
+        "",
+        Section(
+            _("Message from the team"), c["message_body"], icon="✉", team_text=True
+        ),
+        Paragraph(
+            _('This message comes from the team of the event "%(title)s".')
+            % {"title": c["title"]}
+        ),
+        my_registration_section(c),
+        preheader=_first_line(c["message_body"]),
+    )
+
+
+def _inquiry(c):
+    intro = _('The team of "%(title)s" has a question for you:') % {"title": c["title"]}
+    return _mail(
+        c,
+        intro,
+        Section(
+            c["question_label"],
+            c["question_hint"],
+            [Button(label, url) for label, url in c["answer_links"]],
+            team_text=True,
+        ),
+        Paragraph(
+            _(
+                'One click opens your registration with this answer selected. '
+                'It is only saved when you press "Submit".'
+            )
+        ),
+        my_registration_section(c),
+        with_ticket=False,
+    )
+
+
 _BUILDERS = {
     "verify": _verify,
     "confirmed": _confirmed,
@@ -226,9 +318,14 @@ _BUILDERS = {
     "event_cancelled": _event_cancelled,
     "event_changed": _event_changed,
     "reminder": _reminder,
+    "attendance_request": _attendance_request,
+    "attendance_nudge": _attendance_nudge,
+    "attendance_released": _attendance_released,
+    "message": _message,
+    "inquiry": _inquiry,
 }
 
-#: Templates ``participant_mail`` composes (the others still use .txt files).
+#: Templates ``participant_mail`` composes: all participant mails.
 PARTICIPANT_TEMPLATES = frozenset(_BUILDERS)
 
 

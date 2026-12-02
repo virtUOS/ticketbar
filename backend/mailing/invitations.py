@@ -9,7 +9,7 @@ from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
-from mailing.notify import _tidy
+from mailing.render import _tidy
 from mailing.send import send_once
 
 DEFAULT_LANGUAGE = "de"

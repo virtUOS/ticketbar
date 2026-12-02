@@ -4,13 +4,19 @@
 from datetime import timedelta
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import formats, timezone, translation
 
+from events.models import Question
 from events.testing import make_event
 from mailing import notify
+from mailing.compose import PARTICIPANT_TEMPLATES, calendar_section, participant_mail
+from mailing.render import render_html
 from mailing.tests.test_mailing import add_second_day, reg
+from registrations.inquiries import send_inquiry
+from registrations.messages import send_message
 from registrations.models import TimelineEntry
 
 Kind = TimelineEntry.Kind
@@ -141,3 +147,157 @@ class ComposeTests(TestCase):
         (m,) = mail.outbox
         self.assertEqual(m.alternatives, [])
         self.assertIn("Ihre Anmeldung ist bestätigt", m.body)
+
+
+@override_settings(TICKETBAR_PUBLIC_BASE_URL=BASE)
+class ComposeAttendanceMessageInquiryTests(TestCase):
+    def setUp(self):
+        self.event = make_event(require_email_verification=False)
+        self.author = get_user_model().objects.create_user(username="org")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.reg = reg(self.event, "a@x.de")
+        mail.outbox.clear()
+
+    def test_attendance_request_buttons_and_calendar(self):
+        self.reg.attendance_due_at = timezone.now() + timedelta(days=3)
+        self.reg.save()
+        notify.on_timeline(
+            TimelineEntry.objects.create(
+                registration=self.reg, kind=Kind.ATTENDANCE_REQUESTED
+            )
+        )
+        (m,) = mail.outbox
+        html = html_of(m)
+        self.assertRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="[^"]*\?attend=1"')
+        self.assertIn("?attend=0", html)
+        self.assertNotRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="[^"]*\?attend=0"')
+        self.assertIn("✕ Ich kann nicht: ", m.body)
+        self.assertIn("In den Kalender eintragen", html)
+        self.assertNotIn("Sie hängt auch an dieser Mail.", m.body)
+        # The intro names the deadline; the section holds buttons only.
+        self.assertNotIn("Ohne Bestätigung", m.body)
+
+    def test_message_team_text_escaped_and_linked(self):
+        send_message(
+            self.event,
+            author=self.author,
+            texts={
+                "subject_de": "Hinweis",
+                "body_de": "Bitte <b>pünktlich</b>\nInfos: https://uni.de/a",
+                "subject_en": "",
+                "body_en": "",
+            },
+            audience="statuses",
+            statuses=["confirmed"],
+        )
+        notify.send_messages()
+        (m,) = mail.outbox
+        html = html_of(m)
+        self.assertIn("Mitteilung des Teams", html)
+        self.assertIn("&lt;b&gt;pünktlich&lt;/b&gt;", html)
+        self.assertNotIn("<b>pünktlich", html)
+        self.assertIn("<br>", html)
+        self.assertIn('<a href="https://uni.de/a"', html)
+        self.assertIn("Bitte <b>pünktlich</b>\nInfos: https://uni.de/a", m.body)
+
+    def test_message_preheader_is_first_line_truncated(self):
+        send_message(
+            self.event,
+            author=self.author,
+            texts={
+                "subject_de": "Hinweis",
+                "body_de": "\n" + "x" * 150 + "\nzweite Zeile",
+                "subject_en": "",
+                "body_en": "",
+            },
+            audience="statuses",
+            statuses=["confirmed"],
+        )
+        notify.send_messages()
+        html = html_of(mail.outbox[0])
+        self.assertRegex(html, r'color:#f3f4f5;">x{119}…</div>')
+
+    def test_inquiry_buttons_per_option(self):
+        q = Question.objects.create(
+            event=self.event,
+            label_de="Was essen Sie?",
+            kind="choice",
+            options=["Fleisch", "Vegan"],
+            allow_other=True,
+            hint_de="<script>alert(1)</script>",
+        )
+        send_inquiry(
+            self.event, q, author=self.author, audience="statuses",
+            statuses=["confirmed"],
+        )
+        notify.send_messages()
+        (m,) = mail.outbox
+        html = html_of(m).replace("&amp;", "&")
+        self.assertIn(f"?q={q.id}&a=0", html)
+        self.assertIn(f"?q={q.id}&a=1", html)
+        self.assertRegex(html, rf'\?q={q.id}"')
+        self.assertNotIn("&a=2", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn('bgcolor="#ad1034"', html)  # all answers are side buttons
+        self.assertIn("Gespeichert wird erst mit", html)
+        self.assertNotIn("Status:", m.body)  # no ticket
+
+    def test_all_participant_templates_compose(self):
+        self.assertEqual(len(PARTICIPANT_TEMPLATES), 14)
+        now = timezone.now()
+        context = {
+            "name": "N", "status_line": "S", "title": "T", "location": "",
+            "days": [{"starts_at": now, "ends_at": now, "same_day": True}],
+            "manage_url": BASE + "/m", "verify_url": BASE + "/v",
+            "contact_email": "c@x.de", "changes": ["time"], "status": "confirmed",
+            "unverified": False, "with_ics": False, "due_at": now,
+            "attend_open": True, "attend_yes_url": BASE + "/y",
+            "attend_no_url": BASE + "/n",
+            "calendar_links": [{"google": BASE + "/g", "outlook": BASE + "/o"}],
+            "calendar_file_url": BASE + "/c.ics", "reminder_days": 2,
+            "question_label": "Q", "question_hint": "", "answer_links": [("A", BASE + "/a")],
+            "has_messages": True, "message_body": "Hi",
+        }
+        for template in sorted(PARTICIPANT_TEMPLATES):
+            with self.subTest(template=template):
+                self.assertTrue(render_html(participant_mail(template, context)))
+
+    def test_english_message_and_inquiry_have_english_blocks(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            reg(self.event, "e@x.de", language="en")
+        mail.outbox.clear()
+        send_message(
+            self.event,
+            author=self.author,
+            texts={"subject_de": "Hinweis", "body_de": "Text", "subject_en": "Note",
+                   "body_en": "Text"},
+            audience="statuses",
+            statuses=["confirmed"],
+        )
+        q = Question.objects.create(
+            event=self.event, label_de="Frage", label_en="Question", kind="bool"
+        )
+        send_inquiry(
+            self.event, q, author=self.author, audience="statuses",
+            statuses=["confirmed"],
+        )
+        notify.send_messages()
+        english = [m for m in mail.outbox if m.to == ["e@x.de"]]
+        self.assertEqual(len(english), 2)
+        for m in english:
+            for part in (m.body, html_of(m)):
+                self.assertIn("My registration", part)
+                self.assertNotIn("Meine Anmeldung", part)
+        self.assertIn("Message from the team", english[0].body + english[1].body)
+
+    def test_calendar_section_variants_by_link_count(self):
+        link = {"google": BASE + "/g", "outlook": BASE + "/o"}
+        base = {"calendar_file_url": BASE + "/c.ics"}
+        self.assertIsNone(calendar_section({**base, "calendar_links": []}, attached=False))
+        with translation.override("en"):
+            one = calendar_section({**base, "calendar_links": [link]}, attached=False)
+            many = calendar_section({**base, "calendar_links": [link, link]}, attached=False)
+        self.assertEqual(len(one.buttons), 3)
+        self.assertEqual(len(many.buttons), 1)
+        self.assertIn("individually", many.text)
