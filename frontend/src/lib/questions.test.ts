@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { englishOptionsIncomplete, fillEmptyEnglish, formToInput, optionRows, optionsPayload, questionToForm } from "./questions";
+import { emptyQuestionForm, englishOptionsIncomplete, fillEmptyEnglish, formToInput, optionRows, optionsPayload, questionToForm } from "./questions";
 
 describe("optionsPayload", () => {
   it("drops empty rows", () => {
@@ -78,5 +78,24 @@ describe("fillEmptyEnglish", () => {
       rows: [{ de: "A", en: "a" }, { de: "B", en: "" }, { de: "C", en: "c" }],
       failed: 1,
     });
+  });
+});
+
+describe("in_form and allow_other", () => {
+  const base = {
+    label_de: "F", label_en: "", hint_de: "", hint_en: "", kind: "choice" as const,
+    options: ["A", "B"], options_en: [], required: false, in_form: true, allow_other: true,
+  };
+  it("round-trips through the form", () => {
+    const input = formToInput(questionToForm({ ...base, in_form: false }));
+    expect(input).toMatchObject({ in_form: false, allow_other: true });
+  });
+  it("sends allow_other false for kinds that cannot have it", () => {
+    expect(formToInput({ ...questionToForm(base), kind: "text" }).allow_other).toBe(false);
+    expect(formToInput({ ...questionToForm(base), kind: "bool" }).allow_other).toBe(false);
+    expect(formToInput({ ...questionToForm(base), kind: "multi" }).allow_other).toBe(true);
+  });
+  it("new questions are in the form without free text", () => {
+    expect(emptyQuestionForm()).toMatchObject({ in_form: true, allow_other: false });
   });
 });

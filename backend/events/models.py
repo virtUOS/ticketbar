@@ -276,6 +276,10 @@ class QuestionFields(models.Model):
     options_en = models.JSONField(default=list, blank=True)
     required = models.BooleanField(default=False)
     hint = models.TextField(blank=True, max_length=500)
+    # Shown in the registration form; hidden questions are only asked by inquiry.
+    in_form = models.BooleanField(default=True)
+    # Choice/multi: also accept one free-text "other" value.
+    allow_other = models.BooleanField(default=False)
 
     class Meta:
         abstract = True
@@ -285,6 +289,12 @@ class QuestionFields(models.Model):
 
     def clean(self):
         if self.kind not in (QuestionKind.CHOICE, QuestionKind.MULTI):
+            if self.allow_other:
+                raise _field_error(
+                    "allow_other",
+                    _("Other is only possible for choice questions."),
+                    "allow_other_kind",
+                )
             self.options = []
             self.options_en = []
             return
@@ -360,7 +370,7 @@ class QuestionTemplate(QuestionFields):
         """Everything a copy into an event carries over."""
         names = (
             "label_de", "label_en", "hint_de", "hint_en",
-            "kind", "options", "options_en", "required",
+            "kind", "options", "options_en", "required", "in_form", "allow_other",
         )
         return {name: getattr(self, name) for name in names}
 

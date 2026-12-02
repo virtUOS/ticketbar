@@ -28,6 +28,7 @@ from registrations.models import Registration
 from registrations.serializers import (
     LANGUAGES,
     PUBLIC_EVENT_STATUSES,
+    AnswerInputSerializer,
     RegistrationInputSerializer,
     my_registration,
     public_event,
@@ -40,6 +41,7 @@ CONFLICT_CODES = {
     "no_open_quota",
     "full_closed",
     "not_confirmable",
+    "not_answerable",
 }
 NOT_FOUND = {"code": "not_found"}
 
@@ -228,6 +230,22 @@ class CancelView(_RegistrationView):
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         try:
             services.cancel(registration)
+        except services.RegistrationError as exc:
+            return error_response(exc)
+        return self.respond(request, _registration(token))
+
+
+class AnswerView(_RegistrationView):
+    def post(self, request, token):
+        registration = _registration(token)
+        if registration is None:
+            return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
+        serializer = AnswerInputSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({"code": "invalid_answers"}, status=http.HTTP_400_BAD_REQUEST)
+        v = serializer.validated_data
+        try:
+            services.answer_question(registration, v["question_id"], v["value"])
         except services.RegistrationError as exc:
             return error_response(exc)
         return self.respond(request, _registration(token))

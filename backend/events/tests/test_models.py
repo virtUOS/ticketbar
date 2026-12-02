@@ -263,7 +263,7 @@ class QuestionFieldsTests(TestCase):
             {
                 "label_de": "A", "label_en": "B", "hint_de": "h", "hint_en": "i",
                 "kind": "choice", "options": ["a", "b"], "options_en": ["x", "y"],
-                "required": True,
+                "required": True, "in_form": True, "allow_other": False,
             },
         )
 

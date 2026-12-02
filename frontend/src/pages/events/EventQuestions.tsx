@@ -6,9 +6,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  applyQuestionTemplate, createQuestion, deleteQuestion, listQuestions, listQuestionTemplates, patchQuestion,
+  applyQuestionTemplate, createQuestion, deleteQuestion, listInquiries, listQuestions, listQuestionTemplates,
+  patchQuestion, sendInquiry,
 } from "../../api/manage";
-import type { Question, QuestionInput } from "../../api/types";
+import type { MessageStatus, Question, QuestionInput } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { Dialog } from "../../components/Dialog";
 import { QUESTION_FORM_FIELDS, QUESTION_KINDS, QuestionFields } from "../../components/QuestionFields";
@@ -17,10 +18,15 @@ import {
   AddLabel, Badge, Button, Card, EmptyState, ErrorNote, PageIntro, Select, Table,
 } from "../../components/ui";
 import { errorFields } from "../../lib/errors";
+import { formatDateTime } from "../../lib/format";
+import { answeredText, canSendInquiry, defaultInquiryStatuses, inquiryErrorMessage } from "../../lib/inquiries";
+import { MESSAGE_STATUSES } from "../../lib/messages";
+import { statusLabel } from "../../lib/status";
 import { localized } from "../../lib/i18nFields";
 import { emptyQuestionForm, englishOptionsIncomplete, formToInput, hasOptions, questionToForm, type QuestionFormValue } from "../../lib/questions";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
+import { audienceText, SentNote } from "./EventMessages";
 
 function label(q: Pick<Question, "label_de" | "label_en">, lang: string) {
   return localized(q.label_de, q.label_en, lang);
@@ -32,6 +38,8 @@ export function EventQuestions() {
   const { event, readOnly } = useEventContext();
   const { data, error, loading, reload } = useApi(() => listQuestions(event.id), [event.id]);
   const [editing, setEditing] = useState<Question | "new" | null>(null);
+  const [inquiring, setInquiring] = useState<Question | null>(null);
+  const canInquire = canSendInquiry(event, readOnly);
   const [actionError, setActionError] = useState<unknown>(null);
   const published = event.status !== "draft";
   // Templates are optional: any failure (e.g. 403 without a management role) just hides the menu.
@@ -109,11 +117,20 @@ export function EventQuestions() {
                 <td className="px-3 py-2">
                   <span className="font-medium">{label(q, i18n.language)}</span>
                   {q.required && <> <Badge tone="warn">{t("Required")}</Badge></>}
+                  {!q.in_form && <> <Badge>{t("Follow-up only")}</Badge></>}
+                  {q.answered !== undefined && q.answer_base !== undefined && (
+                    <div className="text-xs text-slate-500">{answeredText(q.answered, q.answer_base, t)}</div>
+                  )}
                 </td>
                 <td className="px-3 py-2">{t(QUESTION_KINDS[q.kind])}</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{hasOptions(q.kind) ? q.options.join(", ") : "–"}</td>
                 <td className="px-3 py-2">
-                  {!readOnly && <RowActions onEdit={() => setEditing(q)} onDelete={() => void remove(q)} />}
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button onClick={(e) => { e.stopPropagation(); setInquiring(q); }}>
+                      {canInquire ? t("Send as follow-up question") : t("Earlier follow-up questions")}
+                    </Button>
+                    {!readOnly && <RowActions onEdit={() => setEditing(q)} onDelete={() => void remove(q)} />}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -126,7 +143,96 @@ export function EventQuestions() {
                         onClose={() => setEditing(null)}
                         onSaved={() => { setEditing(null); reload(); }} />
       )}
+      {inquiring && (
+        <InquiryDialog eventId={event.id} question={inquiring} canSend={canInquire}
+                       onClose={() => setInquiring(null)} onSent={reload} />
+      )}
     </div>
+  );
+}
+
+/** Send one question as a follow-up to the people who have not answered it, plus the earlier ones. */
+function InquiryDialog({ eventId, question, canSend, onClose, onSent }: {
+  eventId: number; question: Question; canSend: boolean; onClose: () => void; onSent: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const confirm = useConfirm();
+  const { data, error: loadError, reload } = useApi(() => listInquiries(eventId, question.id), [eventId, question.id]);
+  const [statuses, setStatuses] = useState<MessageStatus[]>(defaultInquiryStatuses);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ count: number } | null>(null);
+  const toggle = (s: MessageStatus) =>
+    setStatuses((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!statuses.length || busy) return;
+    const ok = await confirm({
+      title: t("Send the question \"{{label}}\" as a follow-up?", { label: label(question, i18n.language) }),
+      body: t("The question goes by e-mail to everyone in the chosen groups who has not answered it yet and cannot be withdrawn."),
+      confirmLabel: t("Send"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const sent = await sendInquiry(eventId, question.id, { audience: "statuses", statuses });
+      setError(null);
+      setResult({ count: sent.inquiry.recipient_count });
+      reload();
+      onSent();
+    } catch (err) {
+      setError(inquiryErrorMessage(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title={t("Follow-up question")} onClose={onClose} wide>
+      <div className="space-y-4">
+        <p className="font-medium">{label(question, i18n.language)}</p>
+        <ErrorNote error={error ?? loadError} />
+        {result && <SentNote result={{ message: { recipient_count: result.count }, skipped: 0 }} />}
+        {canSend && (
+          <form className="space-y-3" onSubmit={submit} noValidate>
+            <fieldset>
+              <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{t("Recipients")}</legend>
+              <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                {MESSAGE_STATUSES.map((s) => (
+                  <label key={s} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={statuses.includes(s)} onChange={() => toggle(s)} />
+                    {statusLabel(s, false, t)}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">{t("People who already answered will not receive a mail.")}</p>
+            </fieldset>
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" disabled={busy || statuses.length === 0}>{t("Send")}</Button>
+            </div>
+          </form>
+        )}
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">{t("Earlier follow-up questions")}</h3>
+          {data && data.length === 0 && <p className="text-sm text-slate-500">{t("Not sent as a follow-up yet.")}</p>}
+          {data && data.length > 0 && (
+            <Table head={[t("Sent on"), t("Recipients"), t("Count"), t("Author")]}>
+              {data.map((i) => (
+                <tr key={i.id}>
+                  <td className="whitespace-nowrap px-3 py-2">{formatDateTime(i.created_at, i18n.language)}</td>
+                  <td className="px-3 py-2">{audienceText(i, t)}</td>
+                  <td className="px-3 py-2">{i.sent_count} / {i.recipient_count}</td>
+                  <td className="px-3 py-2">{i.author_name || "–"}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </div>
+        <div className="flex justify-end"><Button onClick={onClose}>{t("Close")}</Button></div>
+      </div>
+    </Dialog>
   );
 }
 

@@ -95,6 +95,8 @@ class TimelineEntry(models.Model):
         EXPIRED = "expired", gettext_lazy("Expired")
         NOTE = "note", gettext_lazy("Note")
         MESSAGE = "message", gettext_lazy("Message")
+        INQUIRY = "inquiry", gettext_lazy("Question sent")
+        ANSWERED = "answered", gettext_lazy("Answer given")
         REMINDER = "reminder", gettext_lazy("Reminder")
         ATTENDANCE_REQUESTED = "attendance_requested", gettext_lazy("Attendance requested")
         ATTENDANCE_NUDGED = "attendance_nudged", gettext_lazy("Attendance reminder")
@@ -160,3 +162,29 @@ class Message(models.Model):
             if subject:
                 return subject, getattr(self, f"body_{lang}", "") or ""
         return self.subject_de, self.body_de
+
+
+class Inquiry(models.Model):
+    """A follow-up ("Nachfrage"): an event question sent to registrations."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="inquiries")
+    question = models.ForeignKey(
+        "events.Question", on_delete=models.PROTECT, related_name="inquiries"
+    )
+    audience = models.CharField(max_length=10, choices=Message.Audience.choices)
+    statuses = models.JSONField(default=list, blank=True)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    recipient_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"inquiry {self.question_id} ({self.event_id})"

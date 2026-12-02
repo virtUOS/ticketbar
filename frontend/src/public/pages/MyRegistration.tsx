@@ -3,10 +3,13 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { PublicError, attend, calendarUrl, cancel, verify } from "../api";
+import { PublicError, answer, attend, calendarUrl, cancel, verify } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
+import { QuestionField } from "../components/QuestionField";
+import { answerLabel, initialDrafts, resetSavedDraft, isEmptyAnswer, questionIntent, submitValue } from "../lib/answers";
 import { publicErrorText } from "../lib/errors";
+import type { AnswerValue, Question } from "../lib/form";
 import { formatDateTime, formatEventWhen } from "../lib/format";
 import { MessageList } from "../components/MessageList";
 import { WhenList } from "../components/WhenList";
@@ -37,6 +40,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
   const [params] = useSearchParams();
   const wantsVerify = params.get("verify") === "1";
   const intent = attendIntent(params);
+  const qIntent = questionIntent(params.toString());
   useNoIndex();
 
   const [reg, setReg] = useState<MyRegistration | null>(null);
@@ -45,6 +49,12 @@ export function MyRegistrationPage({ token }: { token: string }) {
   const [action, setAction] = useState<"verify" | "cancel" | "attend" | null>(null);
   const [actionError, setActionError] = useState<{ code: string; text: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Follow-up answers: field values per question id, questions being changed, errors, busy question.
+  const [drafts, setDrafts] = useState<Record<number, AnswerValue | null>>({});
+  const [editing, setEditing] = useState<number[]>([]);
+  const [answerErrors, setAnswerErrors] = useState<Record<number, string>>({});
+  const [answering, setAnswering] = useState<number | null>(null);
+  const draftsReady = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const verifyRef = useRef<HTMLElement>(null);
   const attendRef = useRef<HTMLElement>(null);
@@ -67,6 +77,11 @@ export function MyRegistrationPage({ token }: { token: string }) {
         if (!alive) return;
         setReg(data);
         setLoadError(null);
+        // Once: fields start with the saved answer or the mail preselection (never saved by this).
+        if (!draftsReady.current) {
+          draftsReady.current = true;
+          setDrafts(initialDrafts(data.questions, qIntent));
+        }
       },
       (err: unknown) => {
         if (!alive) return;
@@ -89,7 +104,12 @@ export function MyRegistrationPage({ token }: { token: string }) {
   useEffect(() => {
     if (!reg || focused.current) return;
     focused.current = true;
-    if (wantsVerify && mailUnverified(reg)) verifyRef.current?.focus();
+    const target = qIntent ? document.getElementById(`ask-${qIntent.questionId}`) : null;
+    if (target) {
+      // From the follow-up mail: only look at the question, nothing is saved.
+      target.scrollIntoView?.({ block: "start" });
+      target.focus();
+    } else if (wantsVerify && mailUnverified(reg)) verifyRef.current?.focus();
     // From the mail buttons: only look at the block / open the dialog, never save anything.
     else if (intent === "yes" && actionsFor(reg).attend) {
       attendRef.current?.scrollIntoView?.({ block: "start" });
@@ -152,6 +172,69 @@ export function MyRegistrationPage({ token }: { token: string }) {
       setAction(null);
     }
   }
+
+  async function saveAnswer(question: Question) {
+    const value = submitValue(question, drafts[question.id]);
+    if (value === null) {
+      setAnswerErrors((e) => ({ ...e, [question.id]: t("Please answer this question.") }));
+      return;
+    }
+    setAnswering(question.id);
+    setAnswerErrors((e) => ({ ...e, [question.id]: "" }));
+    try {
+      const next = await answer<MyRegistration>(token, lang, question.id, value);
+      setReg(next);
+      setDrafts((d) => resetSavedDraft(d, next.questions.find((q) => q.id === question.id)));
+      setEditing((ids) => ids.filter((id) => id !== question.id));
+      setActionError(null);
+      setNotice(t("Thank you, your answer has been saved."));
+      setTimeout(() => statusRef.current?.focus(), 0);
+    } catch (err) {
+      const code = err instanceof PublicError ? err.code : "network";
+      setAnswerErrors((e) => ({
+        ...e,
+        [question.id]: publicErrorText(code, t, err instanceof PublicError ? err.retryAfter : undefined),
+      }));
+    } finally {
+      setAnswering(null);
+    }
+  }
+
+  const askField = (question: Question, onCancel?: () => void) => (
+    <div key={question.id} id={`ask-${question.id}`} tabIndex={-1}>
+      <QuestionField
+        question={question}
+        value={drafts[question.id] ?? (question.kind === "multi" ? [] : question.kind === "bool" ? null : "")}
+        error={answerErrors[question.id] || undefined}
+        onChange={(v) => setDrafts((d) => ({ ...d, [question.id]: v }))}
+      />
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button type="button" onClick={() => saveAnswer(question)} disabled={answering !== null} className={primary}>
+          {answering === question.id ? t("Sending …") : t("Submit")}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={answering !== null} className="rounded-md border border-slate-400 px-5 py-2.5 font-semibold hover:bg-slate-100 disabled:opacity-60 dark:border-slate-500 dark:hover:bg-slate-800">
+            {t("Cancel")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const openQuestions = reg.can_answer ? reg.questions.filter((q) => q.open) : [];
+  const askBlock = openQuestions.length > 0 && (
+    <section
+      aria-labelledby="ask-h"
+      className="mb-6 rounded-md border-2 border-brand-600 bg-brand-50 p-4 text-slate-900 dark:border-brand-400 dark:bg-slate-900 dark:text-slate-100"
+    >
+      <h2 id="ask-h" className="text-lg font-semibold">{t("Please answer")}</h2>
+      {openQuestions.map((q) => askField(q))}
+    </section>
+  );
+
+  // Answered questions can be changed while answering is still possible; they replace the static list entry.
+  const changeable = reg.can_answer ? reg.questions.filter((q) => !q.open && !isEmptyAnswer(q.answer)) : [];
+  const changeableIds = new Set(changeable.map((q) => q.id));
 
   const row = (label: string, value: ReactNode) => (
     <div className="sm:flex sm:gap-3">
@@ -216,6 +299,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
     <>
       {verifyBlock}
       {attendBlock}
+      {askBlock}
       <p className="text-sm text-slate-600 dark:text-slate-300">{t("My registration")}</p>
       <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="mt-1">
         <h1 className="text-3xl font-bold">{t(heading.key, heading.vars)}</h1>
@@ -292,13 +376,28 @@ export function MyRegistrationPage({ token }: { token: string }) {
                 {reg.companion_names && <span className="block whitespace-pre-line">{reg.companion_names}</span>}
               </>,
             )}
-          {reg.answers.map((a) => (
+          {reg.answers.filter((a) => !changeableIds.has(a.question_id)).map((a) => (
             <div key={a.question_id} className="sm:flex sm:gap-3">
               <dt className="font-semibold sm:w-40 sm:shrink-0">{a.label}</dt>
               <dd className="whitespace-pre-line">{formatAnswer(a.value, t)}</dd>
             </div>
           ))}
         </dl>
+        {changeable.map((q) =>
+          editing.includes(q.id) ? (
+            <div key={q.id} className="mt-3">
+              {askField(q, () => setEditing((ids) => ids.filter((id) => id !== q.id)))}
+            </div>
+          ) : (
+            <p key={q.id} id={`ask-${q.id}`} tabIndex={-1} className="mt-2">
+              <span className="font-semibold">{q.label}</span>: {answerLabel(q, q.answer, t("Yes"), t("No"))}{" "}
+              <button type="button" onClick={() => setEditing((ids) => [...ids, q.id])} className={link}>
+                {t("Change")}
+                <span className="sr-only">: {q.label}</span>
+              </button>
+            </p>
+          ),
+        )}
       </section>
 
       {actions.calendar && (

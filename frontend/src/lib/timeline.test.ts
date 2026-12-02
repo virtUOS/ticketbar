@@ -99,4 +99,17 @@ describe("describeTimeline", () => {
       expect(describeTimeline(entry(kind), tEn).title).toBe(en);
     }
   });
+
+  it("inquiry and answered name the question when known", () => {
+    const label = (id: number) => (id === 7 ? "Allergien?" : undefined);
+    expect(describeTimeline(entry("inquiry", { inquiry_id: 3, question_id: 7 }), tDe, label))
+      .toEqual({ title: "Nachfrage gesendet", details: ["Allergien?"], note: null });
+    expect(describeTimeline(entry("answered", { question_id: 7 }), tEn, label))
+      .toEqual({ title: "Answer given", details: ["Allergien?"], note: null });
+  });
+
+  it("inquiry and answered work without a known question", () => {
+    expect(describeTimeline(entry("inquiry", { inquiry_id: 3, question_id: 9 }), tDe).details).toEqual([]);
+    expect(describeTimeline(entry("answered", {}), tDe, () => "x").details).toEqual([]);
+  });
 });

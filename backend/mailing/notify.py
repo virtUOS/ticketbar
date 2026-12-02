@@ -19,10 +19,11 @@ from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
+from events.models import Question
 from events.schedule import event_day_bounds
 from mailing.calendar_links import links_for
 from mailing.ics import ICS_FILENAME, ICS_MIMETYPE, build_ics
-from mailing.links import attend_url, calendar_file_url, manage_url, verify_url
+from mailing.links import answer_url, attend_url, calendar_file_url, manage_url, verify_url
 from mailing.models import SentMail
 from mailing.send import send_once
 from registrations.engine.status import (
@@ -54,6 +55,7 @@ VERIFY = "verify"
 EVENT_CANCELLED = "event_cancelled"
 EVENT_CHANGED = "event_changed"
 MESSAGE = "message"
+INQUIRY = "inquiry"
 REMINDER = "reminder"
 ATTENDANCE_REQUEST = "attendance_request"
 ATTENDANCE_NUDGE = "attendance_nudge"
@@ -75,7 +77,12 @@ CHANGED_TEMPLATES = {
 CALENDAR_TEMPLATES = (CONFIRMED, REMINDER, ATTENDANCE_REQUEST)
 ATTENDANCE_TEMPLATES = (ATTENDANCE_REQUEST, ATTENDANCE_NUDGE, ATTENDANCE_RELEASED)
 # Timeline kinds that never send a mail; catch_up() skips them.
-SILENT_KINDS = (Kind.EXPIRED, Kind.NOTE, Kind.ATTENDANCE_CONFIRMED)
+SILENT_KINDS = (
+    Kind.EXPIRED,
+    Kind.NOTE,
+    Kind.ATTENDANCE_CONFIRMED,
+    Kind.ANSWERED,
+)
 
 
 def _with_ics(template, entry):
@@ -102,6 +109,7 @@ def _subject(template, title):
         ATTENDANCE_REQUEST: _("Are you still coming? %(title)s"),
         ATTENDANCE_NUDGE: _("Please confirm your attendance: %(title)s"),
         ATTENDANCE_RELEASED: _("Place released: %(title)s"),
+        INQUIRY: _("A question about %(title)s"),
     }
     return subjects[template] % {"title": title}
 
@@ -220,6 +228,16 @@ def choose_template(entry):
     if entry.kind == Kind.MESSAGE:
         # Cancelled/rejected at send time: the message no longer applies.
         return MESSAGE if registration.status in ACTIVE else None
+    if entry.kind == Kind.INQUIRY:
+        # Moot once answered, cancelled/rejected or the event has started.
+        if registration.status not in ACTIVE:
+            return None
+        if timezone.now() >= registration.event.starts_at:
+            return None
+        question = _inquiry_question(entry)
+        if question is None or str(question.pk) in registration.answers:
+            return None
+        return INQUIRY
     if entry.kind == Kind.REMINDER:
         # Too late once the event has started (e.g. sent by catch_up).
         started = timezone.now() >= registration.event.starts_at
@@ -251,6 +269,35 @@ def mail_days(event):
             }
         )
     return days
+
+
+def _inquiry_question(entry):
+    """The event question an inquiry entry asks, or None if it is gone."""
+    return Question.objects.filter(
+        pk=entry.data.get("question_id"), event_id=entry.registration.event_id
+    ).first()
+
+
+def _inquiry_links(registration, question):
+    """(label, url) pairs of the answer links; call inside the language override."""
+    qid = question.pk
+    if question.kind == Question.Kind.CHOICE:
+        links = [
+            (label, answer_url(registration, qid, i))
+            for i, label in enumerate(question.option_labels(registration.language))
+        ]
+    elif question.kind == Question.Kind.BOOL:
+        links = [
+            (pgettext("inquiry answer", "Yes"), answer_url(registration, qid, 1)),
+            (pgettext("inquiry answer", "No"), answer_url(registration, qid, 0)),
+        ]
+    else:
+        return [(pgettext("inquiry answer", "Answer"), answer_url(registration, qid))]
+    if question.kind == Question.Kind.CHOICE and question.allow_other:
+        links.append(
+            (pgettext("inquiry answer", "Other"), answer_url(registration, qid))
+        )
+    return links
 
 
 def _message_texts(entry, language):
@@ -303,6 +350,11 @@ def on_timeline(entry):
             context["reminder_days"] = (
                 timezone.localdate(event.starts_at) - timezone.localdate()
             ).days
+        if template == INQUIRY:
+            question = _inquiry_question(entry)
+            context["question_label"] = question.label
+            context["question_hint"] = question.hint
+            context["answer_links"] = _inquiry_links(registration, question)
         if template in HINT_TEMPLATES:
             context["has_messages"] = visible_messages(registration).exists()
         if message_texts is not None:
@@ -374,7 +426,7 @@ def catch_up(days=3):
     )
     entry_ids = list(
         TimelineEntry.objects.filter(created_at__gte=since)
-        .exclude(kind__in=SILENT_KINDS + (Kind.MESSAGE,))
+        .exclude(kind__in=SILENT_KINDS + (Kind.MESSAGE, Kind.INQUIRY))
         .exclude(Exists(mailed))
         .order_by("created_at", "id")
         .values_list("pk", flat=True)
@@ -392,10 +444,10 @@ def _send_entries(entry_ids):
 
 
 def send_messages(days=30, limit=500):
-    """Mail the participants' message entries that have no SentMail yet.
+    """Mail the participants' message and inquiry entries that have no SentMail yet.
 
-    Messages are only written as timeline entries (see
-    ``registrations.messages.send_message``); this background step delivers
+    Messages and inquiries are only written as timeline entries (see
+    ``registrations.messages.send_message`` and ``registrations.inquiries``); this background step delivers
     them, oldest first, at most ``limit`` per run. Entries that send nothing
     (registration no longer active, message deleted) are only skipped.
     Returns the number of mails sent now.
@@ -406,10 +458,11 @@ def send_messages(days=30, limit=500):
     )
     entry_ids = list(
         TimelineEntry.objects.filter(
-            kind=Kind.MESSAGE,
+            kind__in=(Kind.MESSAGE, Kind.INQUIRY),
             created_at__gte=since,
-            # Mirrors choose_template: entries of inactive registrations never
-            # get a SentMail and must not occupy the limited slots.
+            # Only the active-status filter is mirrored from choose_template
+            # (inactive registrations never get a SentMail and must not occupy
+            # the limited slots); the remaining checks happen in choose_template.
             registration__status__in=ACTIVE,
         )
         .exclude(Exists(mailed))

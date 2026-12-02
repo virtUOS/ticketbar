@@ -268,6 +268,8 @@ QUESTION_FIELDS = [
     "options",
     "options_en",
     "required",
+    "in_form",
+    "allow_other",
 ]
 
 

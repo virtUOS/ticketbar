@@ -258,6 +258,12 @@ class RegisterTests(TestCase):
         r.refresh_from_db()
         self.assertEqual(r.answers, answers)
 
+    def test_empty_list_for_optional_multi_is_not_stored(self):
+        m = self._q("multi", options=["x", "y"])
+        r = reg(self.ev, answers={str(m.id): []})
+        r.refresh_from_db()
+        self.assertEqual(r.answers, {})
+
     def test_optional_questions_may_be_omitted(self):
         self._q("choice", options=["a", "b"])
         self._q("text")
@@ -286,6 +292,50 @@ class RegisterTests(TestCase):
             with self.subTest(patch=patch), self.assertCode("invalid_answers"):
                 reg(self.ev, email=f"u{i}@x.de", answers={**ok, **patch})
         reg(self.ev, answers=ok)
+
+    def test_allow_other_choice(self):
+        c = self._q("choice", options=["a", "b"])
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, email="n@x.de", answers={str(c.id): "Laktosefrei"})
+        Question.objects.filter(pk=c.pk).update(allow_other=True)
+        r = reg(self.ev, email="o@x.de", answers={str(c.id): "Laktosefrei"})
+        self.assertEqual(r.answers, {str(c.id): "Laktosefrei"})
+        for i, bad in enumerate([" ", "x" * 201]):
+            with self.subTest(bad=len(bad)), self.assertCode("invalid_answers"):
+                reg(self.ev, email=f"p{i}@x.de", answers={str(c.id): bad})
+        reg(self.ev, email="q@x.de", answers={str(c.id): "x" * 200})
+
+    def test_other_text_is_stored_stripped(self):
+        c = self._q("choice", options=["a", "b"])
+        m = self._q("multi", options=["Vegan", "Halal"])
+        Question.objects.filter(pk__in=[c.pk, m.pk]).update(allow_other=True)
+        r = reg(
+            self.ev,
+            answers={str(c.id): "  Laktosefrei \n", str(m.id): ["Vegan", " Nüsse "]},
+        )
+        self.assertEqual(
+            r.answers, {str(c.id): "Laktosefrei", str(m.id): ["Vegan", "Nüsse"]}
+        )
+
+    def test_blank_optional_text_is_omitted_and_text_trimmed(self):
+        t = self._q("text")
+        u = self._q("text")
+        r = reg(self.ev, answers={str(t.id): "   ", str(u.id): "  hi "})
+        self.assertEqual(r.answers, {str(u.id): "hi"})
+
+    def test_allow_other_multi_at_most_one_other(self):
+        m = self._q("multi", options=["Vegan", "Halal"])
+        Question.objects.filter(pk=m.pk).update(allow_other=True)
+        reg(self.ev, email="a@x.de", answers={str(m.id): ["Vegan", "Nüsse"]})
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, email="b@x.de", answers={str(m.id): ["A-frei", "B-frei"]})
+
+    def test_hidden_question_not_required_and_not_answerable(self):
+        q = self._q("text", required=True)
+        Question.objects.filter(pk=q.pk).update(in_form=False)
+        reg(self.ev, email="a@x.de")
+        with self.assertCode("invalid_answers"):
+            reg(self.ev, email="b@x.de", answers={str(q.id): "x"})
 
     def test_answers_must_be_dict(self):
         with self.assertCode("invalid_answers"):

@@ -82,6 +82,7 @@ def purge_event(event, *, now):
         # Cascades to timeline entries and sent mails.
         Registration.objects.filter(event=event).delete()
         Message.objects.filter(event=event).delete()
+        # Inquiry rows are kept on purpose: they hold no participant data.
         TeamInvitation.objects.filter(event=event).delete()
         InviteCode.objects.filter(quota__event=event).exclude(email="").update(email="")
         Event.objects.filter(pk=event.pk).update(personal_data_deleted_at=now)

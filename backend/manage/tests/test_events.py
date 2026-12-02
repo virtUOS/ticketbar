@@ -750,6 +750,32 @@ class QuestionHintTests(EventSetup):
         self.assertEqual(listed["options_en"], ["A", "B"])
 
 
+class QuestionOtherTests(EventSetup):
+    def test_allow_other_on_text_rejected(self):
+        question = Question.objects.create(event=self.event, label_de="Frei", kind="text")
+        resp = self.as_user(self.member).patch(
+            self.url(suffix=f"questions/{question.pk}/"), {"allow_other": True}, format="json"
+        )
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertEqual(resp.json()["fields"]["allow_other"], ["allow_other_kind"])
+
+    def test_in_form_and_allow_other_roundtrip_and_copy(self):
+        question = Question.objects.create(
+            event=self.event, label_de="Essen?", kind="choice", options=["a", "b"]
+        )
+        resp = self.as_user(self.member).patch(
+            self.url(suffix=f"questions/{question.pk}/"),
+            {"allow_other": True, "in_form": False}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual((resp.json()["allow_other"], resp.json()["in_form"]), (True, False))
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        q = Event.objects.get(pk=resp.json()["id"]).questions.get()
+        self.assertEqual((q.allow_other, q.in_form), (True, False))
+
+
 class CopyTests(EventSetup):
     def test_copy_event_copies_hint_and_options_en(self):
         Question.objects.create(
@@ -908,6 +934,34 @@ class LockedAndCancelledTests(EventSetup):
 
 
 class DeleteServiceTests(EventSetup):
+    def _inquire(self):
+        from registrations.inquiries import send_inquiry
+
+        question = Question.objects.create(
+            event=self.event, label_de="Essen?", kind="text", in_form=False
+        )
+        add_registration(self.event, self.quota, "confirmed")
+        send_inquiry(
+            self.event, question, author=None, audience="statuses", statuses=["confirmed"]
+        )
+
+    def test_event_with_inquiry_can_be_deleted(self):
+        from registrations import services
+        from registrations.models import Inquiry
+
+        self._inquire()
+        services.delete_event(self.event, actor=self.hoi_admin, confirm_title="Sommerfest")
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+        self.assertFalse(Inquiry.objects.exists())
+
+    def test_api_delete_event_with_inquiry(self):
+        self._inquire()
+        resp = self.as_user(self.hoi_admin).delete(
+            self.url(), {"confirm_title": "Sommerfest"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 204, resp.content)
+        self.assertFalse(Event.objects.filter(pk=self.event.pk).exists())
+
     def test_confirmation_is_checked_inside_the_service(self):
         from registrations import services
 

@@ -38,10 +38,19 @@ describe("errorText", () => {
       "invitation_used", "unverified", "no_seat", "not_pending", "not_waitlisted", "event_started",
       "not_cancellable", "invalid_note", "network", "method_not_allowed", "throttled",
       "code_unknown", "code_expired", "code_used_up", "code_email_mismatch", "slug_conflict",
-      "already_member", "already_invited", "no_recipients",
+      "already_member", "already_invited", "no_recipients", "question_has_inquiries",
     ]) {
       expect(ERROR_TEXTS[code], code).toBeDefined();
     }
+  });
+
+  it("explains the follow-up question codes without the raw code", () => {
+    for (const code of ["no_recipients", "event_started", "question_has_inquiries"]) {
+      expect(errorText(code, tDe), code).not.toContain(code);
+      expect(errorText(code, tEn), code).not.toContain(code);
+    }
+    expect(errorText("question_has_inquiries", tDe)).toContain("Nachfrage");
+    expect(fieldError({ allow_other: ["allow_other_kind"] }, "allow_other", tDe)).toContain("Einfach- oder Mehrfachauswahl");
   });
 
   it("explains the organizer member codes in English", () => {

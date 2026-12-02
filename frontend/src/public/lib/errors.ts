@@ -20,6 +20,7 @@ export const TEXTS: Record<string, string> = {
   not_verifiable: "This registration can no longer be verified.",
   not_cancellable: "This registration can no longer be cancelled.",
   not_confirmable: "Your attendance could not be saved. Please reload the page.",
+  not_answerable: "This question can no longer be answered.",
   not_pending: "This registration is no longer waiting for a decision.",
   not_found: "We could not find this page or registration.",
   invalid_json: "The request could not be processed. Please try again.",

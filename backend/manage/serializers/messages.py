@@ -13,6 +13,33 @@ from registrations.models import Message
 AUDIENCES = (Message.Audience.STATUSES, Message.Audience.SELECTED)
 
 
+def audience_errors(attrs):
+    """Field errors for ``statuses``/``ids`` depending on ``audience`` (shared with inquiries)."""
+    errors = {}
+    if attrs["audience"] == Message.Audience.STATUSES:
+        statuses = attrs.get("statuses")
+        if (
+            not isinstance(statuses, list)
+            or not statuses
+            or not all(s in MESSAGE_STATUSES for s in statuses)
+        ):
+            errors["statuses"] = ["invalid"]
+    else:
+        ids = attrs.get("ids")
+        if (
+            not isinstance(ids, list)
+            or not 1 <= len(ids) <= BULK_MAX
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
+        ):
+            errors["ids"] = ["invalid"]
+    return errors
+
+
+def dedupe_statuses(attrs):
+    if attrs["audience"] == Message.Audience.STATUSES:
+        attrs["statuses"] = list(dict.fromkeys(attrs["statuses"]))
+
+
 class MessageInputSerializer(TranslatedColumnsMixin, serializers.Serializer):
     TRANSLATED = {"subject": 200, "body": 5000}
     audience = serializers.CharField()
@@ -43,29 +70,12 @@ class MessageInputSerializer(TranslatedColumnsMixin, serializers.Serializer):
             errors["body_en"] = ["required"]
         elif attrs.get("body_en") and not attrs.get("subject_en"):
             errors["subject_en"] = ["required"]
-        audience = attrs["audience"]
-        if audience == Message.Audience.STATUSES:
-            statuses = attrs.get("statuses")
-            if (
-                not isinstance(statuses, list)
-                or not statuses
-                or not all(s in MESSAGE_STATUSES for s in statuses)
-            ):
-                errors["statuses"] = ["invalid"]
-        else:
-            ids = attrs.get("ids")
-            if (
-                not isinstance(ids, list)
-                or not 1 <= len(ids) <= BULK_MAX
-                or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
-            ):
-                errors["ids"] = ["invalid"]
-        if not errors and audience == Message.Audience.STATUSES:
-            attrs["statuses"] = list(dict.fromkeys(attrs["statuses"]))
+        errors.update(audience_errors(attrs))
         if errors:
             raise serializers.ValidationError(
                 {k: [serializers.ErrorDetail(c, code=c) for c in v] for k, v in errors.items()}
             )
+        dedupe_statuses(attrs)
         return attrs
 
     def texts(self):

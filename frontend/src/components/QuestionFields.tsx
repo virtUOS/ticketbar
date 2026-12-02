@@ -23,7 +23,7 @@ export const QUESTION_KINDS: Record<QuestionKind, string> = {
 
 /** Fields shown next to their inputs (pass to `<ErrorNote shownFields>`). */
 export const QUESTION_FORM_FIELDS = [
-  "label_de", "label_en", "hint_de", "hint_en", "kind", "options", "options_en", "required",
+  "label_de", "label_en", "hint_de", "hint_en", "kind", "options", "options_en", "required", "in_form", "allow_other",
 ];
 
 const labelClass = "text-sm font-medium text-slate-700 dark:text-slate-300";
@@ -61,10 +61,35 @@ export function QuestionFields({ value, onChange, fields, kindHint }: {
         <OptionsInput rows={value.options} onChange={(options) => set({ options })}
                       error={[fieldError(fields, "options", t), fieldError(fields, "options_en", t)].filter(Boolean).join(" ")} />
       )}
+      {hasOptions(value.kind) && (
+        <div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={value.allow_other} onChange={(e) => set({ allow_other: e.target.checked })} />
+            {t("Allow 'Other' with free text")}
+          </label>
+          {fieldError(fields, "allow_other", t) && (
+            <span role="alert" className={errorClass}>{fieldError(fields, "allow_other", t)}</span>
+          )}
+        </div>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={value.required} onChange={(e) => set({ required: e.target.checked })} />
         {t("Required")}
       </label>
+      <div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={value.in_form} onChange={(e) => set({ in_form: e.target.checked })} />
+          {t("Show in registration form")}
+        </label>
+        {!value.in_form && (
+          <span className="mt-1 block text-xs text-slate-500">
+            {t("Not asked at registration. You can send it later as a follow-up question.")}
+          </span>
+        )}
+        {fieldError(fields, "in_form", t) && (
+          <span role="alert" className={errorClass}>{fieldError(fields, "in_form", t)}</span>
+        )}
+      </div>
       <div>
         <TranslatableField label={t("Hint")} multiline rows={2} labelClassName={labelClass}
                            hint={t("Shown below the question in the registration form, e.g. why you ask and when the answer is deleted.")}

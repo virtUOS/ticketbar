@@ -233,8 +233,15 @@ export interface Question {
   options: string[];
   options_en: string[];
   required: boolean;
+  /** Asked in the registration form (false: only as a follow-up question). */
+  in_form: boolean;
+  /** Free text besides the options (kind choice/multi only). */
+  allow_other: boolean;
+  /** Event questions only: people who answered and who could have (`answer_base`). */
+  answered?: number;
+  answer_base?: number;
 }
-export type QuestionInput = Partial<Omit<Question, "id">>;
+export type QuestionInput = Partial<Omit<Question, "id" | "answered" | "answer_base">>;
 
 /** Reusable question of the instance (managed by sysadmins, applied to events as a copy). */
 export interface QuestionTemplate extends Question {
@@ -311,6 +318,9 @@ export type AcceptResult =
 export type RegistrationStatus = "pending" | "confirmed" | "waitlisted" | "rejected" | "cancelled";
 export type RegistrationAction = "accept" | "reject" | "cancel" | "offer" | "confirm_attendance";
 export type BulkAction = "accept" | "reject" | "cancel";
+
+/** Result of sending one question as a follow-up to the selected people. */
+export interface BulkInquiryResult { sent: number; skipped: number }
 
 export interface RegistrationListEntry {
   id: number;
@@ -407,6 +417,24 @@ export interface MessageInput {
   body_de: string;
   subject_en?: string;
   body_en?: string;
+  audience: MessageAudience;
+  statuses?: MessageStatus[];
+  ids?: number[];
+}
+
+// --- Follow-up questions ("Nachfragen") -------------------------------------------------
+
+export interface InquiryEntry {
+  id: number;
+  created_at: string;
+  author_name: string;
+  audience: MessageAudience;
+  statuses: MessageStatus[];
+  recipient_count: number;
+  sent_count: number;
+}
+
+export interface InquiryInput {
   audience: MessageAudience;
   statuses?: MessageStatus[];
   ids?: number[];

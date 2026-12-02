@@ -7,7 +7,7 @@
 import { getRegistration } from "../api";
 import { formatDateTime } from "./format";
 import type { Lang, TFn, Vars } from "../i18n";
-import type { AnswerValue } from "./form";
+import type { AnswerValue, Question } from "./form";
 
 export type RegistrationMessage = { id: number; subject: string; body: string; created_at: string };
 
@@ -25,6 +25,9 @@ export type MyRegistration = {
   companion_names: string;
   /** With labels, in question order. */
   answers: { question_id: number; label: string; value: AnswerValue }[];
+  /** Questions visible to this person, in order. */
+  questions: Question[];
+  can_answer: boolean;
   language: string;
   /** In the registration's language, newest first. */
   messages: RegistrationMessage[];

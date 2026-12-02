@@ -8,20 +8,22 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download } from "lucide-react";
 import { ApiError } from "../../api/client";
-import { bulkRegistrations, exportRegistrations, listRegistrations } from "../../api/manage";
-import type { AttendanceFilter, BulkAction, RegistrationFilter, RegistrationStatus } from "../../api/types";
+import { bulkInquiry, bulkRegistrations, exportRegistrations, listQuestions, listRegistrations } from "../../api/manage";
+import type { AttendanceFilter, BulkAction, BulkInquiryResult, RegistrationFilter, RegistrationStatus } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { SentNote, MessageForm, type SentResult } from "./EventMessages";
 import { ResultList } from "../../components/ResultList";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, EmptyState, ErrorNote, Field, PageIntro, Select, Table, TextInput } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
+import { canSendInquiry, inquiryErrorMessage } from "../../lib/inquiries";
 import {
   REGISTRATION_STATUSES, bulkResultRows, exportFilename, filterFromQuery, queryFromFilter, waitlistPlace, type ResultRow,
 } from "../../lib/participants";
 import { saveBlob } from "../../lib/saveFile";
 import { attendanceLabel } from "../../lib/attendance";
 import { statusLabel } from "../../lib/status";
+import { localized } from "../../lib/i18nFields";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
 
@@ -46,6 +48,9 @@ export function EventParticipants() {
   const [actionError, setActionError] = useState<unknown>(null);
   const [composing, setComposing] = useState(false);
   const [sent, setSent] = useState<SentResult | null>(null);
+  const [inquiring, setInquiring] = useState(false);
+  const [inquirySent, setInquirySent] = useState<BulkInquiryResult | null>(null);
+  const [inquiryQuestion, setInquiryQuestion] = useState("");
   const [results, setResults] = useState<{ title: string; rows: ResultRow[] } | null>(null);
 
   const setFilter = (patch: RegistrationFilter, replace = false) => {
@@ -134,6 +139,38 @@ export function EventParticipants() {
     }
   }
 
+  const canInquire = canSendInquiry(event, readOnly);
+  const { data: questions } = useApi(
+    () => (canInquire ? listQuestions(event.id).catch(() => []) : Promise.resolve([])),
+    [event.id, canInquire],
+  );
+
+  async function sendFollowUp() {
+    const ids = [...selected];
+    const question = (questions ?? []).find((q) => String(q.id) === inquiryQuestion);
+    if (!ids.length || !question) return;
+    const ok = await confirm({
+      title: t("Send the question \"{{label}}\" as a follow-up?", { label: localized(question.label_de, question.label_en, i18n.language) }),
+      body: t("The question goes by e-mail to up to {{count}} selected people who have not answered it yet and cannot be withdrawn.", { count: ids.length }),
+      confirmLabel: t("Send"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const result = await bulkInquiry(event.id, question.id, ids);
+      setInquirySent(result);
+      setActionError(null);
+      setInquiring(false);
+      setSelected(new Set());
+      reload();
+    } catch (err) {
+      setActionError(inquiryErrorMessage(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function exportAs(format: "csv" | "xlsx") {
     setBusy(true);
     try {
@@ -203,11 +240,36 @@ export function EventParticipants() {
       </div>
       <ErrorNote error={showError ?? actionError} />
       {sent && <SentNote result={sent} />}
+      {inquirySent && (
+        <SentNote result={{ message: { recipient_count: inquirySent.sent }, skipped: inquirySent.skipped }}
+                  skippedText={(count) => t("{{count}} people were skipped (already answered, cancelled or e-mail not confirmed).", { count })} />
+      )}
       {composing && (
         <Card>
           <MessageForm eventId={event.id} target={{ kind: "selected", ids: [...selected] }}
                        onCancel={() => setComposing(false)}
                        onSent={(result) => { setSent(result); setComposing(false); }} />
+        </Card>
+      )}
+      {inquiring && (
+        <Card>
+          <form className="flex flex-wrap items-end gap-3"
+                onSubmit={(e) => { e.preventDefault(); void sendFollowUp(); }}>
+            <div className="min-w-[16rem] flex-1">
+              <Field label={t("Question")} singleLine hint={t("People who already answered will not receive a mail.")}>
+                <Select value={inquiryQuestion} onChange={(e) => setInquiryQuestion(e.target.value)}>
+                  <option value="">{t("Choose a question")}</option>
+                  {(questions ?? []).map((q) => (
+                    <option key={q.id} value={q.id}>{localized(q.label_de, q.label_en, i18n.language)}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Button onClick={() => setInquiring(false)} disabled={busy}>{t("Cancel")}</Button>
+            <Button type="submit" variant="primary" disabled={busy || !inquiryQuestion}>
+              {t("Send to {{count}} people", { count: selected.size })}
+            </Button>
+          </form>
         </Card>
       )}
       {results && <ResultList title={results.title} rows={results.rows} onClose={() => setResults(null)} />}
@@ -220,9 +282,14 @@ export function EventParticipants() {
               {t(BULK_LABELS[a])}
             </Button>
           ))}
-          <Button variant="secondary" disabled={busy || composing} onClick={() => { setSent(null); setComposing(true); }}>
+          <Button variant="secondary" disabled={busy || composing} onClick={() => { setSent(null); setInquirySent(null); setComposing(true); }}>
             {t("Message to selected")}
           </Button>
+          {canInquire && (questions ?? []).length > 0 && (
+            <Button variant="secondary" disabled={busy || inquiring} onClick={() => { setSent(null); setInquirySent(null); setInquiring(true); }}>
+              {t("Send follow-up question")}
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => setSelected(new Set())}>{t("Clear selection")}</Button>
         </div>
       )}
