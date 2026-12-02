@@ -903,3 +903,179 @@ class ThrottleTests(TestCase):
             self.assertNotIn("10.1.2.3", key)
             self.assertIn(digest, key)
             self.assertIn(throttle.scope, key)
+
+
+class AnswerApiTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.r = reg(self.ev)
+        self.opt = Question.objects.create(
+            event=self.ev, label="Diet", kind="choice", options=["a", "b"]
+        )
+        self.req = Question.objects.create(
+            event=self.ev, label="Name tag", kind="text", required=True
+        )
+        self.req_answer = {str(self.req.id): "x"}
+        Registration.objects.filter(pk=self.r.pk).update(answers=self.req_answer)
+
+    def post(self, qid, value, r=None):
+        r = r or self.r
+        return self.client.post(
+            f"/api/public/registrations/{r.token}/answers/",
+            {"question_id": qid, "value": value},
+            format="json",
+        )
+
+    def answers(self):
+        return Registration.objects.get(pk=self.r.pk).answers
+
+    def test_save_overwrite_and_clear(self):
+        from mailing.models import SentMail
+        from registrations.models import TimelineEntry
+
+        resp = self.post(self.opt.id, "a")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.answers()[str(self.opt.id)], "a")
+        q = next(x for x in resp.json()["questions"] if x["id"] == self.opt.id)
+        self.assertEqual(q["answer"], "a")
+        self.assertEqual(
+            TimelineEntry.objects.filter(kind=TimelineEntry.Kind.ANSWERED).count(), 1
+        )
+        self.post(self.opt.id, "b")
+        self.assertEqual(self.answers()[str(self.opt.id)], "b")
+        self.assertEqual(self.post(self.opt.id, None).status_code, 200)
+        self.assertNotIn(str(self.opt.id), self.answers())
+        self.assertEqual(SentMail.objects.count(), 0)
+
+    def test_null_on_required_question_400(self):
+        resp = self.post(self.req.id, None)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {"code": "invalid_answers"})
+        self.assertEqual(self.answers(), self.req_answer)
+
+    def test_invalid_values_400(self):
+        other_ev = make_event(slug="andere")
+        foreign = Question.objects.create(event=other_ev, label="F", kind="text")
+        multi = Question.objects.create(
+            event=self.ev, label="M", kind="multi", options=["x", "y"], allow_other=True
+        )
+        cases = [
+            (foreign.id, "x"),
+            (999999, "x"),
+            (self.opt.id, "zzz"),
+            (self.opt.id, ""),
+            (self.opt.id, "   "),
+            (self.opt.id, 5),
+            (self.req.id, ""),
+            (self.req.id, "  "),
+            (multi.id, []),
+            (multi.id, ["A-frei", "B-frei"]),
+            (multi.id, ["x", "x"]),
+            (multi.id, ["Nuss", "Nuss "]),
+            ("abc", "x"),
+            (True, "x"),
+            (1.5, "x"),
+            ([1], "x"),
+            (2**40, "x"),
+            (-1, "x"),
+        ]
+        for qid, value in cases:
+            with self.subTest(qid=qid, value=value):
+                resp = self.post(qid, value)
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(resp.json(), {"code": "invalid_answers"})
+        self.assertEqual(self.answers(), self.req_answer)
+
+    def test_malformed_bodies_400(self):
+        url = f"/api/public/registrations/{self.r.token}/answers/"
+        for body in ({}, {"question_id": self.opt.id}, {"value": "a"}, [], "x", [1, 2]):
+            with self.subTest(body=body):
+                resp = self.client.post(url, body, format="json")
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(resp.json(), {"code": "invalid_answers"})
+        resp = self.client.post(url, "{nope", content_type="application/json")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_other_text_stored_stripped_and_multi_other_once(self):
+        multi = Question.objects.create(
+            event=self.ev, label="M", kind="multi", options=["x", "y"], allow_other=True
+        )
+        self.assertEqual(self.post(multi.id, ["x", "  Nüsse "]).status_code, 200)
+        self.assertEqual(self.answers()[str(multi.id)], ["x", "Nüsse"])
+
+    def test_cancelled_409(self):
+        cancel(self.r)
+        resp = self.post(self.opt.id, "a")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "not_answerable"})
+
+    def test_after_start_409(self):
+        Event.objects.filter(pk=self.ev.pk).update(
+            starts_at=now() - timedelta(hours=1), ends_at=now() + timedelta(hours=1)
+        )
+        resp = self.post(self.opt.id, "a")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "not_answerable"})
+        self.assertFalse(self.client.get(f"/api/public/registrations/{self.r.token}/").json()["can_answer"])
+
+    def test_hidden_question_only_answerable_when_asked(self):
+        from registrations.inquiries import send_inquiry
+
+        hidden = Question.objects.create(
+            event=self.ev, label="H", kind="text", in_form=False
+        )
+        verify(self.r)
+        resp = self.post(hidden.id, "x")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "not_answerable"})
+        send_inquiry(self.ev, hidden, author=None, audience="selected", ids=[self.r.pk])
+        resp = self.post(hidden.id, "x")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.answers()[str(hidden.id)], "x")
+
+    def test_unknown_token_404(self):
+        resp = self.client.post(
+            "/api/public/registrations/unknown/answers/",
+            {"question_id": 1, "value": "a"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 404)
+
+    def test_get_with_inquiry_params_changes_nothing(self):
+        from registrations.models import TimelineEntry
+
+        before = self.answers()
+        n = TimelineEntry.objects.count()
+        resp = self.client.get(
+            f"/api/public/registrations/{self.r.token}/?q={self.opt.id}&a=0"
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.answers(), before)
+        self.assertEqual(TimelineEntry.objects.count(), n)
+
+    def test_questions_open_flag(self):
+        from registrations.inquiries import send_inquiry
+
+        hidden = Question.objects.create(
+            event=self.ev, label="H", kind="text", in_form=False
+        )
+        verify(self.r)
+        data = self.client.get(f"/api/public/registrations/{self.r.token}/").json()
+        self.assertEqual([q["id"] for q in data["questions"]], [self.opt.id, self.req.id])
+        self.assertTrue(data["can_answer"])
+        send_inquiry(self.ev, hidden, author=None, audience="selected", ids=[self.r.pk])
+        data = self.client.get(f"/api/public/registrations/{self.r.token}/").json()
+        qs = {q["id"]: q for q in data["questions"]}
+        self.assertEqual(list(qs), [self.opt.id, self.req.id, hidden.id])
+        self.assertTrue(qs[hidden.id]["open"])
+        self.assertFalse(qs[self.opt.id]["open"])
+        self.assertEqual(
+            set(qs[hidden.id]),
+            {"id", "label", "kind", "options", "option_labels", "hint", "required",
+             "allow_other", "answer", "open"},
+        )
+        self.post(hidden.id, "ok")
+        data = self.client.get(f"/api/public/registrations/{self.r.token}/").json()
+        qs = {q["id"]: q for q in data["questions"]}
+        self.assertFalse(qs[hidden.id]["open"])
+        self.assertEqual(qs[hidden.id]["answer"], "ok")

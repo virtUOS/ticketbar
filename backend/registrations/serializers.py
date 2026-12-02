@@ -15,6 +15,7 @@ from events.schedule import event_day_bounds
 from mailing.calendar_links import links_for
 from registrations.engine.allocation import is_open
 from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
+from registrations.inquiries import asked_question_ids
 from registrations.messages import visible_messages
 from registrations.models import Registration
 from registrations.queries import waitlist_position
@@ -39,6 +40,13 @@ class RegistrationInputSerializer(serializers.Serializer):
     )
     # Honeypot: real users never see or fill it.
     website = serializers.CharField(allow_blank=True, required=False, default="")
+
+
+class AnswerInputSerializer(serializers.Serializer):
+    """Body of the answer endpoint; the value's content is checked by the service."""
+
+    question_id = serializers.IntegerField(min_value=1, max_value=2**31 - 1)
+    value = serializers.JSONField(allow_null=True)
 
 
 def quota_state(state, now):
@@ -198,6 +206,29 @@ def _labeled_answers(registration):
     ]
 
 
+def _my_questions(registration):
+    """Questions visible to this person (in the form or asked), in question order."""
+    asked = asked_question_ids(registration)
+    answers = registration.answers or {}
+    lang = _active_language()
+    return [
+        {
+            "id": q.id,
+            "label": q.label,
+            "kind": q.kind,
+            "options": q.options,
+            "option_labels": q.option_labels(lang),
+            "hint": q.hint or "",
+            "required": q.required,
+            "allow_other": q.allow_other,
+            "answer": answers.get(str(q.id)),
+            "open": q.id in asked and str(q.id) not in answers,
+        }
+        for q in registration.event.questions.all()
+        if q.in_form or q.id in asked
+    ]
+
+
 def _messages(registration, dt):
     """Visible messages in the registration's language, newest first (no author)."""
     out = []
@@ -234,6 +265,8 @@ def my_registration(registration, now=None):
             waitlist_position(registration) if status == WAITLISTED else None
         ),
         "can_cancel": status in ACTIVE and now < event.starts_at,
+        "can_answer": status in ACTIVE and now < event.starts_at,
+        "questions": _my_questions(registration),
         "attendance": {
             "due_at": _iso(registration.attendance_due_at),
             "confirmed_at": _iso(registration.attendance_confirmed_at),

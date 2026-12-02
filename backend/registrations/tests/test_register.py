@@ -299,6 +299,18 @@ class RegisterTests(TestCase):
                 reg(self.ev, email=f"p{i}@x.de", answers={str(c.id): bad})
         reg(self.ev, email="q@x.de", answers={str(c.id): "x" * 200})
 
+    def test_other_text_is_stored_stripped(self):
+        c = self._q("choice", options=["a", "b"])
+        m = self._q("multi", options=["Vegan", "Halal"])
+        Question.objects.filter(pk__in=[c.pk, m.pk]).update(allow_other=True)
+        r = reg(
+            self.ev,
+            answers={str(c.id): "  Laktosefrei \n", str(m.id): ["Vegan", " Nüsse "]},
+        )
+        self.assertEqual(
+            r.answers, {str(c.id): "Laktosefrei", str(m.id): ["Vegan", "Nüsse"]}
+        )
+
     def test_allow_other_multi_at_most_one_other(self):
         m = self._q("multi", options=["Vegan", "Halal"])
         Question.objects.filter(pk=m.pk).update(allow_other=True)

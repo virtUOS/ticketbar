@@ -130,6 +130,23 @@ def _valid_answer(question, value):
     return False
 
 
+def _strip_others(question, value):
+    """Store free "other" texts stripped; option values stay exactly as they are."""
+    if isinstance(value, str):
+        return value if value in question.options else value.strip()
+    if isinstance(value, list):
+        return [v if v in question.options else v.strip() for v in value]
+    return value
+
+
+def _clean_value(question, value):
+    """Stripped value of an already validated answer; None if stripping breaks it."""
+    cleaned = _strip_others(question, value)
+    if isinstance(cleaned, list) and len(set(cleaned)) != len(cleaned):
+        return None
+    return cleaned
+
+
 def validate_answers(event, answers):
     """Check answers against the event's questions; return a clean dict."""
     if not isinstance(answers, dict):
@@ -145,6 +162,9 @@ def validate_answers(event, answers):
                 raise RegistrationError("invalid_answers")
             continue
         if not _valid_answer(question, value):
+            raise RegistrationError("invalid_answers")
+        value = _clean_value(question, value)
+        if value is None:
             raise RegistrationError("invalid_answers")
         clean[key] = value
     return clean
@@ -443,6 +463,54 @@ def cancel(registration, *, by_participant=True, actor=None, now=None):
         _return_personal_code(registration, data)
         _set_status(registration, CANCELLED, now, kind, data, actor)
         _promote_locked(event, now)
+    return registration
+
+
+def answer_question(registration, question_id, value, *, now=None):
+    """Store (or, with ``value is None``, remove) one answer of an active registration.
+
+    Checks in order: the question belongs to the event (``invalid_answers``);
+    the registration is active, the event not started and the question visible
+    to this person, i.e. in the form or asked by inquiry (``not_answerable``);
+    the value itself (``invalid_answers``; empty text or list is never valid).
+    """
+    from registrations.inquiries import asked_question_ids
+
+    now = now or timezone.now()
+    with transaction.atomic():
+        event = _lock_event(registration.event_id)
+        registration = _lock_registration(registration.pk)
+        if isinstance(question_id, bool) or not isinstance(question_id, int):
+            raise RegistrationError("invalid_answers")
+        question = next((q for q in event.questions.all() if q.id == question_id), None)
+        if question is None:
+            raise RegistrationError("invalid_answers")
+        if (
+            registration.status not in ACTIVE
+            or now >= event.starts_at
+            or not (question.in_form or question.id in asked_question_ids(registration))
+        ):
+            raise RegistrationError("not_answerable")
+        answers = dict(registration.answers or {})
+        key = str(question.id)
+        if value is None:
+            if question.required:
+                raise RegistrationError("invalid_answers")
+            answers.pop(key, None)
+        else:
+            if isinstance(value, list) and not value:
+                raise RegistrationError("invalid_answers")
+            if isinstance(value, str) and not value.strip():
+                raise RegistrationError("invalid_answers")
+            if not _valid_answer(question, value):
+                raise RegistrationError("invalid_answers")
+            value = _clean_value(question, value)
+            if value is None:
+                raise RegistrationError("invalid_answers")
+            answers[key] = value
+        registration.answers = answers
+        registration.save(update_fields=["answers"])
+        _add_timeline(registration, Kind.ANSWERED, {"question_id": question.id}, now)
     return registration
 
 
