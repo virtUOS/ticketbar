@@ -1,6 +1,6 @@
 # Local development stack. Host ports are shifted against the other -bar
 # tools so several projects can run side by side:
-#   PostgreSQL 5440, Keycloak 8088, Backend 8009, Frontend 5181.
+#   PostgreSQL 5440, Keycloak 8088, Backend 8009, Frontend 5181, Mailpit 8025.
 services:
   db:
     image: postgres:16-alpine
@@ -50,8 +50,10 @@ services:
       # Members of this IdP group are granted Django admin on login.
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-ticketbar-admins}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5181}
-      # Mails go to the container log (docker compose logs backend), not to SMTP.
-      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      # Mails are caught by Mailpit (http://localhost:8025), nothing leaves the machine.
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
+      EMAIL_PORT: ${EMAIL_PORT:-1025}
       # virtiofs (colima) swallows inotify events — poll for code changes.
       WATCHFILES_FORCE_POLLING: "true"
       OIDC_LOGIN_REDIRECT_URL: ${OIDC_LOGIN_REDIRECT_URL:-http://localhost:5181/}
@@ -74,6 +76,15 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_started
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: ticketbar_mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0.7

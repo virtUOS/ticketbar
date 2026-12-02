@@ -20,6 +20,7 @@ docker compose exec frontend npm run check:bundle     # Budget des öffentlichen
 scripts/check-caddy-headers.sh                         # Caddy-Header: nur /embed einbettbar (Host, braucht docker)
 docker compose exec backend python manage.py tick       # Hintergrundlauf (Prod: Host-Cron alle 5 Min.)
 docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJANGO_DEBUG=1, idempotent)
+docker compose exec backend python manage.py mail_samples  # Mustermails aller Arten nach Mailpit (nur DEBUG)
 ```
 
 ## Workflow
@@ -46,7 +47,7 @@ docker compose exec backend python manage.py seed_demo  # Demo-Daten (nur mit DJ
 
 - Anmeldung zu kostenlosen Veranstaltungen; erst für das House of Innovation (HOI), später für KM.
 - Spec: `docs/superpowers/specs/2026-11-24-ticketbar-design.md`; Pläne in `docs/superpowers/plans/`.
-- Ports (Entwicklung): Frontend 5181, Backend 8009, Keycloak 8088, Postgres 5440.
+- Ports (Entwicklung): Frontend 5181, Backend 8009, Keycloak 8088, Postgres 5440, Mailpit 8025 (Mails ansehen).
 - Apps: `organizers` (Mitglieder, Einladungen, Gruppenfreigaben), `venues` (Orte), `events` (Veranstaltung,
   Kontingente, Fragen, Team, Einladungscodes), `registrations` (Anmeldung, Verlauf, Services;
   reiner Platzvergabe-Kern in `registrations/engine/`, ohne Django-Import), `mailing` (idempotente

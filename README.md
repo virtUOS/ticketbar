@@ -9,7 +9,7 @@ optionale KI-/Übersetzungs-Integrationen).
 ## Entwicklung
 
 ```bash
-docker compose up -d        # Postgres 5440, Keycloak 8088, Backend 8009, Frontend 5181
+docker compose up -d        # Postgres 5440, Keycloak 8088, Backend 8009, Frontend 5181, Mailpit 8025
 docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py test
 ```
@@ -19,9 +19,24 @@ docker compose exec backend python manage.py test
 - Keycloak-Admin: http://localhost:8088 (`admin`/`admin`).
 - Django-Admin: http://localhost:8009/admin/ (Break-glass-Konto
   per `docker compose exec backend python manage.py createsuperuser`).
-- Mails werden in der Entwicklung nicht versendet, sondern ins Log des Backends
-  geschrieben (`EMAIL_BACKEND` ist auf das Console-Backend gesetzt):
-  `docker compose logs -f backend`.
+- Mails werden in der Entwicklung nicht versendet, sondern von Mailpit
+  aufgefangen: http://localhost:8025 (siehe „Mails ansehen“).
+
+### Mails ansehen
+
+Alle Mails, die das Backend in der Entwicklung verschickt (Anmeldung, Einladungen,
+Mitteilungen …), landen in Mailpit unter http://localhost:8025 – Text- und
+HTML-Ansicht, Quelltext und Anhänge.
+
+```bash
+docker compose exec backend python manage.py mail_samples   # Mustermails aller Arten
+```
+
+`mail_samples` verschickt 18 Mustermails mit festen Beispieldaten (Betreff mit
+Präfix `[Muster]`) und läuft nur mit `DEBUG`; Optionen `--to ADRESSE` und
+`--lang de|en`. Über „Download .eml“ in Mailpit lässt sich eine Mail
+herunterladen und in Outlook, Apple Mail oder Thunderbird öffnen, um die
+Darstellung im echten Mailprogramm zu prüfen.
 
 ## Rollen
 
