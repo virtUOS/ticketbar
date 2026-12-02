@@ -130,8 +130,8 @@ def _valid_answer(question, value):
     return False
 
 
-def _strip_others(question, value):
-    """Store free "other" texts stripped; option values stay exactly as they are."""
+def _trim_answer(question, value):
+    """Trim free texts (plain text answers and "other" values); options stay as they are."""
     if isinstance(value, str):
         return value if value in question.options else value.strip()
     if isinstance(value, list):
@@ -141,7 +141,7 @@ def _strip_others(question, value):
 
 def _clean_value(question, value):
     """Stripped value of an already validated answer; None if stripping breaks it."""
-    cleaned = _strip_others(question, value)
+    cleaned = _trim_answer(question, value)
     if isinstance(cleaned, list) and len(set(cleaned)) != len(cleaned):
         return None
     return cleaned
@@ -166,6 +166,8 @@ def validate_answers(event, answers):
         value = _clean_value(question, value)
         if value is None:
             raise RegistrationError("invalid_answers")
+        if value == "":
+            continue  # optional text left blank: not answered, key absent
         clean[key] = value
     return clean
 

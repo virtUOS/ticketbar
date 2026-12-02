@@ -933,7 +933,8 @@ class AnswerApiTests(ApiTestCase):
         from mailing.models import SentMail
         from registrations.models import TimelineEntry
 
-        resp = self.post(self.opt.id, "a")
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.post(self.opt.id, "a")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(self.answers()[str(self.opt.id)], "a")
         q = next(x for x in resp.json()["questions"] if x["id"] == self.opt.id)
@@ -941,9 +942,11 @@ class AnswerApiTests(ApiTestCase):
         self.assertEqual(
             TimelineEntry.objects.filter(kind=TimelineEntry.Kind.ANSWERED).count(), 1
         )
-        self.post(self.opt.id, "b")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.post(self.opt.id, "b")
         self.assertEqual(self.answers()[str(self.opt.id)], "b")
-        self.assertEqual(self.post(self.opt.id, None).status_code, 200)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.post(self.opt.id, None).status_code, 200)
         self.assertNotIn(str(self.opt.id), self.answers())
         self.assertEqual(SentMail.objects.count(), 0)
 
@@ -959,7 +962,14 @@ class AnswerApiTests(ApiTestCase):
         multi = Question.objects.create(
             event=self.ev, label="M", kind="multi", options=["x", "y"], allow_other=True
         )
+        opt_text = Question.objects.create(event=self.ev, label="T", kind="text")
+        other_choice = Question.objects.create(
+            event=self.ev, label="C", kind="choice", options=["a"], allow_other=True
+        )
         cases = [
+            (opt_text.id, ""),
+            (opt_text.id, "  "),
+            (other_choice.id, "  "),
             (foreign.id, "x"),
             (999999, "x"),
             (self.opt.id, "zzz"),

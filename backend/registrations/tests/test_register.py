@@ -311,6 +311,12 @@ class RegisterTests(TestCase):
             r.answers, {str(c.id): "Laktosefrei", str(m.id): ["Vegan", "Nüsse"]}
         )
 
+    def test_blank_optional_text_is_omitted_and_text_trimmed(self):
+        t = self._q("text")
+        u = self._q("text")
+        r = reg(self.ev, answers={str(t.id): "   ", str(u.id): "  hi "})
+        self.assertEqual(r.answers, {str(u.id): "hi"})
+
     def test_allow_other_multi_at_most_one_other(self):
         m = self._q("multi", options=["Vegan", "Halal"])
         Question.objects.filter(pk=m.pk).update(allow_other=True)
