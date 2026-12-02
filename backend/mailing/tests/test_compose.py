@@ -2,6 +2,7 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -9,10 +10,13 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.utils import formats, timezone, translation
 
-from events.models import Question
+import mailing
+from events.models import InviteCode, Question, TeamInvitation
 from events.testing import make_event
 from mailing import notify
-from mailing.compose import PARTICIPANT_TEMPLATES, calendar_section, participant_mail
+from mailing.compose import PARTICIPANT_TEMPLATES, calendar_section, format_dates, participant_mail
+from mailing.invitations import invitation_url, send_invitation, send_organizer_invitation
+from mailing.invite_codes import send_invite_code
 from mailing.render import render_html
 from mailing.tests.test_mailing import add_second_day, reg
 from registrations.inquiries import send_inquiry
@@ -301,3 +305,75 @@ class ComposeAttendanceMessageInquiryTests(TestCase):
         self.assertEqual(len(one.buttons), 3)
         self.assertEqual(len(many.buttons), 1)
         self.assertIn("individually", many.text)
+
+
+@override_settings(TICKETBAR_PUBLIC_BASE_URL=BASE)
+class InvitationMailTests(TestCase):
+    def test_team_invitation_html_button(self):
+        ev = make_event(title="Sommerfest")
+        inviter = get_user_model().objects.create(
+            username="mia", first_name="Mia", last_name="Meier", language="de"
+        )
+        inv = TeamInvitation.objects.create(
+            event=ev, email="n@x.de", invited_by=inviter,
+            expires_at=timezone.now() + timedelta(days=14),
+        )
+        send_invitation(inv, inviter)
+        (m,) = mail.outbox
+        url = invitation_url(inv)
+        html = html_of(m)
+        self.assertRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="%s"' % url)
+        self.assertIn("Einladung annehmen", html)
+        self.assertIn(url, m.body)
+        self.assertIn("Mia Meier", html)
+
+    def test_organizer_invitation_html_button(self):
+        from organizers.models import OrganizerInvitation
+
+        ev = make_event()
+        inviter = get_user_model().objects.create(username="mia", language="en")
+        inv = OrganizerInvitation.objects.create(
+            organizer=ev.organizer, email="n@x.de", role="member",
+            invited_by=inviter, expires_at=timezone.now() + timedelta(days=14),
+        )
+        send_organizer_invitation(inv, inviter)
+        (m,) = mail.outbox
+        html = html_of(m)
+        self.assertRegex(
+            html, r'<td bgcolor="#ad1034"[^>]*><a href="%s"' % invitation_url(inv)
+        )
+        self.assertIn("Accept invitation", html)
+        self.assertIn("Open the link and log in", m.body)
+
+    def test_invite_code_card_shows_code(self):
+        ev = make_event()
+        invite = InviteCode.objects.create(
+            quota=ev.quotas.get(), code="ABC123", email="g@x.de",
+            kind=InviteCode.Kind.PERSONAL,
+        )
+        send_invite_code(invite, None)
+        (m,) = mail.outbox
+        html = html_of(m)
+        self.assertIn("Ihr Einladungscode: ABC123", html)
+        self.assertIn("Ihr Einladungscode: ABC123", m.body)
+        self.assertRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="[^"]*code=ABC123')
+
+    def test_invite_code_multi_day_lists_all_days(self):
+        ev = make_event()
+        add_second_day(ev)
+        invite = InviteCode.objects.create(
+            quota=ev.quotas.get(), code="ABC123", email="g@x.de",
+            kind=InviteCode.Kind.PERSONAL,
+        )
+        send_invite_code(invite, None)
+        (m,) = mail.outbox
+        with translation.override("de"):
+            lines = format_dates(notify.mail_days(ev))
+        self.assertEqual(len(lines), 2)
+        for part in (m.body, html_of(m)):
+            for line in lines:
+                self.assertIn(line, part)
+
+    def test_no_txt_templates_left(self):
+        found = list(Path(mailing.__file__).parent.glob("templates/mailing/*.txt"))
+        self.assertEqual(found, [])

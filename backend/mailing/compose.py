@@ -117,6 +117,89 @@ def participant_footer(context):
     )
 
 
+def _brand_footer(first_line):
+    return Footer([first_line, "ticketBAR · Universität Osnabrück"])
+
+
+def _invitation_mail(intro, context):
+    """Shared shape of team and organizer invitations (no card, no participant)."""
+    text = (
+        _("Open the link and log in to accept the invitation.")
+        + " "
+        + _("The invitation is valid until %(expires)s.") % {"expires": context["expires"]}
+    )
+    return Mail(
+        [
+            Greeting(_("Hello,")),
+            Paragraph(intro),
+            Section(
+                _("Accept invitation"),
+                text,
+                [Button(_("Accept invitation"), context["url"], primary=True)],
+            ),
+            _brand_footer(
+                _("Questions? Simply reply to this mail to reach %(inviter)s.")
+                % {"inviter": context["inviter"]}
+            ),
+        ],
+        preheader=intro,
+    )
+
+
+def team_invitation_mail(context):
+    intro = _(
+        "%(inviter)s invites you to join the team of the event \"%(title)s\" "
+        "(%(organizer)s). As a team member you can manage the event and its "
+        "registrations in ticketBAR."
+    ) % {
+        "inviter": context["inviter"],
+        "title": context["title"],
+        "organizer": context["organizer"],
+    }
+    return _invitation_mail(intro, context)
+
+
+def organizer_invitation_mail(context):
+    intro = _(
+        "%(inviter)s invites you to join \"%(organizer)s\" in ticketBAR with the "
+        "level \"%(role)s\". As a member you can create events for %(organizer)s in "
+        "ticketBAR."
+    ) % {
+        "inviter": context["inviter"],
+        "organizer": context["organizer"],
+        "role": context["role"],
+    }
+    return _invitation_mail(intro, context)
+
+
+def invite_code_mail(context):
+    intro = _('you are invited to the event "%(title)s".') % {"title": context["title"]}
+    section = Section(
+        _("Register now"),
+        _("The code is valid until %(expires)s.") % {"expires": context["expires"]}
+        if context["expires"]
+        else "",
+        [Button(_("Register"), context["url"], primary=True)],
+    )
+    return Mail(
+        [
+            Greeting(_("Hello,")),
+            Paragraph(intro),
+            Ticket(
+                status=_("Invitation"),
+                tone="info",
+                title=context["title"],
+                dates=format_dates(context["days"]),
+                location=context.get("location", ""),
+                code=context["code"],
+            ),
+            section,
+            _brand_footer(_("Questions? Simply reply to this mail.")),
+        ],
+        preheader=intro,
+    )
+
+
 def _mail(
     context, intro, *sections, with_ticket=True, preheader=None, **ticket_kw
 ):

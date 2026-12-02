@@ -4,12 +4,12 @@
 """Invitation mails for event teams and organizers (in the inviter's
 language, reply goes to the inviter)."""
 from django.conf import settings
-from django.template.loader import render_to_string
 from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
-from mailing.render import _tidy
+from mailing.compose import organizer_invitation_mail, team_invitation_mail
+from mailing.render import render_both
 from mailing.send import send_once
 
 DEFAULT_LANGUAGE = "de"
@@ -45,13 +45,14 @@ def send_invitation(invitation, inviter):
                 timezone.localtime(invitation.expires_at), "DATE_FORMAT"
             ),
         }
-        body = _tidy(render_to_string("mailing/team_invitation.txt", context))
+        body, html = render_both(team_invitation_mail(context))
         subject = _("Team invitation: %(title)s") % {"title": event.title}
     return send_once(
         key,
         to=invitation.email,
         subject=subject,
         body=body,
+        html=html,
         reply_to=inviter.email or event.effective_contact_email(),
     )
 
@@ -81,12 +82,13 @@ def send_organizer_invitation(invitation, inviter):
                 timezone.localtime(invitation.expires_at), "DATE_FORMAT"
             ),
         }
-        body = _tidy(render_to_string("mailing/organizer_invitation.txt", context))
+        body, html = render_both(organizer_invitation_mail(context))
         subject = _("Invitation: %(organizer)s in ticketBAR") % {"organizer": organizer.name}
     return send_once(
         key,
         to=invitation.email,
         subject=subject,
         body=body,
+        html=html,
         reply_to=inviter.email or organizer.contact_email,
     )

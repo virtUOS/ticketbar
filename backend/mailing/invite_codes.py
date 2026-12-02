@@ -3,13 +3,13 @@
 
 """Invitation code mails (in the sender's language, reply goes to the event contact)."""
 from django.conf import settings
-from django.template.loader import render_to_string
 from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 
+from mailing.compose import invite_code_mail
 from mailing.invitations import _language
 from mailing.notify import mail_days
-from mailing.render import _tidy
+from mailing.render import render_both
 from mailing.send import send_once
 
 
@@ -39,12 +39,13 @@ def send_invite_code(invite, sender):
                 else ""
             ),
         }
-        body = _tidy(render_to_string("mailing/invite_code.txt", context))
+        body, html = render_both(invite_code_mail(context))
         subject = _("Your invitation: %(title)s") % {"title": event.title}
     return send_once(
         key,
         to=invite.email,
         subject=subject,
         body=body,
+        html=html,
         reply_to=event.effective_contact_email(),
     )

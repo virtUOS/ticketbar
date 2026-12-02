@@ -785,3 +785,23 @@ msgstr "Mitteilung des Teams"
 #: mailing/compose.py
 msgid "One click opens your registration with this answer selected. It is only saved when you press \"Submit\"."
 msgstr "Ein Klick öffnet Ihre Anmeldung mit dieser Antwort. Gespeichert wird erst mit „Absenden“."
+
+#: mailing/compose.py
+msgid "Open the link and log in to accept the invitation."
+msgstr "Öffnen Sie den Link und melden Sie sich an, um die Einladung anzunehmen."
+
+#: mailing/compose.py
+msgid "Accept invitation"
+msgstr "Einladung annehmen"
+
+#: mailing/compose.py
+msgid "Invitation"
+msgstr "Einladung"
+
+#: mailing/compose.py
+msgid "Register now"
+msgstr "Jetzt anmelden"
+
+#: mailing/compose.py
+msgid "Register"
+msgstr "Zur Anmeldung"
