@@ -23,6 +23,8 @@ const base: MyRegistration = {
   companions: 0,
   companion_names: "",
   answers: [],
+  questions: [],
+  can_answer: false,
   language: "de",
   messages: [],
   attendance: { due_at: null, confirmed_at: null, can_confirm: false },

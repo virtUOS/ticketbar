@@ -77,6 +77,12 @@ export const verify = <T = unknown>(token: string, lang: Lang) =>
   post(`/registrations/${enc(token)}/verify/?lang=${lang}`) as Promise<T>;
 export const cancel = <T = unknown>(token: string, lang: Lang) =>
   post(`/registrations/${enc(token)}/cancel/?lang=${lang}`) as Promise<T>;
+export const answer = <T = unknown>(
+  token: string,
+  lang: Lang,
+  questionId: number,
+  value: string | string[] | boolean | null,
+) => post(`/registrations/${enc(token)}/answers/?lang=${lang}`, { question_id: questionId, value }) as Promise<T>;
 export const attend = <T = unknown>(token: string, lang: Lang) =>
   post(`/registrations/${enc(token)}/attend/?lang=${lang}`) as Promise<T>;
 

@@ -15,6 +15,12 @@ export type Question = {
   option_labels: string[];
   hint: string;
   required: boolean;
+  /** Choice/multi only: offers a free-text "Other" entry. */
+  allow_other?: boolean;
+  /** My-registration only: the saved answer (null = none). */
+  answer?: AnswerValue;
+  /** My-registration only: sent as a follow-up and not yet answered. */
+  open?: boolean;
 };
 
 /** Display text of an option value; the value itself when there is no label. */

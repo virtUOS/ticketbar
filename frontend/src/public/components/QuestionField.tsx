@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../layout";
+import { joinOther, splitOther } from "../lib/answers";
 import { optionLabel, type AnswerValue, type Question } from "../lib/form";
 
 export const INPUT =
@@ -103,38 +104,8 @@ export function QuestionField({
     );
   }
 
-  if (question.kind === "choice") {
-    return (
-      <Group id={id} legend={question.label} required={question.required} hint={question.hint} error={error}>
-        {question.options.map((option) => (
-          <label key={option} className={choiceCls}>
-            <input type="radio" name={name} value={option} checked={value === option} onChange={() => onChange(option)} />
-            {optionLabel(question, option)}
-          </label>
-        ))}
-      </Group>
-    );
-  }
-
-  if (question.kind === "multi") {
-    const selected = Array.isArray(value) ? value : [];
-    return (
-      <Group id={id} legend={question.label} required={question.required} hint={question.hint} error={error}>
-        {question.options.map((option) => (
-          <label key={option} className={choiceCls}>
-            <input
-              type="checkbox"
-              value={option}
-              checked={selected.includes(option)}
-              onChange={(e) =>
-                onChange(e.target.checked ? [...selected, option] : selected.filter((o) => o !== option))
-              }
-            />
-            {optionLabel(question, option)}
-          </label>
-        ))}
-      </Group>
-    );
+  if (question.kind === "choice" || question.kind === "multi") {
+    return <OptionsField question={question} value={value} error={error} onChange={onChange} />;
   }
 
   return (
@@ -147,6 +118,101 @@ export function QuestionField({
         <input type="radio" name={name} checked={value === false} onChange={() => onChange(false)} />
         {t("No")}
       </label>
+    </Group>
+  );
+}
+
+/** Choice and multi: the listed options plus, with `allow_other`, a free-text "Other:" entry. */
+function OptionsField({
+  question,
+  value,
+  error,
+  onChange,
+}: {
+  question: Question;
+  value: AnswerValue;
+  error?: string;
+  onChange: (value: AnswerValue) => void;
+}) {
+  const t = useT();
+  const id = `q-${question.id}`;
+  const multi = question.kind === "multi";
+  const initial = splitOther(question, value);
+  // The free text lives here, so that it survives toggling "Other:" and typing a space.
+  const [otherOn, setOtherOn] = useState(initial.other !== "");
+  const [otherText, setOtherText] = useState(initial.other);
+  const selected = splitOther(question, value).selected;
+  const picked = Array.isArray(selected) ? selected : [];
+
+  const emit = (sel: string | string[], on: boolean, text: string) => onChange(joinOther(question, sel, on ? text : ""));
+
+  return (
+    <Group id={id} legend={question.label} required={question.required} hint={question.hint} error={error}>
+      {question.options.map((option) => (
+        <label key={option} className={choiceCls}>
+          {multi ? (
+            <input
+              type="checkbox"
+              value={option}
+              checked={picked.includes(option)}
+              onChange={(e) =>
+                emit(e.target.checked ? [...picked, option] : picked.filter((o) => o !== option), otherOn, otherText)
+              }
+            />
+          ) : (
+            <input
+              type="radio"
+              name={id}
+              value={option}
+              checked={!otherOn && selected === option}
+              onChange={() => {
+                setOtherOn(false);
+                emit(option, false, otherText);
+              }}
+            />
+          )}
+          {optionLabel(question, option)}
+        </label>
+      ))}
+      {question.allow_other && (
+        <div className={choiceCls}>
+          <label className={choiceCls}>
+            {multi ? (
+              <input
+                type="checkbox"
+                checked={otherOn}
+                onChange={(e) => {
+                  setOtherOn(e.target.checked);
+                  emit(selected, e.target.checked, otherText);
+                }}
+              />
+            ) : (
+              <input
+                type="radio"
+                name={id}
+                checked={otherOn}
+                onChange={() => {
+                  setOtherOn(true);
+                  emit("", true, otherText);
+                }}
+              />
+            )}
+            {t("Other:")}
+          </label>
+          <input
+            type="text"
+            value={otherText}
+            maxLength={200}
+            aria-label={t("Other:")}
+            onChange={(e) => {
+              setOtherText(e.target.value);
+              if (!otherOn) setOtherOn(true);
+              emit(selected, true, e.target.value);
+            }}
+            className="block rounded-md border border-slate-400 bg-white px-3 py-1 text-slate-900 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+      )}
     </Group>
   );
 }
