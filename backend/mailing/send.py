@@ -10,16 +10,20 @@ a tick racing ``send_once``) cannot send the same mail twice. Failures never
 propagate; they are recorded on the row for ``retry_pending``.
 """
 import logging
+from email import encoders
 from email.message import Message
+from email.mime.base import MIMEBase
+from email.mime.multipart import MIMEMultipart
 
 from django.conf import settings
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives
 from django.core.mail.message import SafeMIMEText
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from mailing.models import SentMail
+from mailing.render import LOGO_CID, LOGO_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +55,53 @@ def _attach(message, attachment):
     message.attach(part)
 
 
+class _MailMessage(EmailMultiAlternatives):
+    """Lets a ready-made MIME part (the multipart/related) act as alternative."""
+
+    def _create_mime_attachment(self, content, mimetype):
+        if isinstance(content, MIMEBase):
+            return content
+        return super()._create_mime_attachment(content, mimetype)
+
+
+def _html_part(html):
+    """multipart/related with the HTML and the inline logo, or None if unreadable."""
+    try:
+        with open(LOGO_PATH, "rb") as fh:
+            logo = fh.read()
+    except OSError as exc:
+        logger.warning(
+            "mail logo %s not readable, sending text only: %r", LOGO_PATH, exc
+        )
+        return None
+    related = MIMEMultipart("related")
+    related.attach(SafeMIMEText(html, "html", "utf-8"))
+    image = MIMEBase("image", "png")
+    image.set_payload(logo)
+    encoders.encode_base64(image)
+    image.add_header("Content-ID", f"<{LOGO_CID}>")
+    image.add_header("Content-Disposition", "inline", filename="ticketbar.png")
+    related.attach(image)
+    return related
+
+
+def build_message(*, to, subject, text, html, reply_to, attachments):
+    """Build the outgoing message: text, plus HTML with logo if ``html`` is given."""
+    message = _MailMessage(
+        subject=subject,
+        body=text,
+        from_email=settings.TICKETBAR_MAIL_FROM,
+        to=[to],
+        reply_to=[reply_to] if reply_to else None,
+    )
+    related = _html_part(html) if html else None
+    if related is not None:
+        message.attach_alternative(related, "multipart/related")
+    for attachment in attachments:
+        _attach(message, attachment)
+    return message
+
+
 def _deliver(pk, max_attempts=None):
     """Send the mail ``pk`` if still unsent; return True if it was sent now."""
     with transaction.atomic():
@@ -64,15 +115,14 @@ def _deliver(pk, max_attempts=None):
             return False
         row.attempts += 1
         try:
-            message = EmailMessage(
+            message = build_message(
+                to=row.recipient,
                 subject=row.subject,
-                body=row.body_text,
-                from_email=settings.TICKETBAR_MAIL_FROM,
-                to=[row.recipient],
-                reply_to=[row.reply_to] if row.reply_to else None,
+                text=row.body_text,
+                html=row.body_html,
+                reply_to=row.reply_to,
+                attachments=row.attachments,
             )
-            for attachment in row.attachments:
-                _attach(message, attachment)
             message.send()
         except Exception as exc:  # noqa: BLE001 - never raise to the caller
             logger.warning("sending mail %s failed: %r", row.key, exc)
@@ -85,7 +135,9 @@ def _deliver(pk, max_attempts=None):
         return True
 
 
-def send_once(key, *, to, subject, body, reply_to, attachments=(), registration=None):
+def send_once(
+    key, *, to, subject, body, reply_to, attachments=(), registration=None, html=""
+):
     """Store the mail under ``key`` and send it unless it was sent before."""
     row, _ = SentMail.objects.get_or_create(
         key=key,
@@ -94,6 +146,7 @@ def send_once(key, *, to, subject, body, reply_to, attachments=(), registration=
             "recipient": to,
             "subject": subject,
             "body_text": body,
+            "body_html": html,
             "reply_to": reply_to or "",
             "attachments": [dict(a) for a in attachments],
         },

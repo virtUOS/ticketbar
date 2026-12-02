@@ -21,6 +21,8 @@ class SentMail(models.Model):
     recipient = models.EmailField()
     subject = models.CharField(max_length=300)
     body_text = models.TextField()
+    # Optional HTML alternative; empty for text-only (and pre-HTML) mails.
+    body_html = models.TextField(blank=True, default="")
     reply_to = models.EmailField(blank=True)
     # [{"filename", "content", "mimetype"}]
     attachments = models.JSONField(default=list, blank=True)
