@@ -22,9 +22,11 @@ from django.utils.translation import pgettext
 from events.models import Question
 from events.schedule import event_day_bounds
 from mailing.calendar_links import links_for
+from mailing.compose import PARTICIPANT_TEMPLATES, participant_mail
 from mailing.ics import ICS_FILENAME, ICS_MIMETYPE, build_ics
 from mailing.links import answer_url, attend_url, calendar_file_url, manage_url, verify_url
 from mailing.models import SentMail
+from mailing.render import render_both
 from mailing.send import send_once
 from registrations.engine.status import (
     ACTIVE,
@@ -334,6 +336,9 @@ def on_timeline(entry):
             "verify_url": verify_url(registration),
             "contact_email": contact,
             "changes": _change_labels(entry),
+            "status": registration.status,
+            "unverified": _needs_verification(registration),
+            "with_ics": _with_ics(template, entry),
         }
         if template in CALENDAR_TEMPLATES:
             context["calendar_links"] = links_for(registration)
@@ -359,7 +364,11 @@ def on_timeline(entry):
             context["has_messages"] = visible_messages(registration).exists()
         if message_texts is not None:
             context["message_body"] = message_texts[1]
-        body = _tidy(render_to_string(f"mailing/{template}.txt", context))
+        html = ""
+        if template in PARTICIPANT_TEMPLATES:
+            body, html = render_both(participant_mail(template, context))
+        else:
+            body = _tidy(render_to_string(f"mailing/{template}.txt", context))
         if message_texts is not None:
             subject = f"{event.title}: {message_texts[0]}"
             limit = SentMail._meta.get_field("subject").max_length
@@ -368,7 +377,7 @@ def on_timeline(entry):
         else:
             subject = _subject(template, event.title)
         attachments = []
-        if _with_ics(template, entry):
+        if context["with_ics"]:
             attachments.append(
                 {
                     "filename": ICS_FILENAME,
@@ -383,6 +392,7 @@ def on_timeline(entry):
         to=registration.email,
         subject=subject,
         body=body,
+        html=html,
         reply_to=contact,
         attachments=attachments,
         registration=registration,
