@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
+import re
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -144,3 +145,12 @@ class RenderTests(SimpleTestCase):
         )
         self.assertRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="https://x/a"')
         self.assertRegex(html, r'<td bgcolor="#ffffff"[^>]*><a href="https://x/b"')
+
+    def test_buttons_each_in_own_table_so_they_wrap(self):
+        buttons = [Button(f"Option {i}", f"https://x/{i}", i == 0) for i in range(6)]
+        html = render_html(Mail([Section("H", "", buttons)]))
+        tables = re.findall(r"<table[^>]*>(?:(?!</table>).)*</table>", html, re.S)
+        with_bg = [t for t in tables if "<td bgcolor=" in t]
+        self.assertEqual(len(with_bg), 6)
+        for t in with_bg:
+            self.assertEqual(t.count("<td bgcolor="), 1)
