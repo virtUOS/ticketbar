@@ -51,9 +51,10 @@ services:
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-ticketbar-admins}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5181}
       # Mails are caught by Mailpit (http://localhost:8025), nothing leaves the machine.
-      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
-      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
-      EMAIL_PORT: ${EMAIL_PORT:-1025}
+      # Fixed on purpose: a host/.env EMAIL_HOST must not route dev mail to a real server.
+      EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: "1025"
       # virtiofs (colima) swallows inotify events — poll for code changes.
       WATCHFILES_FORCE_POLLING: "true"
       OIDC_LOGIN_REDIRECT_URL: ${OIDC_LOGIN_REDIRECT_URL:-http://localhost:5181/}

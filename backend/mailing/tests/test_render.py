@@ -116,9 +116,11 @@ class RenderTests(SimpleTestCase):
 
     def test_render_both_falls_back_to_text_only(self):
         mail = Mail([Paragraph("Hallo")])
-        with mock.patch("mailing.render.render_html", side_effect=RuntimeError("x")):
-            with self.assertLogs("mailing.render", "ERROR"):
-                text, html = render_both(mail)
+        with (
+            mock.patch("mailing.render.render_html", side_effect=RuntimeError("x")),
+            self.assertLogs("mailing.render", "ERROR"),
+        ):
+            text, html = render_both(mail)
         self.assertEqual(text, "Hallo\n")
         self.assertEqual(html, "")
 
@@ -149,8 +151,61 @@ class RenderTests(SimpleTestCase):
     def test_buttons_each_in_own_table_so_they_wrap(self):
         buttons = [Button(f"Option {i}", f"https://x/{i}", i == 0) for i in range(6)]
         html = render_html(Mail([Section("H", "", buttons)]))
-        tables = re.findall(r"<table[^>]*>(?:(?!</table>).)*</table>", html, re.S)
+        tables = re.findall(r"<table[^>]*>(?:(?!</table>).)*</table>", html, re.DOTALL)
         with_bg = [t for t in tables if "<td bgcolor=" in t]
         self.assertEqual(len(with_bg), 6)
         for t in with_bg:
             self.assertEqual(t.count("<td bgcolor="), 1)
+
+
+class LinkifyTests(SimpleTestCase):
+    def hrefs(self, text):
+        html = render_html(Mail([TeamText(text)]))
+        return re.findall(r'<a href="([^"]*)" style="color:#ad1034">([^<]*)</a>', html)
+
+    def test_trailing_punctuation_and_quotes_are_excluded(self):
+        cases = {
+            "Siehe (https://ex.org/x).": "https://ex.org/x",
+            "Siehe https://ex.org/x.": "https://ex.org/x",
+            "Siehe \u201ehttps://ex.org/a\u201c.": "https://ex.org/a",
+            'Siehe "https://ex.org/a".': "https://ex.org/a",
+            "Siehe <https://ex.org/a>": "https://ex.org/a",
+            "Siehe https://ex.org/a, dann": "https://ex.org/a",
+            "Siehe https://ex.org/Foo_(bar)": "https://ex.org/Foo_(bar)",
+        }
+        for text, url in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self.hrefs(text), [(url, url)])
+
+    def test_ampersand_is_escaped_once(self):
+        self.assertEqual(
+            self.hrefs("https://ex.org/a?x=1&y=2"),
+            [("https://ex.org/a?x=1&amp;y=2", "https://ex.org/a?x=1&amp;y=2")],
+        )
+
+    def test_javascript_is_not_linked_and_text_is_escaped(self):
+        html = render_html(Mail([TeamText("javascript:alert(1) <b>x</b>")]))
+        self.assertNotIn("<a href", html)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
+
+    def test_outlook_ghost_table_and_font_style(self):
+        html = render_html(Mail([Paragraph("Hallo")]))
+        self.assertIn(
+            '<!--[if mso]><table role="presentation" width="600"', html
+        )
+        self.assertIn("<!--[if mso]></td></tr></table><![endif]-->", html)
+        self.assertIn("<!--[if mso]><style>table,td,p,a,div,span{font-family:", html)
+
+    def test_button_cell_has_mso_padding(self):
+        html = render_html(Mail([Section("H", "", [Button("Ja", "https://x/a", True)])]))
+        self.assertIn("mso-padding-alt:9px 16px", html)
+
+    def test_preheader_is_padded(self):
+        html = render_html(Mail([Paragraph("Hi")], preheader="Vorschau"))
+        self.assertIn("Vorschau&zwnj;&nbsp;&zwnj;&nbsp;", html)
+
+    def test_invite_code_is_bold_monospace(self):
+        html = render_html(
+            Mail([Ticket("Invited", "info", "W", ["Thu"], code="ABC123")])
+        )
+        self.assertRegex(html, r"font-family:Consolas,Menlo,monospace[^>]*font-weight:700[^>]*>[^<]*ABC123")

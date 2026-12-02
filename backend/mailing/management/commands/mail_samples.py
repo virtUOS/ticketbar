@@ -10,9 +10,10 @@ no ``SentMail`` row and no database objects.
 from datetime import datetime, timedelta
 from urllib.parse import quote
 
+import icalendar
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from django.utils import timezone, translation
+from django.utils import formats, timezone, translation
 from django.utils.translation import gettext as _
 
 from mailing import calendar_links
@@ -22,6 +23,8 @@ from mailing.compose import (
     participant_mail,
     team_invitation_mail,
 )
+from mailing.ics import ICS_FILENAME, ICS_MIMETYPE
+from mailing.invitations import _organizer_role_label
 from mailing.notify import _subject, status_label
 from mailing.render import render_both
 from mailing.send import build_message
@@ -105,6 +108,28 @@ def _participant_context(days):
     }
 
 
+def _sample_ics(days):
+    """A calendar file from the fake data (no DB), like the real attachment."""
+    cal = icalendar.Calendar()
+    cal.add("prodid", "-//ticketBAR//ticketbar//EN")
+    cal.add("version", "2.0")
+    cal.add("method", "PUBLISH")
+    for n, day in enumerate(days, start=1):
+        vevent = icalendar.Event()
+        vevent.add("uid", f"muster-{n}@example.org")
+        vevent.add("dtstamp", day["starts_at"])
+        vevent.add("dtstart", day["starts_at"])
+        vevent.add("dtend", day["ends_at"])
+        vevent.add("summary", TITLE)
+        vevent.add("location", LOCATION)
+        cal.add_component(vevent)
+    return {
+        "filename": ICS_FILENAME,
+        "content": cal.to_ical().decode(),
+        "mimetype": ICS_MIMETYPE,
+    }
+
+
 def _status_context(template, base):
     """Per-template tweaks so status line and tone match the mail."""
     context = dict(base)
@@ -119,6 +144,7 @@ def _status_context(template, base):
     }.get(template, "confirmed")
     context["status"] = status
     context["unverified"] = template == "verify"
+    context["with_ics"] = template in ("confirmed", "event_changed", "event_cancelled")
     context["status_line"] = status_label(
         status,
         unverified=context["unverified"],
@@ -146,7 +172,7 @@ PARTICIPANT_ORDER = [
 
 
 def _samples():
-    """(subject, mail) pairs: 14 participant mails, 3 invitations, multi-day confirmed."""
+    """(subject, mail, attachments): 14 participant mails, 3 invitations, multi-day confirmed."""
     day = _days(1)
     base = _participant_context(day)
     samples = []
@@ -156,9 +182,11 @@ def _samples():
             subject = f"{TITLE}: Hinweise zur Anreise"
         else:
             subject = _subject(template, TITLE)
-        samples.append((subject, participant_mail(template, context)))
+        attachments = [_sample_ics(day)] if context["with_ics"] else []
+        samples.append((subject, participant_mail(template, context), attachments))
 
-    expires = "2027-03-31"
+    expires_at = timezone.make_aware(datetime(2027, 3, 31, 23, 59))
+    expires = formats.date_format(expires_at, "DATE_FORMAT")
     team = {
         "title": TITLE,
         "organizer": "House of Innovation",
@@ -167,12 +195,12 @@ def _samples():
         "expires": expires,
     }
     samples.append(
-        (_("Team invitation: %(title)s") % {"title": TITLE}, team_invitation_mail(team))
+        (_("Team invitation: %(title)s") % {"title": TITLE}, team_invitation_mail(team), [])
     )
     organizer = {
         "organizer": "House of Innovation",
         "inviter": "Jordan Beispiel",
-        "role": _("Member"),
+        "role": _organizer_role_label("member"),
         "url": _url("/invitations/muster-einladung"),
         "expires": expires,
     }
@@ -181,6 +209,7 @@ def _samples():
             _("Invitation: %(organizer)s in ticketBAR")
             % {"organizer": organizer["organizer"]},
             organizer_invitation_mail(organizer),
+            [],
         )
     )
     code = {
@@ -190,12 +219,20 @@ def _samples():
         "location": LOCATION,
         "code": "MUSTER-4711",
         "url": _url("/e/workshop-prototyping?code=MUSTER-4711"),
-        "expires": expires,
+        "expires": formats.date_format(expires_at, "DATETIME_FORMAT"),
     }
-    samples.append((_("Your invitation: %(title)s") % {"title": TITLE}, invite_code_mail(code)))
+    samples.append(
+        (_("Your invitation: %(title)s") % {"title": TITLE}, invite_code_mail(code), [])
+    )
 
     multi = _status_context("confirmed", _participant_context(_days(3)))
-    samples.append((_subject("confirmed", TITLE), participant_mail("confirmed", multi)))
+    samples.append(
+        (
+            _subject("confirmed", TITLE),
+            participant_mail("confirmed", multi),
+            [_sample_ics(_days(3))],
+        )
+    )
     return samples
 
 
@@ -211,7 +248,7 @@ class Command(BaseCommand):
             raise CommandError("mail_samples only runs with DEBUG=True.")
         count = 0
         with translation.override(lang):
-            for subject, mail in _samples():
+            for subject, mail, attachments in _samples():
                 text, html = render_both(mail)
                 build_message(
                     to=to,
@@ -219,7 +256,7 @@ class Command(BaseCommand):
                     text=text,
                     html=html,
                     reply_to=CONTACT,
-                    attachments=[],
+                    attachments=attachments,
                 ).send()
                 count += 1
         self.stdout.write(f"{count} sample mails sent to {to}.")

@@ -19,7 +19,9 @@ logger = logging.getLogger(__name__)
 LOGO_CID = "ticketbar-logo"
 LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo.png"
 
-_URL = re.compile(r'https?://[^\s<>"]+')
+_URL = re.compile(r'https?://[^\s<>"\u201c\u201d\u201e]+')
+_TRAILING = ".,;:!?\"'\u201c\u201d\u2018\u2019\u00bb)]}"
+_CLOSERS = {")": "(", "]": "[", "}": "{"}
 _TONE_COLORS = {
     "ok": "#1e6b34",
     "wait": "#8a5a00",
@@ -70,17 +72,32 @@ def render_text(mail: Mail) -> str:
     return _tidy("\n\n".join(p for p in parts if p))
 
 
+def _split_url(raw: str) -> tuple[str, str]:
+    """Split a URL match into the URL and the trailing punctuation to leave out."""
+    url = raw
+    while url and url[-1] in _TRAILING:
+        closer = _CLOSERS.get(url[-1])
+        if closer and url.count(url[-1]) <= url.count(closer):
+            break  # balanced, e.g. a Wikipedia-style ".../Foo_(bar)"
+        url = url[:-1]
+    return url, raw[len(url) :]
+
+
 def _linkify(text: str):
-    """Escape first, then turn http(s) URLs into links and newlines into <br>."""
-    escaped = escape(text)
-
-    def link(match):
-        url = match.group(0)
-        return f'<a href="{url}" style="color:#ad1034">{url}</a>'
-
-    # `escape` leaves no raw `<`, `>` or `"`; `&amp;` etc. stay valid in href.
-    linked = _URL.sub(link, escaped)
-    return mark_safe(linked.replace("\r\n", "\n").replace("\n", "<br>"))  # noqa: S308
+    """Match URLs on the raw text, escape every piece separately, newlines to <br>."""
+    out = []
+    pos = 0
+    for match in _URL.finditer(text):
+        url, tail = _split_url(match.group(0))
+        out.append(escape(text[pos : match.start()]))
+        if url:
+            safe = escape(url)
+            out.append(f'<a href="{safe}" style="color:#ad1034">{safe}</a>')
+        out.append(escape(tail))
+        pos = match.end()
+    out.append(escape(text[pos:]))
+    linked = "".join(out)
+    return mark_safe(linked.replace("\r\n", "\n").replace("\n", "<br>"))
 
 
 def _block_context(block) -> dict:
@@ -116,6 +133,7 @@ def render_html(mail: Mail) -> str:
         {
             "lang": get_language() or "en",
             "preheader": mail.preheader,
+            "preheader_pad": mark_safe("&zwnj;&nbsp;" * 40),
             "logo_cid": LOGO_CID,
             "items": [_block_context(b) for b in mail.blocks if not isinstance(b, Footer)],
             "footers": [_block_context(b) for b in mail.blocks if isinstance(b, Footer)],

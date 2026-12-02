@@ -15,7 +15,7 @@ ICS = {
     "content": "BEGIN:VCALENDAR\nEND:VCALENDAR\n",
     "mimetype": "text/calendar; method=PUBLISH; charset=UTF-8",
 }
-KW = dict(to="a@x.de", subject="S", body="B", reply_to="t@x.de")
+KW = {"to": "a@x.de", "subject": "S", "body": "B", "reply_to": "t@x.de"}
 
 
 def types(message):
@@ -45,6 +45,8 @@ class HtmlSendTests(TestCase):
         self.assertEqual(png.get_content_disposition(), "inline")
         (html,) = [p for p in msg.walk() if p.get_content_type() == "text/html"]
         self.assertEqual(html.get_content_charset(), "utf-8")
+        (related,) = [p for p in msg.walk() if p.get_content_type() == "multipart/related"]
+        self.assertEqual(related.get_param("type"), "text/html")
 
     def test_html_without_attachments_has_no_mixed_level(self):
         send_once("k1", html="<p>x</p>", **KW)
@@ -69,10 +71,22 @@ class HtmlSendTests(TestCase):
         self.assertEqual(types(mail.outbox[0]), ["text/plain"])
 
     def test_missing_logo_sends_text_only(self):
-        with mock.patch("mailing.send.LOGO_PATH", "/nonexistent.png"):
-            with self.assertLogs("mailing.send", "WARNING"):
-                send_once("k3", html="<p>x</p>", **KW)
+        with (
+            mock.patch("mailing.send.LOGO_PATH", "/nonexistent.png"),
+            self.assertLogs("mailing.send", "WARNING"),
+        ):
+            send_once("k3", html="<p>x</p>", **KW)
         self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn("text/html", types(mail.outbox[0]))
+
+    def test_html_part_failure_sends_text_only(self):
+        with (
+            mock.patch("mailing.send.MIMEMultipart", side_effect=RuntimeError("boom")),
+            self.assertLogs("mailing.send", "WARNING"),
+        ):
+            row = send_once("k4", html="<p>x</p>", **KW)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIsNotNone(row.sent_at)
         self.assertNotIn("text/html", types(mail.outbox[0]))
 
     @override_settings(EMAIL_BACKEND="mailing.tests.backends.FailOnceBackend")

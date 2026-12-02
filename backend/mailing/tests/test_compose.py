@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
+import html as html_lib
+import re
 from datetime import timedelta
 from pathlib import Path
 from unittest import mock
@@ -17,7 +19,7 @@ from mailing import notify
 from mailing.compose import PARTICIPANT_TEMPLATES, calendar_section, format_dates, participant_mail
 from mailing.invitations import invitation_url, send_invitation, send_organizer_invitation
 from mailing.invite_codes import send_invite_code
-from mailing.render import render_html
+from mailing.render import render_html, render_text
 from mailing.tests.test_mailing import add_second_day, reg
 from registrations.inquiries import send_inquiry
 from registrations.messages import send_message
@@ -25,6 +27,19 @@ from registrations.models import TimelineEntry
 
 Kind = TimelineEntry.Kind
 BASE = "https://tickets.example.org"
+
+
+def urls_in_text(text):
+    return {u.rstrip(".,;:)") for u in re.findall(r"https?://[^\s<>\"]+", text)}
+
+
+def urls_in_html(html):
+    return {html_lib.unescape(h) for h in re.findall(r'href="(https?://[^"]*)"', html)}
+
+
+def assert_url_parity(test, text, html):
+    test.assertTrue(urls_in_text(text))
+    test.assertEqual(urls_in_text(text), urls_in_html(html))
 
 
 def html_of(message):
@@ -145,9 +160,11 @@ class ComposeTests(TestCase):
 
     def test_render_error_still_sends_text(self):
         ev = make_event(require_email_verification=False)
-        with self.assertLogs("mailing.render", "ERROR"):
-            with mock.patch("mailing.render.render_html", side_effect=RuntimeError):
-                self.register(ev)
+        with (
+            self.assertLogs("mailing.render", "ERROR"),
+            mock.patch("mailing.render.render_html", side_effect=RuntimeError),
+        ):
+            self.register(ev)
         (m,) = mail.outbox
         self.assertEqual(m.alternatives, [])
         self.assertIn("Ihre Anmeldung ist bestätigt", m.body)
@@ -219,7 +236,7 @@ class ComposeAttendanceMessageInquiryTests(TestCase):
         )
         notify.send_messages()
         html = html_of(mail.outbox[0])
-        self.assertRegex(html, r'color:#f3f4f5;">x{119}…</div>')
+        self.assertRegex(html, r'color:#f3f4f5;">x{119}…(&zwnj;&nbsp;)+</div>')
 
     def test_inquiry_buttons_per_option(self):
         q = Question.objects.create(
@@ -265,7 +282,9 @@ class ComposeAttendanceMessageInquiryTests(TestCase):
         }
         for template in sorted(PARTICIPANT_TEMPLATES):
             with self.subTest(template=template):
-                self.assertTrue(render_html(participant_mail(template, context)))
+                mail_ = participant_mail(template, context)
+                self.assertTrue(render_html(mail_))
+                assert_url_parity(self, render_text(mail_), render_html(mail_))
 
     def test_english_message_and_inquiry_have_english_blocks(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -322,8 +341,9 @@ class InvitationMailTests(TestCase):
         (m,) = mail.outbox
         url = invitation_url(inv)
         html = html_of(m)
-        self.assertRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="%s"' % url)
+        self.assertRegex(html, rf'<td bgcolor="#ad1034"[^>]*><a href="{url}"')
         self.assertIn("Einladung annehmen", html)
+        assert_url_parity(self, m.body, html)
         self.assertIn(url, m.body)
         self.assertIn("Mia Meier", html)
 
@@ -340,9 +360,10 @@ class InvitationMailTests(TestCase):
         (m,) = mail.outbox
         html = html_of(m)
         self.assertRegex(
-            html, r'<td bgcolor="#ad1034"[^>]*><a href="%s"' % invitation_url(inv)
+            html, rf'<td bgcolor="#ad1034"[^>]*><a href="{invitation_url(inv)}"'
         )
         self.assertIn("Accept invitation", html)
+        assert_url_parity(self, m.body, html)
         self.assertIn("Open the link and log in", m.body)
 
     def test_invite_code_card_shows_code(self):
@@ -356,6 +377,7 @@ class InvitationMailTests(TestCase):
         html = html_of(m)
         self.assertIn("Ihr Einladungscode: ABC123", html)
         self.assertIn("Ihr Einladungscode: ABC123", m.body)
+        assert_url_parity(self, m.body, html)
         self.assertRegex(html, r'<td bgcolor="#ad1034"[^>]*><a href="[^"]*code=ABC123')
 
     def test_invite_code_multi_day_lists_all_days(self):

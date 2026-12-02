@@ -65,23 +65,21 @@ class _MailMessage(EmailMultiAlternatives):
 
 
 def _html_part(html):
-    """multipart/related with the HTML and the inline logo, or None if unreadable."""
+    """multipart/related with the HTML and the inline logo, or None on any failure."""
     try:
         with open(LOGO_PATH, "rb") as fh:
             logo = fh.read()
-    except OSError as exc:
-        logger.warning(
-            "mail logo %s not readable, sending text only: %r", LOGO_PATH, exc
-        )
+        related = MIMEMultipart("related", type="text/html")
+        related.attach(SafeMIMEText(html, "html", "utf-8"))
+        image = MIMEBase("image", "png")
+        image.set_payload(logo)
+        encoders.encode_base64(image)
+        image.add_header("Content-ID", f"<{LOGO_CID}>")
+        image.add_header("Content-Disposition", "inline", filename="ticketbar.png")
+        related.attach(image)
+    except Exception:  # the mail must still go out as text
+        logger.warning("HTML mail part not buildable, sending text only", exc_info=True)
         return None
-    related = MIMEMultipart("related")
-    related.attach(SafeMIMEText(html, "html", "utf-8"))
-    image = MIMEBase("image", "png")
-    image.set_payload(logo)
-    encoders.encode_base64(image)
-    image.add_header("Content-ID", f"<{LOGO_CID}>")
-    image.add_header("Content-Disposition", "inline", filename="ticketbar.png")
-    related.attach(image)
     return related
 
 

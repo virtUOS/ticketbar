@@ -8,11 +8,13 @@
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
 <title>ticketBAR</title>
+<!--[if mso]><style>table,td,p,a,div,span{font-family:'Segoe UI',Arial,sans-serif !important;}</style><![endif]-->
 </head>
 <body style="margin:0;padding:0;background:#f3f4f5;">
-{% if preheader %}<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f4f5;">{{ preheader }}</div>{% endif %}
+{% if preheader %}<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f3f4f5;">{{ preheader }}{{ preheader_pad }}</div>{% endif %}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f4f5;">
 <tr><td align="center" style="padding:20px 12px;">
+<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #e3e5e7;border-radius:8px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f2328;">
 <tr><td style="padding:16px 26px 0 26px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
@@ -20,7 +22,7 @@
 <td style="vertical-align:middle;font-weight:700;font-size:15px;color:#ad1034;">ticketBAR</td>
 </tr></table>
 </td></tr>
-<tr><td style="padding:22px 26px;">
+<tr><td style="padding:22px 26px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f2328;">
 {% for item in items %}
 {% if item.kind == "paragraph" %}
 <p style="margin:0 0 12px 0;">{{ item.text }}</p>
@@ -32,7 +34,7 @@
 <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:{{ item.color }};font-weight:600;">{% if item.ok %}&#10003; {% endif %}{{ t.status }}</div>
 <div style="font-weight:700;font-size:17px;line-height:1.3;margin:2px 0 6px 0;">{{ t.title }}</div>
 <div style="font-size:13px;color:#43494f;">{% for d in t.dates %}{{ d }}{% if not forloop.last or t.location %}<br>{% endif %}{% endfor %}{% if t.location %}{{ t.location }}{% endif %}</div>
-{% if item.code_line %}<div style="font-size:13px;color:#43494f;margin-top:6px;">{{ item.code_line }}</div>{% endif %}
+{% if item.code_line %}<div style="font-family:Consolas,Menlo,monospace;font-size:13px;font-weight:700;color:#1f2328;margin-top:6px;">{{ item.code_line }}</div>{% endif %}
 </td>
 <!--[if !mso]><!--><td width="56" style="width:56px;background:#f7f7f8;border-left:2px dashed #cfd3d7;text-align:center;vertical-align:middle;color:#8a6a1c;font-weight:700;font-size:11px;letter-spacing:.08em;"><span style="writing-mode:vertical-rl;"><span style="color:#c99400;">&#9679;</span>&nbsp;TICKET</span></td><!--<![endif]-->
 </tr>
@@ -44,7 +46,7 @@
 <tr><td style="padding-top:16px;">
 <p style="margin:0 0 4px 0;font-weight:700;">{% if s.icon %}{{ s.icon }}&nbsp;{% endif %}{{ s.heading }}</p>
 {% if item.text %}<p style="margin:0 0 10px 0;font-size:13px;color:#5f6770;">{{ item.text }}</p>{% endif %}
-{% if s.buttons %}<div>{% for b in s.buttons %}<div style="display:inline-block;margin:0 6px 8px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="{% if b.primary %}#ad1034{% else %}#ffffff{% endif %}" style="background:{% if b.primary %}#ad1034;border:1px solid #ad1034{% else %}#ffffff;border:1px solid #d9a3ae{% endif %};border-radius:6px;"><a href="{{ b.url }}" style="display:inline-block;color:{% if b.primary %}#ffffff{% else %}#ad1034{% endif %};text-decoration:none;padding:9px 16px;font-weight:600;">{% if b.icon %}{{ b.icon }}&nbsp;{% endif %}{{ b.label }}</a></td></tr></table></div>{% endfor %}</div>{% endif %}
+{% if s.buttons %}<div>{% for b in s.buttons %}<div style="display:inline-block;margin:0 6px 8px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="{% if b.primary %}#ad1034{% else %}#ffffff{% endif %}" style="background:{% if b.primary %}#ad1034;border:1px solid #ad1034{% else %}#ffffff;border:1px solid #d9a3ae{% endif %};border-radius:6px;mso-padding-alt:9px 16px;"><a href="{{ b.url }}" style="display:inline-block;color:{% if b.primary %}#ffffff{% else %}#ad1034{% endif %};text-decoration:none;padding:9px 16px;font-weight:600;">{% if b.icon %}{{ b.icon }}&nbsp;{% endif %}{{ b.label }}</a></td></tr></table></div>{% endfor %}</div>{% endif %}
 </td></tr>
 </table>
 {% endwith %}
@@ -52,9 +54,10 @@
 {% endfor %}
 </td></tr>
 {% for f in footers %}
-<tr><td style="padding:16px 26px;font-size:12px;color:#5f6770;border-top:1px solid #e3e5e7;">{% for line in f.lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>
+<tr><td style="padding:16px 26px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#5f6770;border-top:1px solid #e3e5e7;">{% for line in f.lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>
 {% endfor %}
 </table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
 </body>
