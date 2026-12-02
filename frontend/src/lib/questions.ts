@@ -17,6 +17,8 @@ export interface QuestionFormValue {
   kind: QuestionKind;
   options: OptionRow[];
   required: boolean;
+  in_form: boolean;
+  allow_other: boolean;
 }
 
 export const hasOptions = (kind: QuestionKind) => kind === "choice" || kind === "multi";
@@ -49,28 +51,31 @@ export function optionRows(options: string[], optionsEn: string[]): OptionRow[] 
 }
 
 export function emptyQuestionForm(): QuestionFormValue {
-  return { label_de: "", label_en: "", hint_de: "", hint_en: "", kind: "choice", options: optionRows([], []), required: false };
+  return { label_de: "", label_en: "", hint_de: "", hint_en: "", kind: "choice", options: optionRows([], []), required: false, in_form: true, allow_other: false };
 }
 
 type QuestionLike = {
   label_de: string; label_en: string; hint_de: string; hint_en: string; kind: QuestionKind;
   options: string[]; options_en: string[]; required: boolean;
+  in_form?: boolean; allow_other?: boolean;
 };
 
 export function questionToForm(q: QuestionLike): QuestionFormValue {
   return {
     label_de: q.label_de, label_en: q.label_en, hint_de: q.hint_de ?? "", hint_en: q.hint_en ?? "",
     kind: q.kind, options: optionRows(q.options, q.options_en ?? []), required: q.required,
+    in_form: q.in_form ?? true, allow_other: q.allow_other ?? false,
   };
 }
 
 export function formToInput(form: QuestionFormValue): Required<Pick<QuestionInput,
-  "label_de" | "label_en" | "hint_de" | "hint_en" | "kind" | "options" | "options_en" | "required">> {
+  "label_de" | "label_en" | "hint_de" | "hint_en" | "kind" | "options" | "options_en" | "required" | "in_form" | "allow_other">> {
   const payload = hasOptions(form.kind) ? optionsPayload(form.options) : { options: [], options_en: [] };
   return {
     label_de: form.label_de.trim(), label_en: form.label_en.trim(),
     hint_de: form.hint_de.trim(), hint_en: form.hint_en.trim(),
-    kind: form.kind, required: form.required, ...payload,
+    kind: form.kind, required: form.required, in_form: form.in_form,
+    allow_other: hasOptions(form.kind) && form.allow_other, ...payload,
   };
 }
 

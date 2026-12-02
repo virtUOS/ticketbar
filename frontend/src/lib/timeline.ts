@@ -25,7 +25,12 @@ function status(value: unknown, t: Translate): string {
 // t("time") t("place")
 const CHANGES: Record<string, string> = { time: "time", place: "place" };
 
-export function describeTimeline(entry: TimelineEntry, t: Translate): TimelineText {
+/** `questionLabel` names an event question by id (for the follow-up entries); optional. */
+export function describeTimeline(
+  entry: TimelineEntry,
+  t: Translate,
+  questionLabel?: (id: number) => string | undefined,
+): TimelineText {
   const data = (entry.data && typeof entry.data === "object" ? entry.data : {}) as Record<string, unknown>;
   const details: string[] = [];
   const previous = () => { if (data.from !== undefined) details.push(t("before: {{status}}", { status: status(data.from, t) })); };
@@ -67,6 +72,12 @@ export function describeTimeline(entry: TimelineEntry, t: Translate): TimelineTe
     case "message":
       if (typeof data.subject === "string" && data.subject) details.push(data.subject);
       return result(t("Message"));
+    case "inquiry":
+    case "answered": {
+      const label = typeof data.question_id === "number" ? questionLabel?.(data.question_id) : undefined;
+      if (label) details.push(label);
+      return result(entry.kind === "inquiry" ? t("Follow-up question sent") : t("Answer given"));
+    }
     case "reminder":
       return result(t("Reminder"));
     case "attendance_requested":

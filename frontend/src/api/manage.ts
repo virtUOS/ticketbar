@@ -19,6 +19,9 @@ import type {
   InviteCode,
   InviteCodeInput,
   MemberRole,
+  BulkInquiryResult,
+  InquiryEntry,
+  InquiryInput,
   MessageDetail,
   MessageEntry,
   MessageInput,
@@ -218,6 +221,17 @@ export const getMessage = (eventId: number, id: number) =>
   request<MessageDetail>(`${BASE}/events/${eventId}/messages/${id}/`);
 export const sendMessage = (eventId: number, input: MessageInput) =>
   request<{ message: MessageEntry; skipped: number }>(`${BASE}/events/${eventId}/messages/`, json("POST", input));
+
+// --- Follow-up questions ("Nachfragen") ---------------------------------------------------
+
+export const listInquiries = (eventId: number, questionId: number) =>
+  request<InquiryEntry[]>(`${BASE}/events/${eventId}/questions/${questionId}/inquiries/`);
+export const sendInquiry = (eventId: number, questionId: number, input: InquiryInput) =>
+  request<{ inquiry: InquiryEntry; skipped: number }>(
+    `${BASE}/events/${eventId}/questions/${questionId}/inquiries/`, json("POST", input));
+export const bulkInquiry = (eventId: number, questionId: number, ids: number[]) =>
+  request<BulkInquiryResult>(`${BASE}/events/${eventId}/registrations/bulk/`,
+                             json("POST", { action: "inquiry", question_id: questionId, ids }));
 
 // --- Question templates -------------------------------------------------------------
 

@@ -7,13 +7,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { actOnRegistration, addRegistrationNote, getRegistration } from "../../api/manage";
+import { actOnRegistration, addRegistrationNote, getRegistration, listQuestions } from "../../api/manage";
 import type { RegistrationAction, RegistrationDetail, RegistrationStatus, TimelineEntry } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button, Card, ErrorNote, Field, PageIntro, TextArea } from "../../components/ui";
 import { attendanceLabel, canRecordAttendance } from "../../lib/attendance";
 import { formatDateTime } from "../../lib/format";
+import { localized } from "../../lib/i18nFields";
 import { describeTimeline } from "../../lib/timeline";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
@@ -192,12 +193,18 @@ function answerText(value: unknown, t: (key: string) => string): string {
 }
 
 function Timeline({ entries, lang, eventId }: { entries: TimelineEntry[]; lang: string; eventId: number }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Only for naming the questions of follow-up entries: a failure just leaves the names out.
+  const { data: questions } = useApi(() => listQuestions(eventId).catch(() => []), [eventId]);
+  const questionLabel = (id: number) => {
+    const q = (questions ?? []).find((x) => x.id === id);
+    return q ? localized(q.label_de, q.label_en, i18n.language) : undefined;
+  };
   if (!entries.length) return <p className="text-sm text-slate-500">{t("No entries yet.")}</p>;
   return (
     <ol className="space-y-2">
       {entries.map((entry, i) => {
-        const d = describeTimeline(entry, t);
+        const d = describeTimeline(entry, t, questionLabel);
         const isNote = d.note !== null;
         return (
           <li key={`${entry.created_at}-${i}`}

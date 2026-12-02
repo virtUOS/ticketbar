@@ -44,6 +44,7 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   seats_below_held: "There cannot be fewer seats than are already taken.",
   quota_in_use: "The quota still has registrations and cannot be deleted.",
   question_in_use: "The question has already been answered and cannot be deleted.",
+  question_has_inquiries: "The question was already sent as a follow-up and cannot be deleted.",
   quota_not_code: "Invitation codes are only possible for quotas with access by code.",
   slug_conflict: "No unique web address could be created for the event. Please try again.",
   code_unknown: "This invitation code is not valid.",
@@ -100,6 +101,7 @@ export const FIELD_ERROR_TEXTS: Readonly<Record<string, string>> = {
   auto_limit_required: "Please enter a limit for automatic acceptance.",
   auto_limit_range: "The limit must be between 1 and the number of seats.",
   release_target_invalid: "Please choose another quota of this event.",
+  allow_other_kind: "Free text is only possible for single or multiple choice questions.",
   release_at_required: "Please enter when the seats are released.",
 };
 
