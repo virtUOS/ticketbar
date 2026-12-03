@@ -25,3 +25,6 @@ dist/
 media/
 *.sqlite3
 .superpowers/
+
+# MkDocs build output (website/)
+site/
