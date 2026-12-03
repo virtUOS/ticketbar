@@ -227,6 +227,11 @@ msgstr "Zeit"
 msgid "place"
 msgstr "Ort"
 
+#: mailing/render.py
+#, python-format
+msgid "When: %(when)s"
+msgstr "Wann: %(when)s"
+
 #: mailing/templates/mailing/_details.txt:1
 #, python-format
 msgid "Status: %(status_line)s"
@@ -695,3 +700,108 @@ msgstr "Sonstiges"
 #, python-format
 msgid "The team of \"%(title)s\" has a question for you:"
 msgstr "Das Team von „%(title)s“ hat eine Frage an Sie:"
+
+#: mailing/compose.py
+msgid "Add to your calendar"
+msgstr "In den Kalender eintragen"
+
+#: mailing/compose.py
+msgid "One click opens the event in your calendar. The calendar file (.ics) works with Apple Calendar, Thunderbird and other programs."
+msgstr "Ein Klick öffnet den Termin in Ihrem Kalender. Die Kalenderdatei (.ics) passt für Apple Kalender, Thunderbird und andere Programme."
+
+#: mailing/compose.py
+msgid "It is also attached to this mail."
+msgstr "Sie hängt auch an dieser Mail."
+
+#: mailing/compose.py
+msgid "Google Calendar"
+msgstr "Google Kalender"
+
+#: mailing/compose.py
+msgid "Outlook"
+msgstr "Outlook"
+
+#: mailing/compose.py
+msgid "Calendar file"
+msgstr "Kalenderdatei"
+
+#: mailing/compose.py
+msgid "My registration offers each day individually."
+msgstr "Unter „Meine Anmeldung“ finden Sie jeden Tag einzeln."
+
+#: mailing/compose.py
+msgid "There you can see your details and notes from the team, change answers or cancel your registration."
+msgstr "Dort sehen Sie Ihre Angaben und Mitteilungen des Teams, können Antworten ändern oder sich abmelden."
+
+#: mailing/compose.py
+msgid "There you can see your details."
+msgstr "Dort sehen Sie Ihre Angaben."
+
+#: mailing/compose.py
+msgid "Open my registration"
+msgstr "Meine Anmeldung öffnen"
+
+#: mailing/compose.py
+msgid "Are you coming?"
+msgstr "Kommen Sie?"
+
+#: mailing/compose.py
+#, python-format
+msgid "Please confirm by %(due)s. Without confirmation, your place will be released so that someone else can take it."
+msgstr "Bitte sagen Sie bis %(due)s zu. Ohne Zusage geben wir Ihren Platz frei, damit jemand anderes nachrücken kann."
+
+#: mailing/compose.py
+msgid "I'm coming"
+msgstr "Ich komme"
+
+#: mailing/compose.py
+msgid "I can't come"
+msgstr "Ich kann nicht"
+
+#: mailing/compose.py
+msgid "thank you for registering. Please confirm your email address to complete your registration."
+msgstr "vielen Dank für Ihre Anmeldung. Bitte bestätigen Sie Ihre E-Mail-Adresse, um die Anmeldung abzuschließen."
+
+#: mailing/compose.py
+msgid "Confirm your email address"
+msgstr "E-Mail-Adresse bestätigen"
+
+#: mailing/compose.py
+msgid "Confirm email address"
+msgstr "E-Mail-Adresse bestätigen"
+
+#: mailing/compose.py
+msgid "Can't make it?"
+msgstr "Sie können nicht kommen?"
+
+#: mailing/compose.py
+msgid "Please cancel your registration so that someone else can take your place."
+msgstr "Bitte melden Sie sich ab, damit jemand anderes nachrücken kann."
+
+#: mailing/compose.py
+msgid "Message from the team"
+msgstr "Mitteilung des Teams"
+
+#: mailing/compose.py
+msgid "One click opens your registration with this answer selected. It is only saved when you press \"Submit\"."
+msgstr "Ein Klick öffnet Ihre Anmeldung mit dieser Antwort. Gespeichert wird erst mit „Absenden“."
+
+#: mailing/compose.py
+msgid "Open the link and log in to accept the invitation."
+msgstr "Öffnen Sie den Link und melden Sie sich an, um die Einladung anzunehmen."
+
+#: mailing/compose.py
+msgid "Accept invitation"
+msgstr "Einladung annehmen"
+
+#: mailing/compose.py
+msgid "Invitation"
+msgstr "Einladung"
+
+#: mailing/compose.py
+msgid "Register now"
+msgstr "Jetzt anmelden"
+
+#: mailing/compose.py
+msgid "Register"
+msgstr "Zur Anmeldung"

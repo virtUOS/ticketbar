@@ -1,9 +1,0 @@
-{# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% blocktranslate %}Hello {{ name }},{% endblocktranslate %}
-
-{% blocktranslate with due=due_at|date:"DATETIME_FORMAT" %}are you still coming? Please confirm your attendance by {{ due }}, otherwise your place will be released.{% endblocktranslate %}
-
-{% blocktranslate %}I'm coming: {{ attend_yes_url }}{% endblocktranslate %}
-{% blocktranslate %}I can't come: {{ attend_no_url }}{% endblocktranslate %}
-
-{% include "mailing/_details.txt" %}
-{% include "mailing/_footer.txt" %}{% endautoescape %}

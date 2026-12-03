@@ -110,7 +110,7 @@ class AttendanceMailTests(TestCase):
         self.assertIn("in 7 Tagen", m.body)
         self.assertIn("calendar.google.com", m.body)
         self.assertIn("calendar.ics", m.body)
-        self.assertIn("Sie können nicht? Bitte sagen Sie ab", m.body)
+        self.assertIn("Sie können nicht kommen?", m.body)
         self.assertIn(f"/r/{self.reg.token}", m.body)
 
     def test_reminder_states_actual_distance(self):
@@ -157,7 +157,7 @@ class AttendanceMailTests(TestCase):
         (m,) = mail.outbox
         self.assertNotIn("calendar.google.com", m.body)
         self.assertIn("calendar.ics", m.body)
-        self.assertIn("Alle Tage einzeln:", m.body)
+        self.assertIn("jeden Tag einzeln", m.body)
 
     def test_reminder_for_cancelled_registration_sends_nothing(self):
         self.reg.status = "cancelled"
@@ -221,7 +221,7 @@ class AttendanceMailTests(TestCase):
         self.assertIn("Bitte sagen Sie bis", m.body)
         self.assertIn(f"bis {self.due_text()} ", m.body)
         self.assertIn("?attend=1", m.body)
-        self.assertIn("Ich komme nicht:", m.body)
+        self.assertIn("Ich kann nicht:", m.body)
         self.assertIn("calendar.google.com", m.body)
         self.assertTrue(has_ics(m))
 

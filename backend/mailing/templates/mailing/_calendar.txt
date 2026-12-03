@@ -1,5 +1,0 @@
-{# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% if calendar_links|length == 1 %}{% with link=calendar_links.0 %}{% translate "Add to your calendar:" %}
-Google: {{ link.google }}
-Outlook: {{ link.outlook }}
-{% blocktranslate %}Calendar file: {{ calendar_file_url }}{% endblocktranslate %}{% endwith %}{% elif calendar_links %}{% blocktranslate %}Add to your calendar (calendar file): {{ calendar_file_url }}{% endblocktranslate %}
-{% blocktranslate %}All days individually: {{ manage_url }}{% endblocktranslate %}{% endif %}{% endautoescape %}

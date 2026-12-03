@@ -1,8 +1,0 @@
-{# SPDX-License-Identifier: Apache-2.0 #}{# Copyright 2026 Universität Osnabrück (virtUOS) #}{% load i18n %}{% autoescape off %}{% blocktranslate %}Hello {{ name }},{% endblocktranslate %}
-
-{% blocktranslate %}the event is currently full, so you are on the waiting list. We will email you as soon as a seat becomes free.{% endblocktranslate %}
-
-{% include "mailing/_details.txt" %}
-{% if has_messages %}{% include "mailing/_messages_hint.txt" %}
-
-{% endif %}{% include "mailing/_footer.txt" %}{% endautoescape %}
