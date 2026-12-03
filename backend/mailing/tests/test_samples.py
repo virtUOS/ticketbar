@@ -18,8 +18,8 @@ class MailSamplesTests(TestCase):
             self.assertEqual(message.to, ["sample@example.org"])
             self.assertEqual(len(message.alternatives), 1)
             content, mimetype = message.alternatives[0]
-            self.assertEqual(mimetype, "multipart/related", message.subject)
-            self.assertIn("text/html", [p.get_content_type() for p in content.walk()])
+            self.assertEqual(mimetype, "text/html", message.subject)
+            self.assertIn("ticketBAR", content)
         self.assertEqual(SentMail.objects.count(), 0)
 
     @override_settings(DEBUG=True)

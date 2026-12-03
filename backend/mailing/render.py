@@ -5,7 +5,6 @@
 
 import logging
 import re
-from pathlib import Path
 
 from django.template.loader import render_to_string
 from django.utils.html import escape
@@ -15,9 +14,6 @@ from django.utils.translation import get_language, gettext
 from .blocks import Footer, Greeting, Mail, Paragraph, Section, TeamText, Ticket
 
 logger = logging.getLogger(__name__)
-
-LOGO_CID = "ticketbar-logo"
-LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo.png"
 
 _URL = re.compile(r'https?://[^\s<>"\u201c\u201d\u201e]+')
 _TRAILING = ".,;:!?\"'\u201c\u201d\u2018\u2019\u00bb)]}"
@@ -134,7 +130,6 @@ def render_html(mail: Mail) -> str:
             "lang": get_language() or "en",
             "preheader": mail.preheader,
             "preheader_pad": mark_safe("&zwnj;&nbsp;" * 40),
-            "logo_cid": LOGO_CID,
             "items": [_block_context(b) for b in mail.blocks if not isinstance(b, Footer)],
             "footers": [_block_context(b) for b in mail.blocks if isinstance(b, Footer)],
         },

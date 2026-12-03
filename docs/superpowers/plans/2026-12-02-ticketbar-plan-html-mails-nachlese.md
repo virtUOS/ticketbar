@@ -66,3 +66,10 @@ Jede Aufgabe wurde einzeln geprüft. Aufgabe 1 brauchte zwei Korrekturrunden: Ab
 - Breite und Schrift im klassischen Outlook.
 - Rückfall auf reinen Text bei jedem HTML-Fehler.
 - Neue ruff-Meldungen.
+
+## Nachtrag 2026-12-03: kein Logo-Bild mehr
+
+Auf Wunsch entfällt das eingebettete Logo. Der Kopf zeigt nur noch den Schriftzug „ticketBAR“ in Uni-Rot.
+Die Mail besteht damit aus `text/plain` und `text/html` ohne `multipart/related`, und in Mailprogrammen
+erscheint kein Bildanhang mehr. `mailing/assets/logo.png` ist gelöscht. Die Angaben zum Logo im Design
+(`2026-12-02-ticketbar-html-mails-design.md`) sind damit überholt.

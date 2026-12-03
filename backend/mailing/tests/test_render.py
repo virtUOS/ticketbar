@@ -96,7 +96,7 @@ class RenderTests(SimpleTestCase):
         self.assertIn("&lt;b&gt;", html)
         self.assertNotIn('href="javascript:', html)
 
-    def test_html_has_buttons_logo_preheader(self):
+    def test_html_has_buttons_wordmark_preheader(self):
         mail = Mail(
             [
                 Section(
@@ -109,7 +109,8 @@ class RenderTests(SimpleTestCase):
         )
         html = render_html(mail)
         self.assertIn('href="https://x/a?attend=1&amp;b=2"', html)
-        self.assertIn("cid:ticketbar-logo", html)
+        self.assertIn("ticketBAR", html)
+        self.assertNotIn("<img", html)
         self.assertIn("Vorschautext", html)
         self.assertIn("color-scheme", html)
         self.assertNotIn('src="http', html)
