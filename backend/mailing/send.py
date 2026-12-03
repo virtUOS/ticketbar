@@ -10,10 +10,7 @@ a tick racing ``send_once``) cannot send the same mail twice. Failures never
 propagate; they are recorded on the row for ``retry_pending``.
 """
 import logging
-from email import encoders
 from email.message import Message
-from email.mime.base import MIMEBase
-from email.mime.multipart import MIMEMultipart
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -23,7 +20,6 @@ from django.db.models import Q
 from django.utils import timezone
 
 from mailing.models import SentMail
-from mailing.render import LOGO_CID, LOGO_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -55,46 +51,17 @@ def _attach(message, attachment):
     message.attach(part)
 
 
-class _MailMessage(EmailMultiAlternatives):
-    """Lets a ready-made MIME part (the multipart/related) act as alternative."""
-
-    def _create_mime_attachment(self, content, mimetype):
-        if isinstance(content, MIMEBase):
-            return content
-        return super()._create_mime_attachment(content, mimetype)
-
-
-def _html_part(html):
-    """multipart/related with the HTML and the inline logo, or None on any failure."""
-    try:
-        with open(LOGO_PATH, "rb") as fh:
-            logo = fh.read()
-        related = MIMEMultipart("related", type="text/html")
-        related.attach(SafeMIMEText(html, "html", "utf-8"))
-        image = MIMEBase("image", "png")
-        image.set_payload(logo)
-        encoders.encode_base64(image)
-        image.add_header("Content-ID", f"<{LOGO_CID}>")
-        image.add_header("Content-Disposition", "inline", filename="ticketbar.png")
-        related.attach(image)
-    except Exception:  # the mail must still go out as text
-        logger.warning("HTML mail part not buildable, sending text only", exc_info=True)
-        return None
-    return related
-
-
 def build_message(*, to, subject, text, html, reply_to, attachments):
-    """Build the outgoing message: text, plus HTML with logo if ``html`` is given."""
-    message = _MailMessage(
+    """Build the outgoing message: text, plus HTML if ``html`` is given."""
+    message = EmailMultiAlternatives(
         subject=subject,
         body=text,
         from_email=settings.TICKETBAR_MAIL_FROM,
         to=[to],
         reply_to=[reply_to] if reply_to else None,
     )
-    related = _html_part(html) if html else None
-    if related is not None:
-        message.attach_alternative(related, "multipart/related")
+    if html:
+        message.attach_alternative(html, "text/html")
     for attachment in attachments:
         _attach(message, attachment)
     return message
