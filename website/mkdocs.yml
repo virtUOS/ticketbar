@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+# Project website (GitHub Pages): landing page and guide, German only.
+# Build: mkdocs build --strict -f website/mkdocs.yml
+site_name: ticketBAR
+site_url: https://virtuos.github.io/ticketbar/
+site_description: >-
+  Anmeldung zu kostenlosen Veranstaltungen — mit Kontingenten,
+  Nachrückerliste, Kalendereintrag und Einbettung in die eigene Website.
+  Open Source von virtUOS, Universität Osnabrück.
+site_author: Rüdiger Rolf, virtUOS, Universität Osnabrück
+repo_url: https://github.com/virtUOS/ticketbar
+repo_name: virtUOS/ticketbar
+edit_uri: ""
+copyright: >-
+  © 2026 Universität Osnabrück (virtUOS) · ticketBAR steht unter der
+  Apache-Lizenz 2.0
+
+docs_dir: .
+# Build output must live outside docs_dir (= this folder): repo-root site/.
+site_dir: ../site
+# The site sources live next to the config; keep build tooling out of the
+# page tree.
+exclude_docs: |
+  README.md
+  mkdocs.yml
+  requirements.txt
+
+theme:
+  name: material
+  language: de
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  # No Google Fonts: like ticketBAR's own pages, the site loads no external
+  # fonts. assets/ticketbar.css sets a system font stack instead.
+  font: false
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Helles Design
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dunkles Design
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-auto
+        name: Design des Systems
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+extra_css:
+  - assets/ticketbar.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - def_list
+  - tables
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+validation:
+  links:
+    anchors: warn
+
+nav:
+  - Start: index.md
+  - Anleitung:
+      - anleitung/index.md
+      - Zugang und Rollen: anleitung/zugang.md
+      - Für Teilnehmende:
+          - Anmelden: anleitung/anmelden.md
+          - Meine Anmeldung und Mails: anleitung/meine-anmeldung.md
+      - Veranstaltungen:
+          - Anlegen und veröffentlichen: anleitung/veranstaltung.md
+          - Kontingente und Codes: anleitung/kontingente.md
+          - Fragen: anleitung/fragen.md
+          - Einstellungen: anleitung/einstellungen.md
+          - Teilnehmende: anleitung/teilnehmende.md
+          - Mitteilungen und Nachfragen: anleitung/mitteilungen.md
+          - Team: anleitung/team.md
+          - Einbinden: anleitung/einbinden.md
+      - Einrichtung: anleitung/einrichtung.md
+      - Systemverwaltung: anleitung/systemverwaltung.md
+  - Installation: installation.md

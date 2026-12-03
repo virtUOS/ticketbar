@@ -1,10 +1,39 @@
 # ticketBAR
 
-Anmeldung zu Veranstaltungen
+Anmeldung zu kostenlosen Veranstaltungen an der Universität Osnabrück — ein
+Werkzeug des virtUOS aus der Familie der „-bar“-Tools.
 
-Erzeugt aus dem [basicbar-Template](https://github.com/virtUOS/basicbar)
-(Django + DRF, React + Vite, OIDC via Keycloak, @basicbar/ui-Designsystem,
-optionale KI-/Übersetzungs-Integrationen).
+## Worum es geht
+
+Wer an der Universität Workshops, Vorträge oder Veranstaltungsreihen anbietet,
+braucht eine Anmeldung mit begrenzten Plätzen, Nachrückerliste und
+verlässlichen Mails. ticketBAR übernimmt das:
+
+- **Öffentliche Anmeldeseite** je Veranstaltung (ohne Konto), auch eingebettet
+  in die Website der Einrichtung (`/embed`).
+- **Plätze und Kontingente** mit Nachrückerliste; Überbuchung ist
+  ausgeschlossen, frei werdende Plätze rücken automatisch nach.
+- **Mails mit Kalendereintrag:** Bestätigung, Erinnerung, Zusage zur
+  Teilnahme („Ich komme“ / „Ich kann nicht“), Mitteilungen und Nachfragen des
+  Teams; Teilnehmende verwalten ihre Anmeldung über „Meine Anmeldung“.
+- **Verwaltung für Veranstalter:** Einrichtungen mit Mitgliedern und Stufen,
+  Orte, Gruppenfreigaben, Teams je Veranstaltung, Fragen, Einladungscodes,
+  Export der Teilnehmenden.
+- **Datenschutz:** Teilnehmerdaten gehören zur jeweiligen Veranstaltung und
+  werden nach Fristen gelöscht.
+
+Zuerst im Einsatz für das House of Innovation, später für weitere
+Einrichtungen.
+
+**Technik:** erzeugt aus dem
+[basicbar-Template](https://github.com/virtUOS/basicbar) — Django + DRF,
+React + Vite, OIDC via Keycloak, @basicbar/ui-Designsystem.
+
+**Website und Anleitung:** [virtuos.github.io/ticketbar](https://virtuos.github.io/ticketbar/)
+(Quellen in [`website/`](website/README.md)).
+
+**Lizenz:** [Apache-2.0](LICENSE), siehe auch [NOTICE](NOTICE) und
+[AUTHORS.md](AUTHORS.md). Copyright 2026 Universität Osnabrück (virtUOS).
 
 ## Entwicklung
 
@@ -105,7 +134,7 @@ cp .env.prod.example .env      # ausfüllen — Pflichtvariablen erzwingt compos
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Die Pipeline auf der Uni-GitLab lintet, testet und baut; das Release-Image
+Die CI-Pipeline lintet, testet und baut; das Release-Image
 wird auf dem Server per `up -d --build` aus dem Checkout gebaut.
 
 Die Settings verweigern den Start mit dem Entwicklungs-`SECRET_KEY`, sobald
@@ -210,6 +239,5 @@ die Upgrade-Anleitung):
 Apache-2.0 mit SPDX-Headern; jede App hält Tests neben dem Code
 (`docker compose exec backend python manage.py test`); Frontend-Typecheck
 mit `docker compose exec frontend npx tsc -b`; Lint mit ruff
-(`backend/pyproject.toml`, inkl. Import-Sortierung). CI
-(Uni-GitLab):
+(`backend/pyproject.toml`, inkl. Import-Sortierung). CI:
 Lint, Backend-Tests gegen PostgreSQL, Frontend-Build.
