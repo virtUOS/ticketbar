@@ -4,7 +4,7 @@ _commit: integrations/v0.6.0-2-ga21f2e8
 _src_path: /Users/rrolf/dev/basicbar
 backend_port: 8009
 brand_hue: 25
-ci_host: gitlab
+ci_host: github
 frontend_port: 5181
 keycloak_port: 8088
 neutral_hue: 220

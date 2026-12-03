@@ -15,7 +15,7 @@ docker compose exec backend python manage.py test      # Backend-Tests
 docker compose exec frontend npx tsc -b                # Frontend-Typecheck
 docker compose exec frontend npm test                  # Frontend-Tests (vitest)
 docker compose exec frontend npm run check:dialogs     # Selbsttest: keine Browser-Dialoge
-docker compose exec backend sh -c "pip install -q ruff && ruff check ."  # Lint (wie CI, Config in backend/pyproject.toml)
+docker compose exec backend sh -c "pip install -q ruff==0.14.14 && ruff check ."  # Lint (wie CI, Config in backend/pyproject.toml)
 docker compose exec frontend npm run check:bundle     # Budget des öffentlichen Bundles (120 KiB gzip)
 scripts/check-caddy-headers.sh                         # Caddy-Header: nur /embed einbettbar (Host, braucht docker)
 docker compose exec backend python manage.py tick       # Hintergrundlauf (Prod: Host-Cron alle 5 Min.)
