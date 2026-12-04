@@ -5,7 +5,8 @@
 from django.db import transaction
 from django.db.models import Max
 from django.http import HttpResponse
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.translation import pgettext
 from rest_framework import status as http
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
@@ -20,6 +21,7 @@ from manage.serializers.program import (
     item_entry,
 )
 from manage.views.base import ManageAPIView
+from manage.views.registrations import _export_language
 from program import services
 from program.models import Item, Track
 from registrations.services import RegistrationError
@@ -164,11 +166,14 @@ class ItemDetailView(ManageAPIView):
             data=request.data, partial=True, context={"event": event}
         )
         serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if "kind" in data and data["kind"] != item.kind:
+            return invalid({"kind": ["invalid"]})
+        for name, value in data.items():
+            setattr(item, name, value)
+        if not (item.title_de or item.title_en):
+            return invalid({"title_de": ["required"]})
         with transaction.atomic():
-            for name, value in serializer.validated_data.items():
-                setattr(item, name, value)
-            if not (item.title_de or item.title_en):
-                return invalid({"title_de": ["required"]})
             item.save()
             if "contributors" in request.data:
                 services.replace_contributors(item, request.data["contributors"])
@@ -205,13 +210,29 @@ class ItemNotifyView(ManageAPIView):
 
 
 class ItemExportView(ManageAPIView):
-    HEADER = [
-        "ID", "Art", "Status", "Titel", "Track", "Dauer", "Beitragende",
-        "Einreichende Person", "E-Mail", "Kurzfassung",
-    ]
-
     def get(self, request, pk):
         event = get_managed_event(request.user, pk)
+        with translation.override(_export_language(request)):
+            header = [
+                pgettext("export column", "ID"),
+                pgettext("export column", "Type"),
+                pgettext("export column", "Status"),
+                pgettext("export column", "Title"),
+                pgettext("export column", "Track"),
+                pgettext("export column", "Duration (min)"),
+                pgettext("export column", "Contributors"),
+                pgettext("export column", "Submitted by"),
+                pgettext("export column", "Email"),
+                pgettext("export column", "Abstract"),
+            ]
+            labels = {
+                "session": pgettext("export value", "Session"),
+                "break": pgettext("export value", "Break"),
+                "submitted": pgettext("export value", "Submitted"),
+                "accepted": pgettext("export value", "Accepted"),
+                "rejected": pgettext("export value", "Rejected"),
+                "withdrawn": pgettext("export value", "Withdrawn"),
+            }
         rows = []
         for item in _items(event).select_related("track"):
             reg = item.submitted_by
@@ -222,8 +243,8 @@ class ItemExportView(ManageAPIView):
             rows.append(
                 [
                     item.pk,
-                    item.kind,
-                    item.status,
+                    labels[item.kind],
+                    labels[item.status],
                     item.title_de or item.title_en,
                     (item.track.name_de or item.track.name_en) if item.track else "",
                     item.duration_minutes,
@@ -235,7 +256,7 @@ class ItemExportView(ManageAPIView):
             )
         body = [[exports.safe_cell(v) for v in row] for row in rows]
         response = HttpResponse(
-            exports.to_csv([exports.safe_cell(h) for h in self.HEADER], body),
+            exports.to_csv([exports.safe_cell(h) for h in header], body),
             content_type="text/csv; charset=utf-8",
         )
         filename = f"{event.slug}-beitraege-{timezone.localdate().isoformat()}.csv"

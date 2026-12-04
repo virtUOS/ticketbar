@@ -341,7 +341,7 @@ class ItemApiTests(EventSetup):
         self.assertEqual(resp.json()["status"], "submitted")
         item.refresh_from_db()
         self.assertIsNone(item.decided_at)
-        for bad in ("withdrawn", "x", None):
+        for bad in ("withdrawn", "x", None, [], {}):
             resp = self.client.post(url, {"decision": bad}, format="json")
             self.assertEqual(resp.status_code, 400, bad)
         item.status = "withdrawn"
@@ -449,10 +449,28 @@ class ItemApiTests(EventSetup):
         lines = resp.content.decode("utf-8-sig").split("\r\n")
         self.assertEqual(
             lines[0],
-            "ID;Art;Status;Titel;Track;Dauer;Beitragende;Einreichende Person;E-Mail;Kurzfassung",
+            "ID;Art;Status;Titel;Track;Dauer (Min.);Beitragende;Einreichende Person;E-Mail;Kurzfassung",
         )
         self.assertEqual(
             lines[1],
-            f"{item.pk};session;submitted;'=Talk;Technik;30;"
+            f"{item.pk};Session;Eingereicht;'=Talk;Technik;30;"
             f'"{reg.name}; Bob (Uni)";{reg.name};a@example.org;Kurz',
         )
+
+        en = self.client.get(self.items_url("export.csv?lang=en")).content.decode("utf-8-sig")
+        self.assertEqual(
+            en.split("\r\n")[0],
+            "ID;Type;Status;Title;Track;Duration (min);Contributors;Submitted by;Email;Abstract",
+        )
+        self.assertIn(f"{item.pk};Session;Submitted;", en)
+
+    def test_patch_cannot_change_kind(self):
+        item = self.team_item()
+        resp = self.as_user(self.member).patch(
+            self.items_url(f"{item.pk}/"), {"kind": "session"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200)
+        resp = self.client.patch(self.items_url(f"{item.pk}/"), {"kind": "break"}, format="json")
+        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"kind": ["invalid"]}})
+        item.refresh_from_db()
+        self.assertEqual(item.kind, "session")

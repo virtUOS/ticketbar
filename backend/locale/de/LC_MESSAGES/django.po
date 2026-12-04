@@ -850,3 +850,59 @@ msgstr ""
 #: mailing/compose.py
 msgid "unfortunately we could not accept your contribution \"%(title)s\"."
 msgstr "leider konnten wir Ihren Beitrag „%(title)s“ nicht annehmen."
+
+msgctxt "export column"
+msgid "ID"
+msgstr "ID"
+
+msgctxt "export column"
+msgid "Type"
+msgstr "Art"
+
+msgctxt "export column"
+msgid "Title"
+msgstr "Titel"
+
+msgctxt "export column"
+msgid "Track"
+msgstr "Track"
+
+msgctxt "export column"
+msgid "Duration (min)"
+msgstr "Dauer (Min.)"
+
+msgctxt "export column"
+msgid "Contributors"
+msgstr "Beitragende"
+
+msgctxt "export column"
+msgid "Submitted by"
+msgstr "Einreichende Person"
+
+msgctxt "export column"
+msgid "Abstract"
+msgstr "Kurzfassung"
+
+msgctxt "export value"
+msgid "Session"
+msgstr "Session"
+
+msgctxt "export value"
+msgid "Break"
+msgstr "Pause"
+
+msgctxt "export value"
+msgid "Submitted"
+msgstr "Eingereicht"
+
+msgctxt "export value"
+msgid "Accepted"
+msgstr "Angenommen"
+
+msgctxt "export value"
+msgid "Rejected"
+msgstr "Abgelehnt"
+
+msgctxt "export value"
+msgid "Withdrawn"
+msgstr "Zurückgezogen"

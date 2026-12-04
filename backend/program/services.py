@@ -304,7 +304,7 @@ def decide(item, decision, *, actor, now=None):
     decision can never slip in between notification and ``decision_notified_at``.
     """
     now = now or timezone.now()
-    if decision not in DECISIONS:
+    if not isinstance(decision, str) or decision not in DECISIONS:
         raise RegistrationError("invalid", fields={"decision": ["invalid"]})
     with transaction.atomic():
         item = Item.objects.select_for_update().get(pk=item.pk)
