@@ -2,11 +2,13 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 from datetime import timedelta
+from unittest import mock
 
 from django.core import mail
 from django.utils import timezone
 
 from events.models import Event
+from manage.serializers.program import ItemPatchSerializer
 from manage.tests.test_events import EventSetup, add_registration
 from program.models import Contributor, Item, Track
 from registrations.models import TimelineEntry
@@ -317,6 +319,30 @@ class ItemApiTests(EventSetup):
         self.assertEqual(resp.json(), {"code": "invalid", "fields": {"track": ["invalid"]}})
         resp = self.client.patch(self.items_url(f"{item.pk}/"), {"title_de": "", "title_en": ""}, format="json")
         self.assertEqual(resp.json(), {"code": "invalid", "fields": {"title_de": ["required"]}})
+
+    def test_patch_never_overwrites_decision_fields(self):
+        item = self.submission("A")
+        notified = timezone.now()
+        original = ItemPatchSerializer.is_valid
+
+        def notify_meanwhile(serializer, *args, **kwargs):
+            # A notification commits between the view's read and its save.
+            Item.objects.filter(pk=item.pk).update(
+                status="accepted", decided_at=notified, decision_notified_at=notified
+            )
+            return original(serializer, *args, **kwargs)
+
+        with mock.patch.object(ItemPatchSerializer, "is_valid", notify_meanwhile):
+            resp = self.as_user(self.member).patch(
+                self.items_url(f"{item.pk}/"), {"internal_note": "n"}, format="json"
+            )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        item.refresh_from_db()
+        self.assertEqual(item.internal_note, "n")
+        self.assertEqual(item.status, "accepted")
+        self.assertEqual(item.decided_at, notified)
+        self.assertEqual(item.decision_notified_at, notified)
+        self.assertIsNotNone(item.submitted_by_id)
 
     def test_delete_submission_409_team_item_ok(self):
         sub = self.submission()

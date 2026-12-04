@@ -24,7 +24,7 @@ from manage.views.base import ManageAPIView
 from manage.views.registrations import _export_language
 from program import services
 from program.models import Item, Track
-from registrations.services import RegistrationError
+from registrations.services import RegistrationError, lock_event
 
 
 def _validated(data, *, partial=False):
@@ -160,21 +160,30 @@ class ItemListView(ManageAPIView):
 
 class ItemDetailView(ManageAPIView):
     def patch(self, request, pk, iid):
+        """Edit the team fields; never touches status, decision or submitter.
+
+        The row is re-read under lock (event first, global order) and only
+        the sent columns are saved, so a parallel decision or notification
+        is never overwritten.
+        """
         event = get_writable_event(request.user, pk)
-        item = _item(event, iid)
+        _item(event, iid)  # 404 before validation
         serializer = ItemPatchSerializer(
             data=request.data, partial=True, context={"event": event}
         )
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if "kind" in data and data["kind"] != item.kind:
-            return invalid({"kind": ["invalid"]})
-        for name, value in data.items():
-            setattr(item, name, value)
-        if not (item.title_de or item.title_en):
-            return invalid({"title_de": ["required"]})
         with transaction.atomic():
-            item.save()
+            lock_event(event.pk)
+            item = Item.objects.select_for_update().get(pk=iid, event=event)
+            if "kind" in data and data["kind"] != item.kind:
+                return invalid({"kind": ["invalid"]})
+            fields = [name for name in data if name != "kind"]
+            for name in fields:
+                setattr(item, name, data[name])
+            if not (item.title_de or item.title_en):
+                return invalid({"title_de": ["required"]})
+            item.save(update_fields=[*fields, "updated_at"])
             if "contributors" in request.data:
                 services.replace_contributors(item, request.data["contributors"])
         return _entry(event, iid)
