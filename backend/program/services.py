@@ -204,25 +204,32 @@ def _own_item(registration, item_id):
 
 
 def _set_contributors(item, registration, clean):
-    """Replace the contributors: the submitter's own row (identified by its
-    registration, re-added if the team removed it) first, then the others."""
-    item.contributors.all().delete()
-    rows = [
+    """Replace the contributors with the submitter's own row plus the others.
+
+    The own row is identified by its registration, not by position: it keeps
+    the place the team gave it, and is re-added first if the team removed it.
+    """
+    rows = list(item.contributors.order_by("position", "id"))
+    index = next(
+        (i for i, c in enumerate(rows) if c.registration_id == registration.id), 0
+    )
+    people = [
+        Contributor(item=item, name=p["name"], affiliation=p["affiliation"])
+        for p in clean["contributors"]
+    ]
+    people.insert(
+        min(index, len(people)),
         Contributor(
             item=item,
-            position=0,
             name=registration.name,
             affiliation=clean["affiliation"],
             registration=registration,
-        )
-    ]
-    rows += [
-        Contributor(
-            item=item, position=i, name=p["name"], affiliation=p["affiliation"]
-        )
-        for i, p in enumerate(clean["contributors"], start=1)
-    ]
-    Contributor.objects.bulk_create(rows)
+        ),
+    )
+    for position, person in enumerate(people):
+        person.position = position
+    item.contributors.all().delete()
+    Contributor.objects.bulk_create(people)
 
 
 def _apply(item, registration, clean):

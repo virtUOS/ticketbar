@@ -181,7 +181,7 @@ class SubmissionSettingsTests(EventSetup):
         self.assertEqual(self.patch({"submissions_open_at": None}).status_code, 200)
 
     def test_limit_must_be_positive(self):
-        for value in (0, -1, "x"):
+        for value in (0, -1, "x", "1.5"):
             resp = self.patch({"submission_limit": value})
             self.assertEqual(resp.status_code, 400, value)
             self.assertEqual(list(resp.json()["fields"]), ["submission_limit"])
@@ -319,6 +319,10 @@ class ItemApiTests(EventSetup):
         self.assertEqual(resp.json(), {"code": "invalid", "fields": {"track": ["invalid"]}})
         resp = self.client.patch(self.items_url(f"{item.pk}/"), {"title_de": "", "title_en": ""}, format="json")
         self.assertEqual(resp.json(), {"code": "invalid", "fields": {"title_de": ["required"]}})
+        # A blank or invalid duration (sent as text by the dialog) is reported, not ignored.
+        for value in ("", "x"):
+            resp = self.client.patch(self.items_url(f"{item.pk}/"), {"duration_minutes": value}, format="json")
+            self.assertEqual(resp.json(), {"code": "invalid", "fields": {"duration_minutes": ["invalid"]}}, value)
 
     def test_patch_never_overwrites_decision_fields(self):
         item = self.submission("A")

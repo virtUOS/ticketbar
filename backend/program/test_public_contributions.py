@@ -236,6 +236,42 @@ class PublicContributionTests(TestCase):
             [("Grace Hopper", False), ("Ada Lovelace", True)],
         )
 
+    def test_edit_keeps_position_of_own_row_after_team_reorder(self):
+        self.post(
+            contributors=[
+                {"name": "Grace Hopper", "affiliation": "Navy"},
+                {"name": "Alan Turing", "affiliation": "NPL"},
+            ]
+        )
+        item = Item.objects.get()
+        # The team puts the submitter second.
+        for position, name in enumerate(["Grace Hopper", "Ada Lovelace", "Alan Turing"]):
+            item.contributors.filter(name=name).update(position=position)
+        listed = self.items()[0]["contributors"]
+        body = self.data(
+            affiliation="HOI",
+            contributors=[
+                {"name": c["name"], "affiliation": c["affiliation"]}
+                for c in listed
+                if not c["own"]
+            ],
+        )
+        r = self.client.patch(
+            self.base() + f"contributions/{item.id}/", body, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        rows = list(
+            item.contributors.values_list("name", "affiliation", "registration_id")
+        )
+        self.assertEqual(
+            rows,
+            [
+                ("Grace Hopper", "Navy", None),
+                ("Ada Lovelace", "HOI", self.reg.id),
+                ("Alan Turing", "NPL", None),
+            ],
+        )
+
     def test_texts_in_registration_language_not_request_language(self):
         reg = make_registration(self.event, language="en")
         r = self.client.post(
