@@ -13,6 +13,8 @@ export const MAX_CONTRIBUTORS = 10;
 
 export type ContributionStatus = "submitted" | "accepted" | "rejected" | "withdrawn";
 export type Person = { name: string; affiliation: string };
+/** A listed contributor; `own` marks the submitter's row (found by registration, not position). */
+export type ListedPerson = Person & { own: boolean };
 
 export type ContributionItem = {
   id: number;
@@ -21,8 +23,8 @@ export type ContributionItem = {
   duration_minutes: number;
   track: number | null;
   status: ContributionStatus;
-  /** Position 0 is the submitter. */
-  contributors: Person[];
+  /** In the team's order; the submitter's row is marked `own` (the team may have removed it). */
+  contributors: ListedPerson[];
   can_edit: boolean;
   can_withdraw: boolean;
 };
@@ -66,8 +68,8 @@ export const draftFromItem = (item: ContributionItem): ContributionDraft => ({
   abstract: item.abstract,
   duration: item.duration_minutes,
   track: item.track,
-  affiliation: item.contributors[0]?.affiliation ?? "",
-  contributors: item.contributors.slice(1).map((p) => ({ ...p })),
+  affiliation: item.contributors.find((p) => p.own)?.affiliation ?? "",
+  contributors: item.contributors.filter((p) => !p.own).map(({ name, affiliation }) => ({ name, affiliation })),
   consent: false,
 });
 

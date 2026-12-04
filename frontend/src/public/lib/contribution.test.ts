@@ -68,12 +68,32 @@ describe("contribution draft", () => {
   it("splits the submitter from the further persons when editing", () => {
     const d = draftFromItem({
       id: 1, title: "T", abstract: "", duration_minutes: 20, track: null, status: "submitted",
-      contributors: [{ name: "Me", affiliation: "Uni" }, { name: "Ada", affiliation: "X" }],
+      contributors: [{ name: "Me", affiliation: "Uni", own: true }, { name: "Ada", affiliation: "X", own: false }],
       can_edit: true, can_withdraw: true,
     });
     expect(d.affiliation).toBe("Uni");
     expect(d.contributors).toEqual([{ name: "Ada", affiliation: "X" }]);
     expect(d.consent).toBe(false);
+  });
+
+  it("finds the submitter by the own mark, not by position", () => {
+    const item = {
+      id: 1, title: "T", abstract: "", duration_minutes: 20, track: null, status: "submitted" as const,
+      can_edit: true, can_withdraw: true,
+    };
+    const reordered = draftFromItem({
+      ...item,
+      contributors: [{ name: "Ada", affiliation: "X", own: false }, { name: "Me", affiliation: "Uni", own: true }],
+    });
+    expect(reordered.affiliation).toBe("Uni");
+    expect(reordered.contributors).toEqual([{ name: "Ada", affiliation: "X" }]);
+    // The team removed the own row: nobody else is taken for the submitter or lost.
+    const removed = draftFromItem({
+      ...item,
+      contributors: [{ name: "Ada", affiliation: "X", own: false }, { name: "Bob", affiliation: "", own: false }],
+    });
+    expect(removed.affiliation).toBe("");
+    expect(removed.contributors).toEqual([{ name: "Ada", affiliation: "X" }, { name: "Bob", affiliation: "" }]);
   });
 
   it("flattens the server field errors", () => {

@@ -3,8 +3,11 @@
 
 """Contribution submissions by participants.
 
-All writes lock the registration row (``select_for_update``) so the
-per-person ``submission_limit`` cannot be exceeded by parallel requests.
+All writes lock rows in the global order event, registration, item
+(``select_for_update``), the same order as the seat logic. The registration
+lock keeps the per-person ``submission_limit`` from being exceeded by
+parallel requests; the event lock serializes participant edits with the
+team's decisions and notifications.
 Errors are ``RegistrationError`` codes; validation problems come as
 ``RegistrationError("invalid", fields={field: [code]})``.
 """
@@ -15,7 +18,7 @@ from program.models import Contributor, Item
 from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
 from registrations.models import Registration, TimelineEntry
 from registrations.serializers import PUBLIC_EVENT_STATUSES
-from registrations.services import RegistrationError, _add_timeline
+from registrations.services import RegistrationError, _add_timeline, lock_event
 
 TITLE_MAX = 200
 ABSTRACT_MAX = 3000
@@ -178,6 +181,8 @@ def _validate(event, data):
 
 
 def _lock(registration):
+    """Lock the event, then the registration (global lock order)."""
+    lock_event(registration.event_id)
     return Registration.objects.select_for_update().get(pk=registration.pk)
 
 
@@ -199,6 +204,8 @@ def _own_item(registration, item_id):
 
 
 def _set_contributors(item, registration, clean):
+    """Replace the contributors: the submitter's own row (identified by its
+    registration, re-added if the team removed it) first, then the others."""
     item.contributors.all().delete()
     rows = [
         Contributor(
@@ -300,13 +307,15 @@ TEAM_MAX_CONTRIBUTORS = 50
 def decide(item, decision, *, actor, now=None):
     """Accept, reject or reopen a submitted contribution until it is notified.
 
-    Locks the item row (same order as ``notify_decisions``: items only), so a
-    decision can never slip in between notification and ``decision_notified_at``.
+    Locks the event, then the item (global order event, registration, item,
+    like ``notify_decisions``), so a decision can never slip in between
+    notification and ``decision_notified_at``.
     """
     now = now or timezone.now()
     if not isinstance(decision, str) or decision not in DECISIONS:
         raise RegistrationError("invalid", fields={"decision": ["invalid"]})
     with transaction.atomic():
+        lock_event(item.event_id)
         item = Item.objects.select_for_update().get(pk=item.pk)
         if item.submitted_by_id is None or item.status == Item.Status.WITHDRAWN:
             raise RegistrationError("not_editable")
@@ -328,15 +337,26 @@ def pending_notifications(event):
     )
 
 
-def _title_in(item, language):
-    return getattr(item, f"title_{language}", "") or item.title_de or item.title_en
+def text_in(item, field, language):
+    """``field`` (title/abstract) in ``language``, else the other language."""
+    return (
+        getattr(item, f"{field}_{language}", "")
+        or getattr(item, f"{field}_de")
+        or getattr(item, f"{field}_en")
+        or ""
+    )
 
 
 def notify_decisions(event, *, note_by_lang, actor, now=None):
-    """Write one timeline entry per decided, not yet notified contribution."""
+    """Write one timeline entry per decided, not yet notified contribution.
+
+    Locks the event first (global order), then the items. A missing note in
+    the registration's language falls back to the other language.
+    """
     now = now or timezone.now()
     count = 0
     with transaction.atomic():
+        lock_event(event.pk)
         items = list(
             pending_notifications(event)
             .select_for_update(of=("self",))
@@ -345,6 +365,8 @@ def notify_decisions(event, *, note_by_lang, actor, now=None):
         )
         for item in items:
             registration = item.submitted_by
+            lang = registration.language
+            other = "en" if lang == "de" else "de"
             kind = (
                 TimelineEntry.Kind.CONTRIBUTION_ACCEPTED
                 if item.status == Item.Status.ACCEPTED
@@ -355,8 +377,8 @@ def notify_decisions(event, *, note_by_lang, actor, now=None):
                 kind,
                 {
                     "item": item.id,
-                    "title": _title_in(item, registration.language),
-                    "note": note_by_lang.get(registration.language, ""),
+                    "title": text_in(item, "title", lang),
+                    "note": note_by_lang.get(lang) or note_by_lang.get(other, ""),
                 },
                 now,
                 actor=actor,

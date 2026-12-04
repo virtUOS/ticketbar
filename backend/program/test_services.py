@@ -62,6 +62,17 @@ class ProgramSubmitTests(TestCase):
     def assertCode(self, ctx, code):
         self.assertEqual(ctx.exception.code, code)
 
+    def assertLockOrder(self, queries, tables):
+        """The rows are locked (FOR UPDATE) in the global order of ``tables``."""
+        locked = []
+        for q in queries.captured_queries:
+            if "FOR UPDATE" not in q["sql"]:
+                continue
+            table = q["sql"].split(" FROM ", 1)[1].split()[0].strip('"')
+            if table in tables and table not in locked:
+                locked.append(table)
+        self.assertEqual(locked, tables)
+
     def assertField(self, field, code, **kw):
         with self.assertRaises(RegistrationError) as ctx:
             services.submit(self.reg, self.data(**kw))
@@ -193,12 +204,7 @@ class ProgramSubmitTests(TestCase):
         self.event.save()
         with CaptureQueriesContext(connection) as queries:
             services.submit(self.reg, self.data())
-        locks = [
-            q["sql"]
-            for q in queries.captured_queries
-            if "FOR UPDATE" in q["sql"] and "registrations_registration" in q["sql"]
-        ]
-        self.assertTrue(locks, "registration row is not locked")
+        self.assertLockOrder(queries, ["events_event", "registrations_registration"])
         with self.assertRaises(RegistrationError) as ctx:
             services.submit(self.reg, self.data())
         self.assertCode(ctx, "submission_limit")
@@ -359,3 +365,34 @@ class ProgramSubmitTests(TestCase):
         with self.assertRaises(RegistrationError) as ctx:
             services.withdraw(self.reg, item.id)
         self.assertCode(ctx, "not_eligible")
+
+    def test_update_and_withdraw_lock_event_registration_item(self):
+        item = services.submit(self.reg, self.data())
+        order = ["events_event", "registrations_registration", "program_item"]
+        with CaptureQueriesContext(connection) as queries:
+            services.update_submission(self.reg, item.id, self.data(title="Neu"))
+        self.assertLockOrder(queries, order)
+        with CaptureQueriesContext(connection) as queries:
+            services.withdraw(self.reg, item.id)
+        self.assertLockOrder(queries, order)
+
+    def test_decide_and_notify_lock_event_first(self):
+        item = services.submit(self.reg, self.data())
+        with CaptureQueriesContext(connection) as queries:
+            services.decide(item, "accepted", actor=None)
+        self.assertLockOrder(queries, ["events_event", "program_item"])
+        with CaptureQueriesContext(connection) as queries:
+            services.notify_decisions(self.event, note_by_lang={}, actor=None)
+        self.assertLockOrder(queries, ["events_event", "program_item"])
+
+    def test_notify_note_falls_back_to_other_language(self):
+        reg = make_registration(self.event, language="en")
+        item = services.submit(reg, self.data(title="My talk"))
+        services.decide(item, "accepted", actor=None)
+        services.notify_decisions(
+            self.event, note_by_lang={"de": "Danke", "en": ""}, actor=None
+        )
+        entry = TimelineEntry.objects.get(
+            registration=reg, kind=TimelineEntry.Kind.CONTRIBUTION_ACCEPTED
+        )
+        self.assertEqual(entry.data["note"], "Danke")

@@ -3,10 +3,11 @@
 
 from django.core.cache import cache
 from django.test import TestCase
+from django.utils.timezone import now
 from rest_framework.test import APIClient
 
 from events.testing import make_event
-from program.models import Item, Track
+from program.models import Contributor, Item, Track
 from program.test_services import make_registration
 from registrations.engine.status import CANCELLED
 
@@ -65,8 +66,8 @@ class PublicContributionTests(TestCase):
         self.assertEqual(
             item["contributors"],
             [
-                {"name": "Ada Lovelace", "affiliation": "Uni OS"},
-                {"name": "Grace Hopper", "affiliation": "Navy"},
+                {"name": "Ada Lovelace", "affiliation": "Uni OS", "own": True},
+                {"name": "Grace Hopper", "affiliation": "Navy", "own": False},
             ],
         )
         self.assertTrue(item["can_edit"])
@@ -159,3 +160,95 @@ class PublicContributionTests(TestCase):
             self.client.get(self.base())
             self.client.get(self.base() + "contributions/")
         self.assertEqual(list(Item.objects.values()), before)
+
+    def items(self, reg=None, query=""):
+        return self.client.get(self.base(reg) + query).json()["submissions"]["items"]
+
+    def test_silent_decision_still_shows_submitted_without_actions(self):
+        self.post()
+        for status in (Item.Status.ACCEPTED, Item.Status.REJECTED):
+            with self.subTest(status=status):
+                Item.objects.update(status=status, decided_at=now())
+                (item,) = self.items()
+                self.assertEqual(item["status"], "submitted")
+                self.assertFalse(item["can_edit"])
+                self.assertFalse(item["can_withdraw"])
+
+    def test_notified_decision_shows_real_status(self):
+        self.post()
+        for status in (Item.Status.ACCEPTED, Item.Status.REJECTED):
+            with self.subTest(status=status):
+                Item.objects.update(
+                    status=status, decided_at=now(), decision_notified_at=now()
+                )
+                (item,) = self.items()
+                self.assertEqual(item["status"], status)
+                self.assertFalse(item["can_edit"])
+                self.assertFalse(item["can_withdraw"])
+
+    def test_edit_after_team_removed_own_row_keeps_other_contributors(self):
+        self.post(
+            contributors=[
+                {"name": "Grace Hopper", "affiliation": "Navy"},
+                {"name": "Alan Turing", "affiliation": "NPL"},
+            ]
+        )
+        item = Item.objects.get()
+        # The team drops the submitter's own row; the others stay.
+        item.contributors.filter(registration=self.reg).delete()
+        (listed,) = self.items()
+        self.assertFalse(any(c["own"] for c in listed["contributors"]))
+        # Build the body like the form does: own row = affiliation, others as rows.
+        own = [c for c in listed["contributors"] if c["own"]]
+        body = self.data(
+            title=listed["title"],
+            affiliation=own[0]["affiliation"] if own else "",
+            contributors=[
+                {"name": c["name"], "affiliation": c["affiliation"]}
+                for c in listed["contributors"]
+                if not c["own"]
+            ],
+        )
+        r = self.client.patch(
+            self.base() + f"contributions/{item.id}/", body, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        rows = list(
+            item.contributors.values_list("position", "name", "registration_id")
+        )
+        self.assertEqual(
+            rows,
+            [
+                (0, "Ada Lovelace", self.reg.id),
+                (1, "Grace Hopper", None),
+                (2, "Alan Turing", None),
+            ],
+        )
+
+    def test_own_row_found_by_registration_not_position(self):
+        self.post()
+        item = Item.objects.get()
+        # The team reorders: the submitter is no longer first.
+        Contributor.objects.filter(item=item, registration=self.reg).update(position=5)
+        listed = self.items()[0]["contributors"]
+        self.assertEqual(
+            [(c["name"], c["own"]) for c in listed],
+            [("Grace Hopper", False), ("Ada Lovelace", True)],
+        )
+
+    def test_texts_in_registration_language_not_request_language(self):
+        reg = make_registration(self.event, language="en")
+        r = self.client.post(
+            self.base(reg) + "contributions/",
+            self.data(title="My talk", abstract="About"),
+            format="json",
+        )
+        self.assertEqual(r.status_code, 201)
+        # The team adds a German translation; the participant still sees their own.
+        Item.objects.update(title_de="Mein Vortrag", abstract_de="Worum")
+        (item,) = self.items(reg, "?lang=de")
+        self.assertEqual((item["title"], item["abstract"]), ("My talk", "About"))
+        # An empty own column falls back to the other language.
+        Item.objects.update(title_en="", abstract_en="")
+        (item,) = self.items(reg, "?lang=en")
+        self.assertEqual((item["title"], item["abstract"]), ("Mein Vortrag", "Worum"))

@@ -95,17 +95,31 @@ class RegistrationPageView(_PublicView):
             )
 
 
-def _item_payload(item, window_open):
+def _shown_status(item):
+    """A decision stays invisible ("submitted") until it is communicated."""
+    decided = item.status in (Item.Status.ACCEPTED, Item.Status.REJECTED)
+    if decided and item.decision_notified_at is None:
+        return Item.Status.SUBMITTED
+    return item.status
+
+
+def _item_payload(item, registration, window_open):
     submitted = item.status == Item.Status.SUBMITTED
+    lang = registration.language
     return {
         "id": item.id,
-        "title": item.title,
-        "abstract": item.abstract,
+        "title": services.text_in(item, "title", lang),
+        "abstract": services.text_in(item, "abstract", lang),
         "duration_minutes": item.duration_minutes,
         "track": item.track_id,
-        "status": item.status,
+        "status": _shown_status(item),
+        # ``own`` marks the submitter's row (by registration, not position).
         "contributors": [
-            {"name": c.name, "affiliation": c.affiliation}
+            {
+                "name": c.name,
+                "affiliation": c.affiliation,
+                "own": c.registration_id == registration.id,
+            }
             for c in item.contributors.all()
         ],
         "can_edit": submitted and window_open,
@@ -116,7 +130,9 @@ def _item_payload(item, window_open):
 def submissions_payload(registration, now):
     """The "submissions" block of ``my_registration`` (None if not relevant).
 
-    Texts come in the active language (modeltranslation fallback).
+    Titles and abstracts come in the registration's language (the columns
+    the participant wrote), falling back to the other language if empty.
+    Undisclosed decisions show as "submitted" (``_shown_status``).
     """
     event = registration.event
     items = list(
@@ -142,7 +158,7 @@ def submissions_payload(registration, now):
         "durations": list(event.submission_durations or []),
         "hint": event.submission_hint,
         "tracks": [{"id": t.id, "name": t.name} for t in event.tracks.all()],
-        "items": [_item_payload(i, window_open) for i in items],
+        "items": [_item_payload(i, registration, window_open) for i in items],
     }
 
 
