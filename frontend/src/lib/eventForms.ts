@@ -10,6 +10,7 @@ import { fromLocalInput, toLocalInput } from "./datetime";
 import { sameDays, type DayForm } from "./schedule";
 import { formatReminderDays, parseReminderDays } from "./attendance";
 import { changedFields } from "./events";
+import { formatDurations, parseDurations } from "./contributions";
 
 /** Rich-text HTML without text or image (like @basicbar/ui's isEmptyHtml, without DOM). */
 export function isEmptyRichText(html: string): boolean {
@@ -65,11 +66,22 @@ export type SettingsForm = {
   contact_email: string;
   registration_opens_at: string;
   registration_closes_at: string;
+  submissions_enabled: boolean;
+  submissions_open_at: string;
+  submissions_close_at: string;
+  /** Comma-separated minutes, see `parseDurations`. */
+  submission_durations: string;
+  /** "" = unlimited. */
+  submission_limit: string;
+  submission_hint_de: string;
+  submission_hint_en: string;
 };
 export const SETTINGS_FIELDS: (keyof SettingsForm)[] = [
   "require_email_verification", "verification_hours", "max_companions", "promote_until_hours_before",
   "reminder_days", "attendance_enabled", "attendance_request_days", "attendance_deadline_days",
   "contact_email", "registration_opens_at", "registration_closes_at",
+  "submissions_enabled", "submissions_open_at", "submissions_close_at", "submission_durations",
+  "submission_limit", "submission_hint_de", "submission_hint_en",
 ];
 
 export function settingsForm(e: Event): SettingsForm {
@@ -85,6 +97,13 @@ export function settingsForm(e: Event): SettingsForm {
     contact_email: e.contact_email,
     registration_opens_at: toLocalInput(e.registration_opens_at),
     registration_closes_at: toLocalInput(e.registration_closes_at),
+    submissions_enabled: e.submissions_enabled,
+    submissions_open_at: toLocalInput(e.submissions_open_at),
+    submissions_close_at: toLocalInput(e.submissions_close_at),
+    submission_durations: formatDurations(e.submission_durations),
+    submission_limit: e.submission_limit === null ? "" : String(e.submission_limit),
+    submission_hint_de: e.submission_hint_de,
+    submission_hint_en: e.submission_hint_en,
   };
 }
 
@@ -111,5 +130,18 @@ export function settingsPatch(initial: SettingsForm, form: SettingsForm): EventP
   if (c.contact_email !== undefined) patch.contact_email = c.contact_email.trim();
   if (c.registration_opens_at !== undefined) patch.registration_opens_at = fromLocalInput(c.registration_opens_at);
   if (c.registration_closes_at !== undefined) patch.registration_closes_at = fromLocalInput(c.registration_closes_at);
+  if (c.submissions_enabled !== undefined) patch.submissions_enabled = c.submissions_enabled;
+  if (c.submissions_open_at !== undefined) patch.submissions_open_at = fromLocalInput(c.submissions_open_at);
+  if (c.submissions_close_at !== undefined) patch.submissions_close_at = fromLocalInput(c.submissions_close_at);
+  if (c.submission_durations !== undefined) {
+    // Invalid text never reaches the API: the page blocks saving (see EventSettings).
+    const minutes = parseDurations(c.submission_durations);
+    if (minutes) patch.submission_durations = minutes;
+  }
+  if (c.submission_limit !== undefined) {
+    patch.submission_limit = c.submission_limit.trim() === "" ? null : Number(c.submission_limit);
+  }
+  if (c.submission_hint_de !== undefined) patch.submission_hint_de = c.submission_hint_de;
+  if (c.submission_hint_en !== undefined) patch.submission_hint_en = c.submission_hint_en;
   return patch as EventPatch;
 }

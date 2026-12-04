@@ -25,6 +25,7 @@ import { EventMessages, MessageDetailPage } from "./pages/events/EventMessages";
 import { EventParticipants } from "./pages/events/EventParticipants";
 import { EventList } from "./pages/events/EventList";
 import { EventNew } from "./pages/events/EventNew";
+import { EventContributions } from "./pages/events/EventContributions";
 import { EventPages } from "./pages/events/EventPages";
 import { EventQuestions } from "./pages/events/EventQuestions";
 import { EventQuotas } from "./pages/events/EventQuotas";
@@ -54,6 +55,7 @@ const router = createBrowserRouter([
           { path: "kontingente", element: <EventQuotas /> },
           { path: "fragen", element: <EventQuestions /> },
           { path: "seiten", element: <EventPages /> },
+          { path: "beitraege", element: <EventContributions /> },
           { path: "team", element: <EventTeam /> },
           { path: "einstellungen", element: <EventSettings /> },
           { path: "*", element: <NotFound /> },

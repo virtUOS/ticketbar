@@ -35,6 +35,13 @@ import type {
   Page,
   ManagedPage,
   PageInput,
+  ItemDecision,
+  ItemFilter,
+  ItemInput,
+  ItemList,
+  ManagedItem,
+  Track,
+  TrackInput,
   Question,
   QuestionInput,
   QuestionTemplate,
@@ -246,6 +253,34 @@ export const deletePage = (eventId: number, id: number) =>
   request<void>(`${BASE}/events/${eventId}/pages/${id}/`, json("DELETE"));
 export const orderPages = (eventId: number, ids: number[]) =>
   request<ManagedPage[]>(`${BASE}/events/${eventId}/pages/order/`, json("POST", { ids }));
+
+// --- Contributions ("Beiträge") and tracks ------------------------------------------------
+
+export const listTracks = (eventId: number) => request<Track[]>(`${BASE}/events/${eventId}/tracks/`);
+export const createTrack = (eventId: number, data: TrackInput) =>
+  request<Track>(`${BASE}/events/${eventId}/tracks/`, json("POST", data));
+export const patchTrack = (eventId: number, id: number, data: TrackInput) =>
+  request<Track>(`${BASE}/events/${eventId}/tracks/${id}/`, json("PATCH", data));
+export const deleteTrack = (eventId: number, id: number) =>
+  request<void>(`${BASE}/events/${eventId}/tracks/${id}/`, json("DELETE"));
+export const orderTracks = (eventId: number, ids: number[]) =>
+  request<Track[]>(`${BASE}/events/${eventId}/tracks/order/`, json("POST", { ids }));
+
+export const listItems = (eventId: number, filter: ItemFilter = {}) =>
+  request<ItemList>(`${BASE}/events/${eventId}/items/${query(filter)}`);
+export const createItem = (eventId: number, data: ItemInput) =>
+  request<ManagedItem>(`${BASE}/events/${eventId}/items/`, json("POST", data));
+export const patchItem = (eventId: number, id: number, data: ItemInput) =>
+  request<ManagedItem>(`${BASE}/events/${eventId}/items/${id}/`, json("PATCH", data));
+export const deleteItem = (eventId: number, id: number) =>
+  request<void>(`${BASE}/events/${eventId}/items/${id}/`, json("DELETE"));
+export const decideItem = (eventId: number, id: number, decision: ItemDecision) =>
+  request<ManagedItem>(`${BASE}/events/${eventId}/items/${id}/decide/`, json("POST", { decision }));
+export const notifyDecisions = (eventId: number, note_de: string, note_en: string) =>
+  request<{ sent: number }>(`${BASE}/events/${eventId}/items/notify/`, json("POST", { note_de, note_en }));
+/** The file and its Content-Disposition header (for the file name). */
+export const exportItems = (eventId: number, lang?: string) =>
+  downloadFile(`${BASE}/events/${eventId}/items/export.csv${query({ lang })}`);
 
 // --- Question templates -------------------------------------------------------------
 

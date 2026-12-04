@@ -68,6 +68,11 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   full_closed: "The event is fully booked.",
   too_many_companions: "Too many companions.",
   invalid_answers: "Please check the answers to the questions.",
+  // Contributions
+  decision_notified: "The decision has already been communicated and can no longer be changed.",
+  item_is_submission: "Submitted contributions cannot be deleted. Reject them instead.",
+  not_editable: "This contribution can no longer be changed.",
+  too_many: "There are too many entries.",
   // Messages
   no_recipients: "Nobody in the chosen groups can receive this message.",
   // Field-level codes that may also arrive as non-field errors
@@ -118,6 +123,17 @@ const FIELD_SPECIFIC_TEXTS: Readonly<Record<string, string>> = {
   "days:start_hours": "Start time between {{min}} and {{max}} o'clock.",
   "days:duration_grid": "Please choose the duration in 15-minute steps.",
   "days:duration_range": "Duration between 15 minutes and 12 hours.",
+  "submission_durations:required": "Please enter at least one duration.",
+  "submission_durations:invalid": "Please enter up to 10 different whole numbers between 5 and 480, separated by commas.",
+  "submissions_close_at:invalid": "Submissions must close after they open.",
+  "submission_limit:min_value": "The limit must be at least 1.",
+  "submission_limit:invalid": "Please enter a whole number of at least 1.",
+  "color:invalid": "Please choose one of the colours.",
+  "kind:invalid": "The type of an entry cannot be changed.",
+  "contributors:too_many": "There are too many contributors.",
+  "contributors:required": "Please enter a name for every contributor.",
+  "contributors:max_length": "A name or affiliation is too long.",
+  "duration_minutes:invalid": "Please enter a duration between 1 and 600 minutes.",
 };
 
 const own = (table: Readonly<Record<string, string>>, code: string) =>
