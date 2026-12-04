@@ -12,7 +12,7 @@ hide:
 
 <p class="tb-eyebrow">Open Source · virtUOS, Universität Osnabrück</p>
 
-<h1 class="tb-hero__title">Anmelden, nachrücken, dabei sein — <span>ohne Excel nebenher.</span></h1>
+<h1 class="tb-hero__title">Veranstaltungen organisieren — <span>einfach gemacht.</span></h1>
 
 <p class="tb-hero__lead">
 ticketBAR organisiert die Anmeldung zu kostenlosen Veranstaltungen: Workshops,
