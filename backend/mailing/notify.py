@@ -63,7 +63,7 @@ ATTENDANCE_RELEASED = "attendance_released"
 # Templates that point to the team's notes (my_registration_section).
 HINT_TEMPLATES = (CONFIRMED, PENDING, WAITLISTED)
 # Templates that point to the "registered only" info pages.
-PAGES_HINT_TEMPLATES = (CONFIRMED, REMINDER)
+PAGES_HINT_TEMPLATES = (CONFIRMED,)
 
 # Mail for a registration's current status (after "registered"/"verified").
 STATUS_TEMPLATES = {CONFIRMED: CONFIRMED, PENDING: PENDING, WAITLISTED: WAITLISTED}

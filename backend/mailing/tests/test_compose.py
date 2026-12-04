@@ -165,6 +165,28 @@ class ComposeTests(TestCase):
         self.assertNotIn("Meine Anmeldung öffnen", html)
         self.assertNotIn("Meine Anmeldung öffnen", m.body)
 
+    def test_reminder_does_not_mention_participant_pages(self):
+        start = timezone.now() + timedelta(days=3)
+        ev = make_event(
+            require_email_verification=False,
+            starts_at=start,
+            ends_at=start + timedelta(hours=2),
+        )
+        Page.objects.create(
+            event=ev, slug="hotels", title_de="Hotels",
+            visibility=Page.Visibility.REGISTERED, is_published=True,
+        )
+        r = self.register(ev)
+        mail.outbox.clear()
+        notify.on_timeline(
+            TimelineEntry.objects.create(
+                registration=r, kind=Kind.REMINDER, data={"days": 3}
+            )
+        )
+        (m,) = mail.outbox
+        for part in (m.body, html_of(m)):
+            self.assertNotIn("Weitere Informationen für Teilnehmende", part)
+
     def test_reminder_has_cant_make_it_section(self):
         start = timezone.now() + timedelta(days=3)
         ev = make_event(
