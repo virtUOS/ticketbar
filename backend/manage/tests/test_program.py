@@ -3,11 +3,13 @@
 
 from datetime import timedelta
 
+from django.core import mail
 from django.utils import timezone
 
 from events.models import Event
-from manage.tests.test_events import EventSetup
-from program.models import Item, Track
+from manage.tests.test_events import EventSetup, add_registration
+from program.models import Contributor, Item, Track
+from registrations.models import TimelineEntry
 
 
 class TrackApiTests(EventSetup):
@@ -204,3 +206,253 @@ class SubmissionSettingsTests(EventSetup):
         self.assertEqual((copied.name_de, copied.name_en, copied.color, copied.position), ("Technik", "Tech", "teal", 4))
         self.assertFalse(Item.objects.filter(event=copy).exists())
         self.assertEqual(Item.objects.filter(event=self.event).count(), 1)
+
+
+class ItemApiTests(EventSetup):
+    def items_url(self, suffix=""):
+        return self.url(suffix=f"items/{suffix}")
+
+    def submission(self, title="Talk", *, status="submitted", lang="de", reg=None, **kw):
+        reg = reg or add_registration(self.event, self.quota, "confirmed")
+        if reg.language != lang:
+            reg.language = lang
+            reg.save(update_fields=["language"])
+        item = Item.objects.create(
+            event=self.event, title_de=title if lang == "de" else "",
+            title_en=title if lang == "en" else "", duration_minutes=30,
+            status=status, submitted_by=reg, **kw,
+        )
+        Contributor.objects.create(item=item, position=0, name=reg.name, registration=reg)
+        return item
+
+    def team_item(self, title="Pause", **kw):
+        return Item.objects.create(
+            event=self.event, title_de=title, duration_minutes=15, status="accepted", **kw
+        )
+
+    def test_list_filters_and_pending(self):
+        track = Track.objects.create(event=self.event, name_de="T")
+        a = self.submission("A", track=track, internal_note="intern")
+        b = self.submission("B", status="accepted")
+        self.submission("C", status="withdrawn")
+        self.team_item("Pause", kind="break")
+        resp = self.as_user(self.member).get(self.items_url())
+        self.assertEqual(resp.status_code, 200, resp.content)
+        body = resp.json()
+        self.assertEqual(len(body["items"]), 4)
+        self.assertEqual(body["pending_notifications"], 1)
+        first = body["items"][0]
+        self.assertEqual(first["id"], a.pk)
+        self.assertEqual(first["internal_note"], "intern")
+        self.assertEqual(first["track"], track.pk)
+        self.assertEqual(first["submitted_by"]["id"], a.submitted_by_id)
+        self.assertEqual(
+            set(first["submitted_by"]), {"id", "name", "email", "status"}
+        )
+        self.assertEqual(first["contributors"][0]["registration"], a.submitted_by_id)
+        self.assertIsNone(body["items"][3]["submitted_by"])
+        ids = lambda q: [i["id"] for i in self.client.get(self.items_url(q)).json()["items"]]  # noqa: E731
+        self.assertEqual(ids("?status=accepted"), [b.pk, body["items"][3]["id"]])
+        self.assertEqual(ids(f"?track={track.pk}"), [a.pk])
+        self.assertEqual(ids("?kind=break"), [body["items"][3]["id"]])
+        self.assertEqual(self.client.get(self.items_url("?status=x")).status_code, 400)
+
+    def test_team_creates_session(self):
+        track = Track.objects.create(event=self.event, name_de="T")
+        resp = self.as_user(self.member).post(
+            self.items_url(),
+            {
+                "kind": "session", "title_de": "Eröffnung", "title_en": "Opening",
+                "abstract_de": "Text", "duration_minutes": 45, "track": track.pk,
+                "contributors": [{"name": "Ada", "affiliation": "Uni"}, {"name": "Bob"}],
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        body = resp.json()
+        self.assertEqual((body["status"], body["submitted_by"]), ("accepted", None))
+        self.assertEqual([c["name"] for c in body["contributors"]], ["Ada", "Bob"])
+        item = Item.objects.get(pk=body["id"])
+        self.assertEqual((item.title_en, item.track_id, item.duration_minutes), ("Opening", track.pk, 45))
+
+    def test_create_validation(self):
+        foreign = Track.objects.create(event=self.km_event, name_de="F")
+        for data, fields in (
+            ({"duration_minutes": 10}, {"title_de": ["required"]}),
+            ({"title_de": "A", "duration_minutes": 0}, {"duration_minutes": ["invalid"]}),
+            ({"title_de": "A", "duration_minutes": 601}, {"duration_minutes": ["invalid"]}),
+            ({"title_de": "A", "duration_minutes": 10, "kind": "x"}, {"kind": ["invalid"]}),
+            ({"title_de": "A", "duration_minutes": 10, "track": foreign.pk}, {"track": ["invalid"]}),
+            ({"title_de": "A", "duration_minutes": 10, "contributors": [{"name": ""}]}, {"contributors": ["required"]}),
+        ):
+            resp = self.as_user(self.member).post(self.items_url(), data, format="json")
+            self.assertEqual(resp.status_code, 400, data)
+            self.assertEqual(resp.json(), {"code": "invalid", "fields": fields}, data)
+        self.assertFalse(Item.objects.exists())
+
+    def test_patch_submission_and_contributors(self):
+        item = self.submission("A")
+        other = add_registration(self.event, self.quota, "confirmed")
+        resp = self.as_user(self.member).patch(
+            self.items_url(f"{item.pk}/"),
+            {"title_en": "A en", "internal_note": "n", "duration_minutes": 20}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        item.refresh_from_db()
+        self.assertEqual((item.title_en, item.internal_note, item.duration_minutes), ("A en", "n", 20))
+        # Omitted contributors stay, own registration link is kept, a foreign one is dropped.
+        self.assertEqual(item.contributors.count(), 1)
+        resp = self.client.patch(
+            self.items_url(f"{item.pk}/"),
+            {"contributors": [
+                {"name": "Neu", "registration": item.submitted_by_id},
+                {"name": "Fremd", "affiliation": "X", "registration": other.pk},
+            ]},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        rows = list(item.contributors.values_list("position", "name", "registration_id"))
+        self.assertEqual(rows, [(0, "Neu", item.submitted_by_id), (1, "Fremd", None)])
+        resp = self.client.patch(self.items_url(f"{item.pk}/"), {"track": self.km_event.tracks.count() + 9999}, format="json")
+        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"track": ["invalid"]}})
+        resp = self.client.patch(self.items_url(f"{item.pk}/"), {"title_de": "", "title_en": ""}, format="json")
+        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"title_de": ["required"]}})
+
+    def test_delete_submission_409_team_item_ok(self):
+        sub = self.submission()
+        resp = self.as_user(self.member).delete(self.items_url(f"{sub.pk}/"))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "item_is_submission"})
+        mine = self.team_item()
+        self.assertEqual(self.client.delete(self.items_url(f"{mine.pk}/")).status_code, 204)
+        self.assertFalse(Item.objects.filter(pk=mine.pk).exists())
+
+    def test_decide_and_undo_before_notify(self):
+        item = self.submission()
+        url = self.items_url(f"{item.pk}/decide/")
+        resp = self.as_user(self.member).post(url, {"decision": "accepted"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["status"], "accepted")
+        item.refresh_from_db()
+        self.assertIsNotNone(item.decided_at)
+        resp = self.client.post(url, {"decision": "rejected"}, format="json")
+        self.assertEqual(resp.json()["status"], "rejected")
+        resp = self.client.post(url, {"decision": "submitted"}, format="json")
+        self.assertEqual(resp.json()["status"], "submitted")
+        item.refresh_from_db()
+        self.assertIsNone(item.decided_at)
+        for bad in ("withdrawn", "x", None):
+            resp = self.client.post(url, {"decision": bad}, format="json")
+            self.assertEqual(resp.status_code, 400, bad)
+        item.status = "withdrawn"
+        item.save()
+        resp = self.client.post(url, {"decision": "accepted"}, format="json")
+        self.assertEqual((resp.status_code, resp.json()), (409, {"code": "not_editable"}))
+        mine = self.team_item()
+        resp = self.client.post(self.items_url(f"{mine.pk}/decide/"), {"decision": "rejected"}, format="json")
+        self.assertEqual(resp.status_code, 409)
+
+    def test_decide_after_notify_409(self):
+        item = self.submission()
+        self.as_user(self.member)
+        self.client.post(self.items_url(f"{item.pk}/decide/"), {"decision": "accepted"}, format="json")
+        self.assertEqual(self.client.post(self.items_url("notify/"), {}, format="json").json(), {"sent": 1})
+        resp = self.client.post(self.items_url(f"{item.pk}/decide/"), {"decision": "rejected"}, format="json")
+        self.assertEqual((resp.status_code, resp.json()), (409, {"code": "decision_notified"}))
+        item.refresh_from_db()
+        self.assertEqual(item.status, "accepted")
+
+    def test_notify_writes_one_timeline_entry_per_item_and_is_idempotent(self):
+        a = self.submission("A", status="accepted")
+        b = self.submission("B", status="rejected")
+        self.submission("C")  # undecided
+        self.team_item()
+        resp = self.as_user(self.member).post(self.items_url("notify/"), {"note_de": "Danke"}, format="json")
+        self.assertEqual((resp.status_code, resp.json()), (200, {"sent": 2}))
+        kinds = {
+            e.data["item"]: e.kind
+            for e in TimelineEntry.objects.filter(kind__in=["contribution_accepted", "contribution_rejected"])
+        }
+        self.assertEqual(
+            kinds, {a.pk: "contribution_accepted", b.pk: "contribution_rejected"}
+        )
+        a.refresh_from_db()
+        self.assertIsNotNone(a.decision_notified_at)
+        self.assertEqual(self.client.post(self.items_url("notify/"), {}, format="json").json(), {"sent": 0})
+        self.assertEqual(TimelineEntry.objects.filter(kind__startswith="contribution_a").count(), 1)
+        self.assertEqual(self.client.get(self.items_url()).json()["pending_notifications"], 0)
+
+    def test_notify_uses_note_in_registration_language(self):
+        de = self.submission("Titel", status="accepted")
+        en = self.submission("Title", status="accepted", lang="en")
+        resp = self.as_user(self.member).post(
+            self.items_url("notify/"), {"note_de": "Hallo", "note_en": "Hello"}, format="json"
+        )
+        self.assertEqual(resp.json(), {"sent": 2})
+        entry = lambda i: TimelineEntry.objects.get(data__item=i.pk)  # noqa: E731
+        self.assertEqual(entry(de).data, {"item": de.pk, "title": "Titel", "note": "Hallo"})
+        self.assertEqual(entry(en).data, {"item": en.pk, "title": "Title", "note": "Hello"})
+        self.assertEqual(
+            self.client.post(self.items_url("notify/"), {"note_de": 5}, format="json").status_code, 400
+        )
+
+    def test_notify_for_cancelled_registration_sends_no_mail(self):
+        reg = add_registration(self.event, self.quota, "cancelled")
+        item = self.submission("A", status="accepted", reg=reg)
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.as_user(self.member).post(self.items_url("notify/"), {}, format="json")
+        self.assertEqual(resp.json(), {"sent": 1})
+        item.refresh_from_db()
+        self.assertIsNotNone(item.decision_notified_at)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_read_only_member_cannot_notify(self):
+        item = self.submission(status="accepted")
+        Event.objects.filter(pk=self.event.pk).update(locked_by_admin=True)
+        self.as_user(self.member)
+        self.assertEqual(self.client.get(self.items_url()).status_code, 200)
+        for method, suffix, body in (
+            ("post", "notify/", {}),
+            ("post", f"{item.pk}/decide/", {"decision": "rejected"}),
+            ("post", "", {"title_de": "x", "duration_minutes": 5}),
+            ("patch", f"{item.pk}/", {"internal_note": "x"}),
+            ("delete", f"{item.pk}/", None),
+        ):
+            resp = getattr(self.client, method)(self.items_url(suffix), body, format="json")
+            self.assertEqual(resp.status_code, 403, (method, suffix))
+        item.refresh_from_db()
+        self.assertIsNone(item.decision_notified_at)
+
+    def test_foreign_event_item_404(self):
+        foreign = Item.objects.create(
+            event=self.km_event, title_de="F", duration_minutes=5, status="accepted"
+        )
+        self.as_user(self.member)
+        for method, suffix, body in (
+            ("patch", f"{foreign.pk}/", {"internal_note": "x"}),
+            ("delete", f"{foreign.pk}/", None),
+            ("post", f"{foreign.pk}/decide/", {"decision": "rejected"}),
+        ):
+            resp = getattr(self.client, method)(self.items_url(suffix), body, format="json")
+            self.assertEqual(resp.status_code, 404, (method, suffix))
+        self.assertEqual(self.as_user(self.nobody).get(self.items_url()).status_code, 404)
+
+    def test_export_csv(self):
+        reg = add_registration(self.event, self.quota, "confirmed", email="a@example.org")
+        track = Track.objects.create(event=self.event, name_de="Technik")
+        item = self.submission("=Talk", reg=reg, track=track, abstract_de="Kurz")
+        Contributor.objects.create(item=item, position=1, name="Bob", affiliation="Uni")
+        resp = self.as_user(self.member).get(self.items_url("export.csv"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/csv", resp["Content-Type"])
+        self.assertIn("attachment", resp["Content-Disposition"])
+        lines = resp.content.decode("utf-8-sig").split("\r\n")
+        self.assertEqual(
+            lines[0],
+            "ID;Art;Status;Titel;Track;Dauer;Beitragende;Einreichende Person;E-Mail;Kurzfassung",
+        )
+        self.assertEqual(
+            lines[1],
+            f"{item.pk};session;submitted;'=Talk;Technik;30;"
+            f'"{reg.name}; Bob (Uni)";{reg.name};a@example.org;Kurz',
+        )

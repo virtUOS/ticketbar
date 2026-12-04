@@ -4,15 +4,25 @@
 """Tracks of an event: list, create, edit, delete and reorder."""
 from django.db import transaction
 from django.db.models import Max
+from django.http import HttpResponse
+from django.utils import timezone
 from rest_framework import status as http
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
-from manage.errors import invalid
+from manage import exports
+from manage.errors import ApiError, invalid
 from manage.permissions import get_managed_event, get_writable_event
-from manage.serializers.program import TrackSerializer
+from manage.serializers.program import (
+    ItemPatchSerializer,
+    ItemWriteSerializer,
+    TrackSerializer,
+    item_entry,
+)
 from manage.views.base import ManageAPIView
-from program.models import Track
+from program import services
+from program.models import Item, Track
+from registrations.services import RegistrationError
 
 
 def _validated(data, *, partial=False):
@@ -80,3 +90,154 @@ class TrackOrderView(ManageAPIView):
             for position, track_id in enumerate(ids):
                 Track.objects.filter(event=event, pk=track_id).update(position=position)
         return _listing(event)
+
+
+NOTE_MAX = 2000
+
+
+def _items(event):
+    return (
+        Item.objects.filter(event=event)
+        .select_related("submitted_by")
+        .prefetch_related("contributors")
+        .order_by("id")
+    )
+
+
+def _item(event, iid):
+    item = _items(event).filter(pk=iid).first()
+    if item is None:
+        raise NotFound
+    return item
+
+
+def _entry(event, iid):
+    return Response(item_entry(_item(event, iid)))
+
+
+def _filtered(event, params):
+    items = _items(event)
+    for name, choices in (("status", Item.Status.values), ("kind", Item.Kind.values)):
+        value = params.get(name)
+        if value:
+            if value not in choices:
+                raise RegistrationError("invalid", fields={name: ["invalid"]})
+            items = items.filter(**{name: value})
+    track = params.get("track")
+    if track:
+        if not track.isdigit():
+            raise RegistrationError("invalid", fields={"track": ["invalid"]})
+        items = items.filter(track_id=int(track))
+    return items
+
+
+class ItemListView(ManageAPIView):
+    def get(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        return Response(
+            {
+                "items": [item_entry(i) for i in _filtered(event, request.query_params)],
+                "pending_notifications": services.pending_notifications(event).count(),
+            }
+        )
+
+    def post(self, request, pk):
+        event = get_writable_event(request.user, pk)
+        serializer = ItemWriteSerializer(data=request.data, context={"event": event})
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            item = Item(
+                event=event,
+                status=Item.Status.ACCEPTED,
+                **serializer.validated_data,
+            )
+            item.save()
+            services.replace_contributors(item, request.data.get("contributors"))
+        return Response(item_entry(_item(event, item.pk)), status=http.HTTP_201_CREATED)
+
+
+class ItemDetailView(ManageAPIView):
+    def patch(self, request, pk, iid):
+        event = get_writable_event(request.user, pk)
+        item = _item(event, iid)
+        serializer = ItemPatchSerializer(
+            data=request.data, partial=True, context={"event": event}
+        )
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            for name, value in serializer.validated_data.items():
+                setattr(item, name, value)
+            if not (item.title_de or item.title_en):
+                return invalid({"title_de": ["required"]})
+            item.save()
+            if "contributors" in request.data:
+                services.replace_contributors(item, request.data["contributors"])
+        return _entry(event, iid)
+
+    def delete(self, request, pk, iid):
+        event = get_writable_event(request.user, pk)
+        item = _item(event, iid)
+        if item.submitted_by_id is not None:
+            raise ApiError("item_is_submission", status=http.HTTP_409_CONFLICT)
+        item.delete()
+        return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class ItemDecideView(ManageAPIView):
+    def post(self, request, pk, iid):
+        event = get_writable_event(request.user, pk)
+        item = _item(event, iid)
+        services.decide(item, request.data.get("decision"), actor=request.user)
+        return _entry(event, iid)
+
+
+class ItemNotifyView(ManageAPIView):
+    def post(self, request, pk):
+        event = get_writable_event(request.user, pk)
+        notes = {}
+        for lang in ("de", "en"):
+            value = request.data.get(f"note_{lang}", "")
+            if not isinstance(value, str) or len(value.strip()) > NOTE_MAX:
+                return invalid({f"note_{lang}": ["invalid"]})
+            notes[lang] = value.strip()
+        sent = services.notify_decisions(event, note_by_lang=notes, actor=request.user)
+        return Response({"sent": sent})
+
+
+class ItemExportView(ManageAPIView):
+    HEADER = [
+        "ID", "Art", "Status", "Titel", "Track", "Dauer", "Beitragende",
+        "Einreichende Person", "E-Mail", "Kurzfassung",
+    ]
+
+    def get(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        rows = []
+        for item in _items(event).select_related("track"):
+            reg = item.submitted_by
+            people = "; ".join(
+                f"{c.name} ({c.affiliation})" if c.affiliation else c.name
+                for c in item.contributors.all()
+            )
+            rows.append(
+                [
+                    item.pk,
+                    item.kind,
+                    item.status,
+                    item.title_de or item.title_en,
+                    (item.track.name_de or item.track.name_en) if item.track else "",
+                    item.duration_minutes,
+                    people,
+                    reg.name if reg else "",
+                    reg.email if reg else "",
+                    item.abstract_de or item.abstract_en,
+                ]
+            )
+        body = [[exports.safe_cell(v) for v in row] for row in rows]
+        response = HttpResponse(
+            exports.to_csv([exports.safe_cell(h) for h in self.HEADER], body),
+            content_type="text/csv; charset=utf-8",
+        )
+        filename = f"{event.slug}-beitraege-{timezone.localdate().isoformat()}.csv"
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response

@@ -88,13 +88,13 @@ def _text(value, field, errors, *, max_length, required):
     return value
 
 
-def _contributors(value, errors):
+def _contributors(value, errors, limit=MAX_CONTRIBUTORS):
     if value is None:
         return []
     if not isinstance(value, list):
         errors["contributors"] = ["invalid"]
         return []
-    if len(value) > MAX_CONTRIBUTORS:
+    if len(value) > limit:
         errors["contributors"] = ["too_many"]
         return []
     people = []
@@ -285,3 +285,116 @@ def withdraw(registration, item_id, now=None):
         item.status = Item.Status.WITHDRAWN
         item.save(update_fields=["status", "updated_at"])
     return item
+
+
+# --- Team side: decisions, notifications, contributors -----------------------
+
+DECISIONS = {
+    "accepted": Item.Status.ACCEPTED,
+    "rejected": Item.Status.REJECTED,
+    "submitted": Item.Status.SUBMITTED,
+}
+TEAM_MAX_CONTRIBUTORS = 50
+
+
+def decide(item, decision, *, actor, now=None):
+    """Accept, reject or reopen a submitted contribution until it is notified.
+
+    Locks the item row (same order as ``notify_decisions``: items only), so a
+    decision can never slip in between notification and ``decision_notified_at``.
+    """
+    now = now or timezone.now()
+    if decision not in DECISIONS:
+        raise RegistrationError("invalid", fields={"decision": ["invalid"]})
+    with transaction.atomic():
+        item = Item.objects.select_for_update().get(pk=item.pk)
+        if item.submitted_by_id is None or item.status == Item.Status.WITHDRAWN:
+            raise RegistrationError("not_editable")
+        if item.decision_notified_at is not None:
+            raise RegistrationError("decision_notified")
+        item.status = DECISIONS[decision]
+        item.decided_at = None if decision == "submitted" else now
+        item.save(update_fields=["status", "decided_at", "updated_at"])
+    return item
+
+
+def pending_notifications(event):
+    """Contributions whose decision has not been communicated yet."""
+    return Item.objects.filter(
+        event=event,
+        status__in=[Item.Status.ACCEPTED, Item.Status.REJECTED],
+        submitted_by__isnull=False,
+        decision_notified_at__isnull=True,
+    )
+
+
+def _title_in(item, language):
+    return getattr(item, f"title_{language}", "") or item.title_de or item.title_en
+
+
+def notify_decisions(event, *, note_by_lang, actor, now=None):
+    """Write one timeline entry per decided, not yet notified contribution."""
+    now = now or timezone.now()
+    count = 0
+    with transaction.atomic():
+        items = list(
+            pending_notifications(event)
+            .select_for_update(of=("self",))
+            .select_related("submitted_by")
+            .order_by("id")
+        )
+        for item in items:
+            registration = item.submitted_by
+            kind = (
+                TimelineEntry.Kind.CONTRIBUTION_ACCEPTED
+                if item.status == Item.Status.ACCEPTED
+                else TimelineEntry.Kind.CONTRIBUTION_REJECTED
+            )
+            _add_timeline(
+                registration,
+                kind,
+                {
+                    "item": item.id,
+                    "title": _title_in(item, registration.language),
+                    "note": note_by_lang.get(registration.language, ""),
+                },
+                now,
+                actor=actor,
+            )
+            item.decision_notified_at = now
+            item.save(update_fields=["decision_notified_at", "updated_at"])
+            count += 1
+    return count
+
+
+def replace_contributors(item, value):
+    """Replace all contributors of ``item`` with the team-provided list.
+
+    ``registration`` is kept only for ids that already belong to this item.
+    """
+    errors = {}
+    people = _contributors(value, errors, limit=TEAM_MAX_CONTRIBUTORS)
+    if errors:
+        raise RegistrationError("invalid", fields=errors)
+    linked = {
+        c.registration_id
+        for c in item.contributors.all()
+        if c.registration_id is not None
+    }
+    rows = []
+    for position, (person, entry) in enumerate(zip(people, value or [], strict=True)):
+        link = entry.get("registration")
+        if not isinstance(link, int) or isinstance(link, bool) or link not in linked:
+            link = None
+        rows.append(
+            Contributor(
+                item=item,
+                position=position,
+                name=person["name"],
+                affiliation=person["affiliation"],
+                registration_id=link,
+            )
+        )
+    with transaction.atomic():
+        item.contributors.all().delete()
+        Contributor.objects.bulk_create(rows)
