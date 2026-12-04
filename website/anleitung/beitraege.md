@@ -72,12 +72,16 @@ Titel, Kurzfassung, Dauer, Track und Beitragende korrigieren, die Art eines
 Eintrags jedoch nicht ändern. Eingereichte Beiträge lassen sich nicht löschen;
 lehnen Sie sie stattdessen ab.
 
-Eine Entscheidung geht nicht sofort hinaus. Erst **Entscheidungen mitteilen (n)**
-verschickt alle offenen Mails auf einmal. Die Zahl nennt, wie viele es sind. Ein
-Begleittext auf Deutsch und Englisch ist optional und wird jeder Mail in der
-Sprache der Empfängerin oder des Empfängers beigefügt. Die Mails heißen
-„Beitrag angenommen“ und „Beitrag nicht angenommen“ und gehen an die Person, die
-eingereicht hat.
+Eine Entscheidung geht nicht sofort hinaus. Erst **Entscheidungen mitteilen
+(n)** teilt alle offenen Entscheidungen auf einmal per Mail mit. Die Zahl nennt,
+wie viele Entscheidungen es sind. Bis dahin sehen die Einreichenden weiter
+**Eingereicht**, können den Beitrag aber nicht mehr bearbeiten oder
+zurückziehen. Ein Begleittext auf Deutsch und Englisch ist optional und wird
+jeder Mail in der Sprache der Empfängerin oder des Empfängers beigefügt; fehlt
+diese Sprache, steht dort der Text in der anderen. Die Mails heißen „Beitrag
+angenommen“ und „Beitrag nicht angenommen“ und gehen an die Person, die
+eingereicht hat. Abgesagte oder abgelehnte Anmeldungen bekommen keine Mails zu
+Beiträgen; ihre Entscheidung gilt trotzdem als mitgeteilt.
 
 !!! warning "Mitgeteilt ist endgültig"
     Nach dem Mitteilen lässt sich die Entscheidung nicht mehr ändern. Vorher
@@ -85,10 +89,10 @@ eingereicht hat.
 
 ## Sessions des Teams
 
-**Session anlegen** und **Pause anlegen** erzeugen Einträge des Teams, etwa
-Eröffnung, Keynote oder Kaffeepause. Sie sind sofort angenommen, haben keine
-einreichende Person und lösen keine Mail aus. Auch sie lassen sich bearbeiten
-und löschen.
+**Session anlegen** erzeugt Einträge des Teams, etwa Eröffnung, Keynote oder
+Kaffeepause; im Feld **Typ** wählen Sie **Session** oder **Pause**. Sie sind
+sofort angenommen, haben keine einreichende Person und lösen keine Mail aus.
+Auch sie lassen sich bearbeiten und löschen.
 
 ## Tracks
 
