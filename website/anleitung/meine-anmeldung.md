@@ -19,6 +19,8 @@ Die Seite zeigt:
 - **Termin**, **Ort** mit Anfahrt und Karte, **Online teilnehmen** bei
   Online-Veranstaltungen, **Kontakt** und den Weg **Zur Veranstaltungsseite**.
 - **Mitteilungen** des Teams.
+- **Informationen für Teilnehmende:** Hinweisseiten, die nur Angemeldete sehen,
+  z. B. zu Hotels ([Hinweisseiten](seiten.md)).
 - **Ihre Angaben:** Name, E-Mail, Begleitpersonen und Ihre Antworten. Antworten
   auf Nachfragen können Sie dort mit **Ändern** korrigieren.
 - **In Ihren Kalender eintragen:** **Google Kalender**, **Outlook /
