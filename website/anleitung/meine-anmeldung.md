@@ -21,12 +21,26 @@ Die Seite zeigt:
 - **Mitteilungen** des Teams.
 - **Informationen für Teilnehmende:** Hinweisseiten, die nur Angemeldete sehen,
   z. B. zu Hotels ([Hinweisseiten](seiten.md)).
+- **Beiträge einreichen:** nur wenn die Veranstaltung Beiträge vorsieht und
+  das Zeitfenster offen ist (siehe unten).
 - **Ihre Angaben:** Name, E-Mail, Begleitpersonen und Ihre Antworten. Antworten
   auf Nachfragen können Sie dort mit **Ändern** korrigieren.
 - **In Ihren Kalender eintragen:** **Google Kalender**, **Outlook /
   Microsoft 365** und **Kalenderdatei (Apple, SOGo, Thunderbird …)**. Bei
   mehrtägigen Veranstaltungen gibt es die Links für jeden Tag einzeln.
 - **Anmeldung absagen** (siehe unten).
+
+### Beiträge einreichen
+
+Bei Tagungen kann das Team Beiträge zulassen. Dann erscheint auf „Meine
+Anmeldung“ der Bereich **Beiträge einreichen**, sofern Ihre Anmeldung bestätigt
+ist (oder auf der Warteliste steht) und das Einreichungsfenster offen ist. Sie
+geben Titel, Kurzfassung, Dauer, auf Wunsch einen Track, Ihre Einrichtung und
+bis zu 10 weitere Beitragende an und setzen das Häkchen zur Einwilligung in die
+Veröffentlichung im Programm. Das Häkchen ist bei jeder Änderung neu nötig.
+Solange der Beitrag **Eingereicht** ist, können Sie ihn bearbeiten oder
+**zurückziehen**. Angenommen oder nicht angenommen: Das teilt das Team per Mail
+mit, nicht vorher. Mehr dazu in [Beiträge](beitraege.md).
 
 ### Die Status
 
@@ -97,6 +111,8 @@ auch den Titel der Veranstaltung.
 | Anmeldung eingegangen | wenn das Team die Anmeldung erst prüft |
 | Nachrückerliste | wenn die Veranstaltung voll ist |
 | Anmeldung abgelehnt / Anmeldung abgesagt | nach einer Entscheidung des Teams oder Ihrer Absage |
+| Beitrag eingegangen | nach dem Einreichen eines Beitrags |
+| Beitrag angenommen / Beitrag nicht angenommen | wenn das Team die Entscheidungen mitteilt, ggf. mit Begleittext |
 | Änderung | wenn sich Zeit oder Ort ändern, mit aktualisiertem Kalendereintrag |
 | Veranstaltung abgesagt | wenn die Veranstaltung ausfällt; der Kalenderanhang entfernt den Termin |
 | Erinnerung | an den Tagen vor der Veranstaltung, die das Team eingestellt hat |
