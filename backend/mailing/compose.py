@@ -400,6 +400,49 @@ def _inquiry(c):
     )
 
 
+def _contribution_note(c):
+    note = (c.get("contribution_note") or "").strip()
+    if not note:
+        return None
+    return Section(_("Note from the team"), note, icon="✉", team_text=True)
+
+
+def _contribution_submitted(c):
+    intro = _(
+        'thank you for your contribution "%(title)s". We will get back to you '
+        'as soon as a decision has been made. Until then you can edit or '
+        'withdraw it under "My registration".'
+    ) % {"title": c["contribution_title"]}
+    return _mail(c, intro, my_registration_section(c, short=True), with_ticket=False)
+
+
+def _contribution_accepted(c):
+    intro = _(
+        'we are delighted: your contribution "%(title)s" has been accepted. '
+        "You will learn time and room as soon as the programme is set."
+    ) % {"title": c["contribution_title"]}
+    return _mail(
+        c,
+        intro,
+        _contribution_note(c),
+        my_registration_section(c, short=True),
+        with_ticket=False,
+    )
+
+
+def _contribution_rejected(c):
+    intro = _(
+        'unfortunately we could not accept your contribution "%(title)s".'
+    ) % {"title": c["contribution_title"]}
+    return _mail(
+        c,
+        intro,
+        _contribution_note(c),
+        my_registration_section(c, short=True),
+        with_ticket=False,
+    )
+
+
 _BUILDERS = {
     "verify": _verify,
     "confirmed": _confirmed,
@@ -415,6 +458,9 @@ _BUILDERS = {
     "attendance_released": _attendance_released,
     "message": _message,
     "inquiry": _inquiry,
+    "contribution_submitted": _contribution_submitted,
+    "contribution_accepted": _contribution_accepted,
+    "contribution_rejected": _contribution_rejected,
 }
 
 #: Templates ``participant_mail`` composes: all participant mails.

@@ -812,3 +812,41 @@ msgstr "Jetzt anmelden"
 #: mailing/compose.py
 msgid "Register"
 msgstr "Zur Anmeldung"
+
+#: mailing/notify.py
+msgid "Contribution received: %(title)s"
+msgstr "Beitrag eingegangen: %(title)s"
+
+#: mailing/notify.py
+msgid "Contribution accepted: %(title)s"
+msgstr "Beitrag angenommen: %(title)s"
+
+#: mailing/notify.py
+msgid "Contribution not accepted: %(title)s"
+msgstr "Beitrag nicht angenommen: %(title)s"
+
+#: mailing/compose.py
+msgid "Note from the team"
+msgstr "Hinweis des Teams"
+
+#: mailing/compose.py
+msgid ""
+"thank you for your contribution \"%(title)s\". We will get back to you as "
+"soon as a decision has been made. Until then you can edit or withdraw it "
+"under \"My registration\"."
+msgstr ""
+"vielen Dank für Ihren Beitrag „%(title)s“. Wir melden uns, sobald "
+"entschieden ist. Bis dahin können Sie ihn unter „Meine Anmeldung“ bearbeiten "
+"oder zurückziehen."
+
+#: mailing/compose.py
+msgid ""
+"we are delighted: your contribution \"%(title)s\" has been accepted. You "
+"will learn time and room as soon as the programme is set."
+msgstr ""
+"wir freuen uns: Ihr Beitrag „%(title)s“ ist angenommen. Zeit und Raum "
+"erfahren Sie, sobald das Programm steht."
+
+#: mailing/compose.py
+msgid "unfortunately we could not accept your contribution \"%(title)s\"."
+msgstr "leider konnten wir Ihren Beitrag „%(title)s“ nicht annehmen."
