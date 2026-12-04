@@ -21,7 +21,7 @@ import {
   AddLabel, Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Table, TextArea, TextInput,
 } from "../../components/ui";
 import {
-  TRACK_COLORS, TRACK_SWATCH, formatContributors, statusLabelKey, type TrackColor,
+  TRACK_COLORS, TRACK_SWATCH, contributorsPayload, formatContributors, statusLabelKey, type ContributorRow, type TrackColor,
 } from "../../lib/contributions";
 import { errorFields, fieldError } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
@@ -216,7 +216,6 @@ export function EventContributions() {
 
 // --- Item dialog -----------------------------------------------------------------------
 
-interface ContributorRow { id?: number; name: string; affiliation: string }
 interface ItemForm {
   title_de: string; title_en: string;
   abstract_de: string; abstract_en: string;
@@ -235,7 +234,7 @@ function itemForm(item: ManagedItem | null): ItemForm {
     duration_minutes: String(item?.duration_minutes ?? defaultMinutes("session")),
     track: item?.track == null ? "" : String(item.track),
     internal_note: item?.internal_note ?? "",
-    contributors: (item?.contributors ?? []).map((c) => ({ id: c.id, name: c.name, affiliation: c.affiliation })),
+    contributors: (item?.contributors ?? []).map((c) => ({ key: c.id, name: c.name, affiliation: c.affiliation, registration: c.registration })),
   };
 }
 
@@ -281,7 +280,7 @@ function ItemDialog({ eventId, item, tracks, readOnly, onClose, onChanged, onSav
       track: form.track === "" ? null : Number(form.track),
       internal_note: form.internal_note,
     };
-    if (!isBreak) input.contributors = form.contributors.filter((c) => c.name.trim() !== "" || c.affiliation.trim() !== "");
+    if (!isBreak) input.contributors = contributorsPayload(form.contributors);
     setSaving(true);
     try {
       if (current) await patchItem(eventId, current.id, input);
@@ -384,7 +383,7 @@ function ItemDialog({ eventId, item, tracks, readOnly, onClose, onChanged, onSav
             <fieldset className="space-y-2">
               <legend className={labelClass}>{t("Contributors")}</legend>
               {form.contributors.map((c, i) => (
-                <div key={c.id ?? `new-${i}`} className="flex flex-wrap items-center gap-2">
+                <div key={c.key} className="flex flex-wrap items-center gap-2">
                   <TextInput className="min-w-40 flex-1" aria-label={t("Name")} placeholder={t("Name")} maxLength={200}
                              value={c.name} onChange={(e) => setContributor(i, { name: e.target.value })} />
                   <TextInput className="min-w-40 flex-1" aria-label={t("Affiliation")} placeholder={t("Affiliation")} maxLength={200}
@@ -400,7 +399,7 @@ function ItemDialog({ eventId, item, tracks, readOnly, onClose, onChanged, onSav
                 <span role="alert" className={errorClass}>{fieldError(fields, "contributors", t)}</span>
               )}
               <div>
-                <Button onClick={() => set({ contributors: [...form.contributors, { name: "", affiliation: "" }] })} disabled={readOnly}>
+                <Button onClick={() => set({ contributors: [...form.contributors, { key: `new-${Date.now()}-${form.contributors.length}`, name: "", affiliation: "", registration: null }] })} disabled={readOnly}>
                   <span className="inline-flex items-center gap-1"><Plus aria-hidden className="h-4 w-4" />{t("Add contributor")}</span>
                 </Button>
               </div>

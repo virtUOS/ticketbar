@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Helpers of the "Beiträge" tab (submitted contributions, team sessions, tracks). */
-import type { ItemStatus } from "../api/types";
+import type { ContributorInput, ItemStatus } from "../api/types";
 
 /** Mirror of `TRACK_COLORS` in `backend/program/models.py` (the server decides). */
 export const TRACK_COLORS = ["red", "blue", "green", "amber", "violet", "teal", "slate", "pink"] as const;
@@ -56,4 +56,19 @@ export function statusLabelKey(status: ItemStatus): string {
     rejected: "Not accepted",
     withdrawn: "Withdrawn",
   }[status];
+}
+
+/** A contributor row of the item form; `key` is only for React, `registration` is the existing link. */
+export interface ContributorRow {
+  key: number | string;
+  name: string;
+  affiliation: string;
+  registration: number | null;
+}
+
+/** API payload of the rows: empty rows dropped; `registration` is sent so the server keeps the link. */
+export function contributorsPayload(rows: ContributorRow[]): ContributorInput[] {
+  return rows
+    .filter((c) => c.name.trim() !== "" || c.affiliation.trim() !== "")
+    .map((c) => ({ name: c.name, affiliation: c.affiliation, registration: c.registration }));
 }

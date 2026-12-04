@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { TRACK_COLORS, formatContributors, formatDurations, parseDurations, statusLabelKey } from "./contributions";
+import { TRACK_COLORS, contributorsPayload, formatContributors, formatDurations, parseDurations, statusLabelKey } from "./contributions";
 
 describe("parseDurations", () => {
   it("reads comma-separated minutes", () => {
@@ -54,5 +54,18 @@ describe("statusLabelKey", () => {
 describe("TRACK_COLORS", () => {
   it("mirrors the backend list", () => {
     expect(TRACK_COLORS).toEqual(["red", "blue", "green", "amber", "violet", "teal", "slate", "pink"]);
+  });
+});
+
+describe("contributorsPayload", () => {
+  it("sends the registration link under the key `registration` and drops empty rows", () => {
+    expect(contributorsPayload([
+      { key: 7, name: "A", affiliation: "X", registration: 3 },
+      { key: "new-1", name: "B", affiliation: "", registration: null },
+      { key: "new-2", name: " ", affiliation: "", registration: null },
+    ])).toEqual([
+      { name: "A", affiliation: "X", registration: 3 },
+      { name: "B", affiliation: "", registration: null },
+    ]);
   });
 });

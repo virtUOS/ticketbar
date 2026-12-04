@@ -522,6 +522,12 @@ export interface ItemFilter {
 
 export type ItemDecision = "accepted" | "rejected" | "submitted";
 
+export interface ContributorInput {
+  name: string;
+  affiliation: string;
+  registration?: number | null;
+}
+
 export interface ItemInput {
   kind?: ItemKind;
   title_de?: string;
@@ -531,6 +537,6 @@ export interface ItemInput {
   duration_minutes?: number;
   track?: number | null;
   internal_note?: string;
-  /** `id` keeps the link of an existing contributor to the submitter's registration. */
-  contributors?: { id?: number; name: string; affiliation: string }[];
+  /** `registration` keeps the link of an existing contributor to a registration (the server keeps it only for ones already on the item). */
+  contributors?: ContributorInput[];
 }
