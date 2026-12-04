@@ -32,6 +32,10 @@ Rechtsgrundlage: [[RECHTSGRUNDLAGE]]
 
 Ihre Daten sind nur für das Team der jeweiligen Veranstaltung und die Administration von ticketBAR sichtbar. Eine Weitergabe an Dritte findet nicht statt, außer: [[WEITERE EMPFÄNGER, FALLS VORHANDEN]]
 
+## Eingereichte Beiträge
+
+Wenn Sie einen Beitrag einreichen, speichern wir Titel, Kurzfassung, Dauer, Track sowie Namen und Einrichtungen der Beitragenden. Rechtsgrundlage ist Ihre Einwilligung, die Sie mit dem Häkchen im Formular für die Veröffentlichung im Programm erteilen. Beiträge sieht das Team der Veranstaltung; nach Annahme und Veröffentlichung auch das öffentliche Programm. Werden die Teilnehmerdaten der Veranstaltung gelöscht, löschen wir nicht angenommene Beiträge und entfernen die Verknüpfungen zu Anmeldungen. Angenommene Beiträge bleiben mit Namen und Einrichtungen im veröffentlichten Programm.
+
 ## Trennung nach Veranstaltung
 
 Ihre Daten gehören zu der Veranstaltung, für die Sie sich angemeldet haben. Sie werden nicht mit Anmeldungen zu anderen Veranstaltungen zusammengeführt.

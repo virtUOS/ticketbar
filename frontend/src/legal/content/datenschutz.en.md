@@ -32,6 +32,10 @@ Legal basis: [[LEGAL BASIS]]
 
 Your data is visible only to the team of the event concerned and to the ticketBAR administration. It is not passed on to third parties, except: [[OTHER RECIPIENTS, IF ANY]]
 
+## Submitted contributions
+
+When you submit a contribution, we store its title, abstract, duration and track, and the names and affiliations of the contributors. The legal basis is your consent, which you give with the checkbox in the form for publication in the programme. The team of the event can see contributions; once accepted and published, the public programme shows them as well. When the participant data of the event is deleted, we delete contributions that were not accepted and remove the links to registrations. Accepted contributions stay in the published programme with names and affiliations.
+
 ## Separation by event
 
 Your data belongs to the event you registered for. It is not merged with registrations for other events.
