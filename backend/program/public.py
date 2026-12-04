@@ -12,6 +12,7 @@ from rest_framework import status as http
 from rest_framework.response import Response
 
 from program.models import Page
+from program.services import event_is_public
 from registrations.api import (
     NOT_FOUND,
     _public_events,
@@ -19,12 +20,7 @@ from registrations.api import (
     _registration,
     _request_language,
 )
-from registrations.serializers import PUBLIC_EVENT_STATUSES, has_confirmed_seat
-
-
-def _event_is_public(event):
-    """Same visibility rule as ``_public_events()`` (status and admin lock)."""
-    return event.status in PUBLIC_EVENT_STATUSES and not event.locked_by_admin
+from registrations.serializers import has_confirmed_seat
 
 
 def _page_items(event, visibility):
@@ -42,7 +38,7 @@ def public_pages(event):
 def participant_pages(registration):
     """Published "registered" pages; empty unless the seat is confirmed and
     the event is publicly visible (an admin lock hides them as well)."""
-    if not _event_is_public(registration.event) or not has_confirmed_seat(
+    if not event_is_public(registration.event) or not has_confirmed_seat(
         registration
     ):
         return []
