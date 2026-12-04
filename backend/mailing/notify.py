@@ -62,6 +62,8 @@ ATTENDANCE_NUDGE = "attendance_nudge"
 ATTENDANCE_RELEASED = "attendance_released"
 # Templates that point to the team's notes (my_registration_section).
 HINT_TEMPLATES = (CONFIRMED, PENDING, WAITLISTED)
+# Templates that point to the "registered only" info pages.
+PAGES_HINT_TEMPLATES = (CONFIRMED, REMINDER)
 
 # Mail for a registration's current status (after "registered"/"verified").
 STATUS_TEMPLATES = {CONFIRMED: CONFIRMED, PENDING: PENDING, WAITLISTED: WAITLISTED}
@@ -355,6 +357,11 @@ def on_timeline(entry):
             context["answer_links"] = _inquiry_links(registration, question)
         if template in HINT_TEMPLATES:
             context["has_messages"] = visible_messages(registration).exists()
+        if template in PAGES_HINT_TEMPLATES:
+            # Imported here: program.public imports registrations.api.
+            from program.public import participant_pages
+
+            context["has_participant_pages"] = bool(participant_pages(registration))
         if message_texts is not None:
             context["message_body"] = message_texts[1]
         body, html = render_both(participant_mail(template, context))

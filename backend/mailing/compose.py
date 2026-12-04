@@ -75,6 +75,15 @@ def my_registration_section(context, *, short=False):
             "answers or cancel your registration."
         )
     )
+    if context.get("has_participant_pages"):
+        text = (
+            _(
+                "Further information for participants (for example hotels) is "
+                'available under "My registration".'
+            )
+            + " "
+            + text
+        )
     if context.get("has_messages"):
         text = (
             _('The team has posted notes about this event; see "My registration".')
