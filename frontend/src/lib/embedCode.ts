@@ -32,3 +32,12 @@ export function organizerSnippet(origin: string, slug: string, name: string, lan
   const label = lang === "en" ? "Events" : "Veranstaltungen";
   return snippet(origin, `organizer=${encodeURIComponent(slug)}&lang=${lang}`, `${label}: ${name}`);
 }
+
+/** One info page of an event (the title is the page's own, in the snippet language). */
+export function pageSnippet(origin: string, eventSlug: string, pageSlug: string, title: string, lang: EmbedLang): string {
+  return snippet(
+    origin,
+    `event=${encodeURIComponent(eventSlug)}&page=${encodeURIComponent(pageSlug)}&lang=${lang}`,
+    title,
+  );
+}

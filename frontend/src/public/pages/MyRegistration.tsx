@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { PublicError, answer, attend, calendarUrl, cancel, verify } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageLayout, useLang, useT } from "../layout";
@@ -360,6 +360,21 @@ export function MyRegistrationPage({ token }: { token: string }) {
           </a>
         </p>
       </section>
+
+      {reg.pages.length > 0 && (
+        <section aria-labelledby="pages-h" className="mt-6">
+          <h2 id="pages-h" className="text-xl font-semibold">{t("Information for participants")}</h2>
+          <ul className="mt-3 list-disc space-y-1 pl-5">
+            {reg.pages.map((p) => (
+              <li key={p.slug}>
+                <Link to={`/r/${encodeURIComponent(token)}/${encodeURIComponent(p.slug)}?lang=${lang}`} className={link}>
+                  {p.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <MessageList messages={reg.messages} t={t} lang={lang} />
 

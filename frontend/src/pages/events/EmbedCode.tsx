@@ -3,12 +3,13 @@
 
 /** "Einbinden" card of the event overview: copyable HTML snippets for the
  *  TYPO3 editors (this event / all events of the organizer). */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Event } from "../../api/types";
+import { listPages } from "../../api/manage";
+import type { Event, ManagedPage } from "../../api/types";
 import { Toast, useToast } from "../../components/Toast";
 import { Button, Card, Segmented } from "../../components/ui";
-import { eventSnippet, organizerSnippet, type EmbedLang } from "../../lib/embedCode";
+import { eventSnippet, organizerSnippet, pageSnippet, type EmbedLang } from "../../lib/embedCode";
 import { localized } from "../../lib/i18nFields";
 
 function Snippet({ id, label, code, onCopy }: { id: string; label: string; code: string; onCopy: (code: string) => void }) {
@@ -27,6 +28,20 @@ export function EmbedCode({ event }: { event: Event }) {
   const { t } = useTranslation();
   const [lang, setLang] = useState<EmbedLang>("de");
   const [toast, setToast] = useToast();
+
+  const [pages, setPages] = useState<ManagedPage[]>([]);
+
+  // Only published, public pages can be embedded; a failed load just offers no page snippets.
+  useEffect(() => {
+    let alive = true;
+    listPages(event.id).then(
+      (list) => alive && setPages(list.filter((p) => p.is_published && p.visibility === "public")),
+      () => alive && setPages([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [event.id]);
 
   const origin = window.location.origin;
   const title = localized(event.title_de, event.title_en, lang);
@@ -56,6 +71,12 @@ export function EmbedCode({ event }: { event: Event }) {
       <Snippet id="embed-event" label={t("This event")} code={eventCode} onCopy={copy} />
       <Snippet id="embed-organizer" label={t("All events of {{name}}", { name: event.organizer.name })}
                code={organizerCode} onCopy={copy} />
+      {pages.map((p) => (
+        <Snippet key={p.id} id={`embed-page-${p.id}`}
+                 label={t("Page: {{title}}", { title: localized(p.title_de, p.title_en, lang) })}
+                 code={pageSnippet(origin, event.slug, p.slug, localized(p.title_de, p.title_en, lang), lang)}
+                 onCopy={copy} />
+      ))}
       <p className="text-sm text-slate-600 dark:text-slate-300">
         {t("The operators must allow the TYPO3 domain for embedding first (TICKETBAR_FRAME_ANCESTORS); otherwise the browser blocks the frame.")}
       </p>

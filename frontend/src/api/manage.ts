@@ -33,6 +33,8 @@ import type {
   OrganizerInput,
   OrganizerPatch,
   Page,
+  ManagedPage,
+  PageInput,
   Question,
   QuestionInput,
   QuestionTemplate,
@@ -232,6 +234,18 @@ export const sendInquiry = (eventId: number, questionId: number, input: InquiryI
 export const bulkInquiry = (eventId: number, questionId: number, ids: number[]) =>
   request<BulkInquiryResult>(`${BASE}/events/${eventId}/registrations/bulk/`,
                              json("POST", { action: "inquiry", question_id: questionId, ids }));
+
+// --- Info pages ("Seiten") --------------------------------------------------------------
+
+export const listPages = (eventId: number) => request<ManagedPage[]>(`${BASE}/events/${eventId}/pages/`);
+export const createPage = (eventId: number, data: PageInput) =>
+  request<ManagedPage>(`${BASE}/events/${eventId}/pages/`, json("POST", data));
+export const patchPage = (eventId: number, id: number, data: PageInput) =>
+  request<ManagedPage>(`${BASE}/events/${eventId}/pages/${id}/`, json("PATCH", data));
+export const deletePage = (eventId: number, id: number) =>
+  request<void>(`${BASE}/events/${eventId}/pages/${id}/`, json("DELETE"));
+export const orderPages = (eventId: number, ids: number[]) =>
+  request<ManagedPage[]>(`${BASE}/events/${eventId}/pages/order/`, json("POST", { ids }));
 
 // --- Question templates -------------------------------------------------------------
 

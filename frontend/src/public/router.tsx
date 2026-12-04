@@ -5,6 +5,7 @@ import { Outlet, createBrowserRouter } from "react-router-dom";
 import { LangProvider, PageLayout, useT } from "./layout";
 import { EventRoute } from "./pages/EventPage";
 import { MyRegistrationRoute } from "./pages/MyRegistration";
+import { InfoRoute, ParticipantInfoRoute } from "./pages/InfoPage";
 import { LegalPage } from "./pages/LegalPage";
 import { EmbedPage } from "./pages/EmbedPage";
 
@@ -31,7 +32,9 @@ export const router = createBrowserRouter([
     element: <Root />,
     children: [
       { path: "/e/:slug", element: <EventRoute /> },
+      { path: "/e/:slug/:page", element: <InfoRoute /> },
       { path: "/r/:token", element: <MyRegistrationRoute /> },
+      { path: "/r/:token/:page", element: <ParticipantInfoRoute /> },
       { path: "/embed", element: <EmbedPage /> },
       { path: "/datenschutz", element: <LegalPage doc="datenschutz" /> },
       { path: "/barrierefreiheit", element: <LegalPage doc="barrierefreiheit" /> },

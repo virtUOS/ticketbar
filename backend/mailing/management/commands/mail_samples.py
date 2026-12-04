@@ -101,6 +101,7 @@ def _participant_context(days):
             ("Mit Fleisch", f"{manage}?q=1&a=2"),
         ],
         "has_messages": True,
+        "has_participant_pages": True,
         "message_body": (
             "Bitte bringen Sie einen eigenen Laptop mit.\n"
             "Der Raum öffnet um 9:30 Uhr. Details: https://example.org/anfahrt"

@@ -439,3 +439,22 @@ export interface InquiryInput {
   statuses?: MessageStatus[];
   ids?: number[];
 }
+
+// --- Info pages ("Seiten") ---------------------------------------------------------------
+
+export type PageVisibility = "public" | "registered";
+
+export interface ManagedPage {
+  id: number;
+  slug: string;
+  title_de: string;
+  title_en: string;
+  /** Sanitized HTML (the server cleans it). */
+  body_de: string;
+  body_en: string;
+  position: number;
+  visibility: PageVisibility;
+  is_published: boolean;
+  updated_at: string;
+}
+export type PageInput = Partial<Omit<ManagedPage, "id" | "position" | "updated_at">>;

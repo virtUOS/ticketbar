@@ -31,6 +31,7 @@ from manage.views.organizers import (
     OrganizerDetailView,
     OrganizerListView,
 )
+from manage.views.pages import PageDetailView, PageListView, PageOrderView
 from manage.views.question_templates import QuestionTemplateDetailView, QuestionTemplateListView
 from manage.views.registrations import (
     ACTIONS,
@@ -84,6 +85,9 @@ urlpatterns = [
     path("events/<int:pk>/questions/", QuestionListView.as_view()),
     path("events/<int:pk>/questions/<int:qid>/", QuestionDetailView.as_view()),
     path("events/<int:pk>/questions/<int:qid>/inquiries/", InquiryListView.as_view()),
+    path("events/<int:pk>/pages/", PageListView.as_view()),
+    path("events/<int:pk>/pages/order/", PageOrderView.as_view()),
+    path("events/<int:pk>/pages/<int:pid>/", PageDetailView.as_view()),
     path("events/<int:pk>/codes/", CodeListView.as_view()),
     path("events/<int:pk>/codes/send/", CodeSendView.as_view()),
     path("events/<int:pk>/codes/<int:cid>/", CodeDetailView.as_view()),

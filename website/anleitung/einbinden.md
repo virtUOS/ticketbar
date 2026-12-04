@@ -22,6 +22,9 @@ Im Veranstaltungseditor, Reiter **Übersicht**, steht unten die Karte
 4. In der Website den Code als HTML-Element einfügen, in TYPO3 als
    „Reiner HTML-Code“.
 
+Auch einzelne öffentliche [Hinweisseiten](seiten.md) lassen sich einbetten: Die
+Karte bietet dafür je veröffentlichter Seite einen eigenen Code.
+
 **Vorschau öffnen** zeigt die eingebettete Ansicht in einem neuen Tab. Sie ist
 erst nach dem Veröffentlichen sichtbar.
 

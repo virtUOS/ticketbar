@@ -35,6 +35,8 @@ export type MyRegistration = {
   attendance: { due_at: string | null; confirmed_at: string | null; can_confirm: boolean };
   /** Empty unless confirmed with a verified mail; `day` is null for one-day events. */
   calendar_links: CalendarLink[];
+  /** Participant-only info pages; empty unless confirmed on a public, unlocked event. */
+  pages: { slug: string; title: string }[];
   event: {
     slug: string;
     title: string;

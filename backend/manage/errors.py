@@ -34,10 +34,11 @@ NON_FIELD_KEY = api_settings.NON_FIELD_ERRORS_KEY
 class ApiError(Exception):
     """A domain error with a stable code, e.g. ``ApiError("venue_in_use", status=409)``."""
 
-    def __init__(self, code, *, status=http.HTTP_400_BAD_REQUEST):
+    def __init__(self, code, *, status=http.HTTP_400_BAD_REQUEST, fields=None):
         super().__init__(code)
         self.code = code
         self.status = status
+        self.fields = fields
 
 
 def error(code, status, fields=None):
@@ -81,7 +82,7 @@ def _drf_validation_codes(exc):
 def handle(exc):
     """Map ``exc`` to an error Response, or return None for unexpected errors."""
     if isinstance(exc, ApiError):
-        return error(exc.code, exc.status)
+        return error(exc.code, exc.status, exc.fields)
     if isinstance(exc, RegistrationError):
         status = http.HTTP_409_CONFLICT if exc.code in CONFLICT_CODES else http.HTTP_400_BAD_REQUEST
         return error(exc.code, status, getattr(exc, "fields", None))

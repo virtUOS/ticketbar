@@ -270,6 +270,13 @@ msgstr ""
 msgid "The team has posted notes about this event; see \"My registration\"."
 msgstr "Das Team hat Hinweise zu dieser Veranstaltung veröffentlicht, siehe „Meine Anmeldung“."
 
+msgid ""
+"Further information for participants (for example hotels) is available under "
+"\"My registration\"."
+msgstr ""
+"Weitere Informationen für Teilnehmende (zum Beispiel zu Hotels) finden Sie "
+"unter „Meine Anmeldung“."
+
 #: mailing/templates/mailing/cancelled.txt:1
 #: mailing/templates/mailing/confirmed.txt:1
 #: mailing/templates/mailing/event_cancelled.txt:1

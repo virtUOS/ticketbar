@@ -46,6 +46,8 @@ export type PublicEvent = {
   accessibility: string;
   map_url: string;
   contact_email: string;
+  /** Published public info pages, in order. */
+  pages?: { slug: string; title: string }[];
   max_companions: number;
   require_email_verification: boolean;
   registration_open: boolean;

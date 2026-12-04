@@ -44,6 +44,14 @@ describe("errorText", () => {
     }
   });
 
+  it("explains the page slug errors in German", () => {
+    expect(errorText("page_slug_taken", tDe)).toContain("schon");
+    expect(fieldError({ slug: ["slug_reserved"] }, "slug", tDe)).toContain("reserviert");
+    expect(fieldError({ slug: ["page_slug_taken"] }, "slug", tDe)).toContain("schon");
+    expect(errorMessage(new ApiError(409, "page_slug_taken", { slug: ["page_slug_taken"] }), tDe, ["slug"]))
+      .not.toContain("page_slug_taken");
+  });
+
   it("explains the follow-up question codes without the raw code", () => {
     for (const code of ["no_recipients", "event_started", "question_has_inquiries"]) {
       expect(errorText(code, tDe), code).not.toContain(code);

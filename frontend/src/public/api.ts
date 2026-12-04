@@ -66,6 +66,10 @@ const post = (path: string, body?: unknown) =>
 // Response shapes are typed where the pages consume them (Tasks 6-9).
 export const getEvent = <T = unknown>(slug: string, lang: Lang) =>
   request<T>(`/events/${enc(slug)}/?lang=${lang}`);
+export const getPage = <T = unknown>(slug: string, page: string, lang: Lang) =>
+  request<T>(`/events/${enc(slug)}/pages/${enc(page)}/?lang=${lang}`);
+export const getParticipantPage = <T = unknown>(token: string, page: string, lang: Lang) =>
+  request<T>(`/registrations/${enc(token)}/pages/${enc(page)}/?lang=${lang}`);
 export const listOrganizerEvents = <T = unknown>(slug: string, lang: Lang) =>
   request<T>(`/organizers/${enc(slug)}/events/?lang=${lang}`);
 export const checkCode = <T = unknown>(code: string) => request<T>(`/codes/${enc(code)}/`);

@@ -21,6 +21,7 @@ from mailing.invitations import invitation_url, send_invitation, send_organizer_
 from mailing.invite_codes import send_invite_code
 from mailing.render import render_html, render_text
 from mailing.tests.test_mailing import add_second_day, reg
+from program.models import Page
 from registrations.inquiries import send_inquiry
 from registrations.messages import send_message
 from registrations.models import TimelineEntry
@@ -53,6 +54,55 @@ class ComposeTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             r = reg(ev, email, **kw)
         return r
+
+    def test_confirmed_mentions_participant_pages(self):
+        now = timezone.now()
+        context = {
+            "name": "N", "status_line": "S", "title": "T", "location": "",
+            "days": [{"starts_at": now, "ends_at": now, "same_day": True}],
+            "manage_url": BASE + "/m", "contact_email": "c@x.de",
+            "status": "confirmed", "with_ics": False, "unverified": False,
+            "calendar_links": [], "calendar_file_url": BASE + "/c.ics",
+            "has_participant_pages": True,
+        }
+        with translation.override("de"):
+            mail_ = participant_mail("confirmed", context)
+            text, html = render_text(mail_), render_html(mail_)
+        for part in (text, html):
+            self.assertIn("Weitere Informationen für Teilnehmende", part)
+        context["has_participant_pages"] = False
+        with translation.override("de"):
+            mail_ = participant_mail("confirmed", context)
+            text, html = render_text(mail_), render_html(mail_)
+        for part in (text, html):
+            self.assertNotIn("Weitere Informationen für Teilnehmende", part)
+
+    def test_confirmed_without_pages_has_no_hint(self):
+        ev = make_event(require_email_verification=False)
+        Page.objects.create(
+            event=ev, slug="hotels", title_de="Hotels",
+            visibility=Page.Visibility.PUBLIC, is_published=True,
+        )
+        Page.objects.create(
+            event=ev, slug="draft", title_de="Entwurf",
+            visibility=Page.Visibility.REGISTERED, is_published=False,
+        )
+        self.register(ev)
+        (m,) = mail.outbox
+        for part in (m.body, html_of(m)):
+            self.assertNotIn("Weitere Informationen für Teilnehmende", part)
+
+    def test_sent_confirmation_mentions_published_registered_page(self):
+        ev = make_event(require_email_verification=False)
+        Page.objects.create(
+            event=ev, slug="hotels", title_de="Hotels",
+            visibility=Page.Visibility.REGISTERED, is_published=True,
+        )
+        self.register(ev)
+        (m,) = mail.outbox
+        for part in (m.body, html_of(m)):
+            self.assertIn("Weitere Informationen für Teilnehmende", part)
+            self.assertIn("„Meine Anmeldung“", part)
 
     def test_confirmed_mail_has_buttons_in_both_versions(self):
         ev = make_event(require_email_verification=False)
@@ -114,6 +164,28 @@ class ComposeTests(TestCase):
         )
         self.assertNotIn("Meine Anmeldung öffnen", html)
         self.assertNotIn("Meine Anmeldung öffnen", m.body)
+
+    def test_reminder_does_not_mention_participant_pages(self):
+        start = timezone.now() + timedelta(days=3)
+        ev = make_event(
+            require_email_verification=False,
+            starts_at=start,
+            ends_at=start + timedelta(hours=2),
+        )
+        Page.objects.create(
+            event=ev, slug="hotels", title_de="Hotels",
+            visibility=Page.Visibility.REGISTERED, is_published=True,
+        )
+        r = self.register(ev)
+        mail.outbox.clear()
+        notify.on_timeline(
+            TimelineEntry.objects.create(
+                registration=r, kind=Kind.REMINDER, data={"days": 3}
+            )
+        )
+        (m,) = mail.outbox
+        for part in (m.body, html_of(m)):
+            self.assertNotIn("Weitere Informationen für Teilnehmende", part)
 
     def test_reminder_has_cant_make_it_section(self):
         start = timezone.now() + timedelta(days=3)

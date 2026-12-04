@@ -138,6 +138,8 @@ def _venue_fields(event):
 
 def public_event(event, now=None):
     """Event data for the public registration page."""
+    from program.public import public_pages  # local: program.public imports the api
+
     now = now or timezone.now()
     states = _public_quota_states(event, now)
     quotas = [{"name": n, "state": st} for n, st, _ in states]
@@ -173,6 +175,7 @@ def public_event(event, now=None):
             if q.in_form
         ],
         "quotas": quotas,
+        "pages": public_pages(event),
     }
 
 
@@ -245,6 +248,15 @@ def _messages(registration, dt):
     return out
 
 
+def has_confirmed_seat(registration):
+    """Confirmed seat whose email is verified (if the event demands it)."""
+    unverified = (
+        registration.event.require_email_verification
+        and registration.email_verified_at is None
+    )
+    return registration.status == CONFIRMED and not unverified
+
+
 def my_registration(registration, now=None):
     """The participant's "My registration" view.
 
@@ -252,12 +264,14 @@ def my_registration(registration, now=None):
     inside the "My registration" link in the calendar entry's description
     (the participant already holds it, as the page is opened with it).
     """
+    from program.public import participant_pages  # local: avoids an import cycle
+
     now = now or timezone.now()
     event = registration.event
     dt = serializers.DateTimeField()
     status = registration.status
     unverified = event.require_email_verification and registration.email_verified_at is None
-    confirmed = status == CONFIRMED and not unverified
+    confirmed = has_confirmed_seat(registration)
     return {
         "status": status,
         "email_unverified": unverified,
@@ -278,6 +292,7 @@ def my_registration(registration, now=None):
             ),
         },
         "calendar_links": links_for(registration) if confirmed else [],
+        "pages": participant_pages(registration),
         "name": registration.name,
         "email": registration.email,
         "companions": registration.companions,

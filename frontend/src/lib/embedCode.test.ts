@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { escapeHtml, eventSnippet, organizerSnippet } from "./embedCode";
+import { escapeHtml, eventSnippet, organizerSnippet, pageSnippet } from "./embedCode";
 
 describe("eventSnippet", () => {
   it("builds the iframe and the resizer script for an event", () => {
@@ -36,6 +36,21 @@ describe("organizerSnippet", () => {
     expect(html).toContain('src="https://t.example/embed?organizer=hoi&lang=de"');
     expect(html).toContain('title="Veranstaltungen: House of Innovation"');
     expect(html).toContain('<script src="https://t.example/embed-resizer.js" async></script>');
+  });
+});
+
+describe("pageSnippet", () => {
+  it("embeds one page with its own title", () => {
+    const html = pageSnippet("https://t.example/", "tag", "anreise", "Anreise", "de");
+    expect(html).toContain('src="https://t.example/embed?event=tag&page=anreise&lang=de"');
+    expect(html).toContain('title="Anreise"');
+    expect(html).toContain('<script src="https://t.example/embed-resizer.js" async></script>');
+  });
+
+  it("escapes the title and encodes both slugs", () => {
+    const html = pageSnippet("https://t.example", 'a b', 'c"&d', `<b>"`, "en");
+    expect(html).toContain("event=a%20b&page=c%22%26d&lang=en");
+    expect(html).toContain('title="&lt;b&gt;&quot;"');
   });
 });
 
