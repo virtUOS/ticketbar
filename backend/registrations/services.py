@@ -19,7 +19,7 @@ from django.utils.text import slugify
 from events import codes, schedule
 from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from mailing import notify
-from program.models import Page
+from program.models import Page, Track
 from registrations import attendance
 from registrations.engine.allocation import (
     QuotaState,
@@ -959,6 +959,12 @@ EVENT_COPY_FIELDS = (
     "attendance_request_days",
     "attendance_deadline_days",
     "contact_email",
+    "submissions_enabled",
+    "submissions_open_at",
+    "submissions_close_at",
+    "submission_durations",
+    "submission_limit",
+    *_translated("submission_hint"),
 )
 QUOTA_COPY_FIELDS = (
     "name", "position", "seats", "access", "opens_at", "closes_at",
@@ -968,6 +974,7 @@ QUESTION_COPY_FIELDS = (
     *_translated("label", "hint"), "position", "kind", "options", "options_en", "required",
     "in_form", "allow_other",
 )
+TRACK_COPY_FIELDS = (*_translated("name"), "color", "position")
 PAGE_COPY_FIELDS = (*_translated("title", "body"), "slug", "position", "visibility")
 
 
@@ -1188,7 +1195,7 @@ def delete_event(event, *, actor, confirm_title=None):
 def copy_event(event, *, actor):
     """Copy ``event`` as a new draft: base data, quotas, questions and team.
 
-    Info pages are copied unpublished. Registrations and invite codes stay behind; quotas start unreleased and
+    Info pages are copied unpublished; tracks and submission settings are copied, contributions are not. Registrations and invite codes stay behind; quotas start unreleased and
     ``release_to`` points at the copied counterpart. Title and times are kept.
     """
     with transaction.atomic():
@@ -1226,6 +1233,10 @@ def copy_event(event, *, actor):
         Page.objects.bulk_create(
             Page(event=copy, is_published=False, **{n: getattr(p, n) for n in PAGE_COPY_FIELDS})
             for p in event.pages.order_by("position", "id")
+        )
+        Track.objects.bulk_create(
+            Track(event=copy, **{n: getattr(t, n) for n in TRACK_COPY_FIELDS})
+            for t in event.tracks.order_by("position", "id")
         )
         members = set(event.team.values_list("user_id", flat=True)) | {actor.pk}
         TeamMember.objects.bulk_create(

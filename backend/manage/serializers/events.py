@@ -120,8 +120,27 @@ class ReminderDaysField(serializers.Field):
         return data
 
 
+class SubmissionDurationsField(serializers.Field):
+    """1-10 distinct whole minutes (5-480), stored sorted; ``[]`` only while submissions are off."""
+
+    default_error_messages = {"invalid": "Invalid durations."}
+
+    def to_representation(self, value):
+        return list(value)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, list) or len(data) > 10:
+            self.fail("invalid")
+        for n in data:
+            if isinstance(n, bool) or not isinstance(n, int) or not 5 <= n <= 480:
+                self.fail("invalid")
+        if len(set(data)) != len(data):
+            self.fail("invalid")
+        return sorted(data)
+
+
 class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
-    TRANSLATED = {"title": 200, "summary": None, "description": None}
+    TRANSLATED = {"title": 200, "summary": None, "description": None, "submission_hint": None}
 
     organizer = serializers.SerializerMethodField()
     venue = VenueField(allow_null=True, required=False)
@@ -133,6 +152,8 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
     reminder_days = ReminderDaysField(required=False)
     attendance_request_days = serializers.IntegerField(min_value=1, max_value=60, required=False)
     attendance_deadline_days = serializers.IntegerField(min_value=1, max_value=59, required=False)
+    submission_durations = SubmissionDurationsField(required=False)
+    submission_limit = serializers.IntegerField(min_value=1, allow_null=True, required=False)
     quotas = serializers.SerializerMethodField()
     days = EventDaySerializer(many=True, required=False)
 
@@ -165,6 +186,12 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "attendance_deadline_days",
             "contact_email",
             "personal_data_deleted_at",
+            "submissions_enabled",
+            "submissions_open_at",
+            "submissions_close_at",
+            "submission_durations",
+            "submission_limit",
+            *_columns(("submission_hint",)),
             "quotas",
         ]
         read_only_fields = [
@@ -194,7 +221,25 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"attendance_deadline_days": [ErrorDetail("", code="not_before_request")]}
             )
+        self._validate_submissions(attrs)
         return attrs
+
+    def _validate_submissions(self, attrs):
+        """Enabled submissions need a duration; the window must not end before it opens."""
+        current = self.instance
+
+        def effective(name, default):
+            return attrs[name] if name in attrs else getattr(current, name, default)
+
+        if effective("submissions_enabled", False) and not effective("submission_durations", []):
+            raise serializers.ValidationError(
+                {"submission_durations": [ErrorDetail("", code="required")]}
+            )
+        opens, closes = effective("submissions_open_at", None), effective("submissions_close_at", None)
+        if opens and closes and closes < opens:
+            raise serializers.ValidationError(
+                {"submissions_close_at": [ErrorDetail("", code="invalid")]}
+            )
 
     def get_organizer(self, event):
         return {"slug": event.organizer.slug, "name": event.organizer.name}
