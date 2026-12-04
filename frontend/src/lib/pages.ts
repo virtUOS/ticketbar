@@ -5,7 +5,7 @@
 import { slugify } from "./slug";
 
 /** Mirror of `RESERVED_PAGE_SLUGS` in `backend/program/models.py` (the server decides; this only avoids a round trip). */
-const RESERVED = ["program", "register"];
+const RESERVED = ["program", "register", "contributions"];
 const MAX_LENGTH = 60;
 
 /** Slug suggested for a page title: unique among `taken`, not reserved, at most 60 characters. */

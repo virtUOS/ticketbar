@@ -65,13 +65,6 @@ describe("request", () => {
     expect(err.fields).toEqual({ title_de: ["required"] });
   });
 
-  it("reads a list of field names as {field: [code]}", async () => {
-    mockFetch(respond(409, JSON.stringify({ code: "page_slug_taken", fields: ["slug"] })));
-    const err = await caught(request("/x/"));
-    expect(err.code).toBe("page_slug_taken");
-    expect(err.fields).toEqual({ slug: ["page_slug_taken"] });
-  });
-
   it("reads {code} without fields", async () => {
     mockFetch(respond(409, JSON.stringify({ code: "venue_in_use" })));
     const err = await caught(request("/x/"));

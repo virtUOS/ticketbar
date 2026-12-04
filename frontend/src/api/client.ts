@@ -73,10 +73,8 @@ async function toError(response: Response): Promise<ApiError> {
   try {
     const body: unknown = await response.json();
     if (body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string") {
-      const { code, fields } = body as { code: string; fields?: Record<string, string[]> | string[] };
-      // Some conflicts name the offending fields as a list: read it as `{field: [code]}`.
-      const byField = Array.isArray(fields) ? Object.fromEntries(fields.map((f) => [f, [code]])) : fields;
-      return new ApiError(response.status, code, byField);
+      const { code, fields } = body as { code: string; fields?: Record<string, string[]> };
+      return new ApiError(response.status, code, fields);
     }
   } catch {
     /* non-JSON error body */

@@ -21,11 +21,11 @@ Titel
 Text
 :   Der Inhalt der Seite, mit Überschriften, Listen und Links.
 
-URL-Name
+Web-Adresse
 :   Der Teil der Adresse nach dem Veranstaltungsnamen, z. B. `anreise`. Erlaubt
     sind Kleinbuchstaben, Ziffern und Bindestriche, höchstens 60 Zeichen,
-    einmalig je Veranstaltung. `program` und `register` sind reserviert. Bei
-    neuen Seiten schlägt ticketBAR den URL-Namen aus dem deutschen Titel vor.
+    einmalig je Veranstaltung. `program`, `register` und `contributions` sind reserviert. Bei
+    neuen Seiten schlägt ticketBAR die Web-Adresse aus dem deutschen Titel vor.
 
 Sichtbarkeit
 :   **Öffentlich** oder **Nur für Angemeldete** (siehe unten).

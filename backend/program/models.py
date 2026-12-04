@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-RESERVED_PAGE_SLUGS = frozenset({"program", "register"})
+RESERVED_PAGE_SLUGS = frozenset({"program", "register", "contributions"})
 
 
 class Page(models.Model):

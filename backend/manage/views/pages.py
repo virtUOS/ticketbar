@@ -22,7 +22,7 @@ def _validated(data, *, partial=False):
 
 
 def _slug_taken():
-    return ApiError("page_slug_taken", status=http.HTTP_409_CONFLICT, fields=["slug"])
+    return ApiError("page_slug_taken", status=http.HTTP_409_CONFLICT, fields={"slug": ["page_slug_taken"]})
 
 
 def _save(page, data):
@@ -79,7 +79,7 @@ class PageDetailView(ManageAPIView):
 class PageOrderView(ManageAPIView):
     def post(self, request, pk):
         event = get_writable_event(request.user, pk)
-        ids = request.data.get("ids")
+        ids = request.data.get("ids") if isinstance(request.data, dict) else None
         existing = set(event.pages.values_list("pk", flat=True))
         if (
             not isinstance(ids, list)

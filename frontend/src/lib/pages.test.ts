@@ -10,6 +10,7 @@ describe("suggestPageSlug", () => {
   });
   it("avoids reserved slugs", () => {
     expect(suggestPageSlug("Program", [])).toBe("program-2");
+    expect(suggestPageSlug("Contributions", [])).toBe("contributions-2");
   });
   it("avoids taken slugs", () => {
     expect(suggestPageSlug("Hotels", ["hotels"])).toBe("hotels-2");

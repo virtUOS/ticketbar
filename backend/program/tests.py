@@ -31,7 +31,7 @@ class PageModelTests(TestCase):
         self.assertIn("<p>Hi</p>", page.body_en)
 
     def test_reserved_slug_rejected(self):
-        for slug in ("program", "register"):
+        for slug in ("program", "register", "contributions"):
             with self.assertRaises(ValidationError) as ctx:
                 Page(event=make_event(), slug=slug, title_de="x").full_clean()
             self.assertEqual(ctx.exception.error_dict["slug"][0].code, "slug_reserved")

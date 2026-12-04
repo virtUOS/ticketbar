@@ -47,11 +47,12 @@ class PageApiTests(EventSetup):
         self.assertIn("title_de", resp.json()["fields"])
 
     def test_reserved_slug_rejected(self):
-        resp = self.post({"slug": "program", "title_de": "P"})
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(
-            resp.json(), {"code": "invalid", "fields": {"slug": ["slug_reserved"]}}
-        )
+        for slug in ("program", "register", "contributions"):
+            resp = self.post({"slug": slug, "title_de": "P"})
+            self.assertEqual(resp.status_code, 400, slug)
+            self.assertEqual(
+                resp.json(), {"code": "invalid", "fields": {"slug": ["slug_reserved"]}}
+            )
         self.assertFalse(Page.objects.exists())
 
     def test_slug_must_be_lowercase_slug(self):
@@ -67,7 +68,7 @@ class PageApiTests(EventSetup):
         self.make_page("anreise")
         resp = self.post({"slug": "anreise", "title_de": "Nochmal"})
         self.assertEqual(resp.status_code, 409)
-        self.assertEqual(resp.json(), {"code": "page_slug_taken", "fields": ["slug"]})
+        self.assertEqual(resp.json(), {"code": "page_slug_taken", "fields": {"slug": ["page_slug_taken"]}})
         other = self.make_page("zwei")
         resp = self.as_user(self.member).patch(
             self.pages_url(f"{other.pk}/"), {"slug": "anreise"}, format="json"
@@ -121,6 +122,17 @@ class PageApiTests(EventSetup):
             self.assertEqual(resp.status_code, 400, ids)
             self.assertEqual(resp.json()["code"], "invalid")
         self.assertEqual(list(self.event.pages.values_list("slug", flat=True)), ["a", "b"])
+
+    def test_order_rejects_non_object_body(self):
+        a = self.make_page("a", position=0)
+        for body in ([a.pk], "x", 5):
+            resp = self.as_user(self.member).post(
+                self.pages_url("order/"), body, format="json"
+            )
+            self.assertEqual(resp.status_code, 400, body)
+            self.assertEqual(
+                resp.json(), {"code": "invalid", "fields": {"ids": ["invalid"]}}
+            )
 
     def test_outsider_gets_404(self):
         page = self.make_page("a")
