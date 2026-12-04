@@ -51,6 +51,7 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   code_expired: "This invitation code has expired.",
   code_used_up: "This invitation code has already been used up.",
   code_email_mismatch: "This invitation code belongs to a different e-mail address.",
+  page_slug_taken: "This web address is already used by another page of the event.",
   // Registrations
   unverified: "The participant has not confirmed their e-mail address yet.",
   no_seat: "There is no free seat.",
@@ -102,6 +103,7 @@ export const FIELD_ERROR_TEXTS: Readonly<Record<string, string>> = {
   auto_limit_range: "The limit must be between 1 and the number of seats.",
   release_target_invalid: "Please choose another quota of this event.",
   allow_other_kind: "Free text is only possible for single or multiple choice questions.",
+  slug_reserved: "This web address is reserved. Please choose another one.",
   release_at_required: "Please enter when the seats are released.",
 };
 
