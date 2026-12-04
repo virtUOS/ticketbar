@@ -54,6 +54,15 @@ class PageApiTests(EventSetup):
         )
         self.assertFalse(Page.objects.exists())
 
+    def test_slug_must_be_lowercase_slug(self):
+        for slug in ("Program", "My_Page", "a b", "ä"):
+            resp = self.post({"slug": slug, "title_de": "T"})
+            self.assertEqual(resp.status_code, 400, slug)
+            self.assertEqual(
+                resp.json(), {"code": "invalid", "fields": {"slug": ["invalid"]}}, slug
+            )
+        self.assertFalse(Page.objects.exists())
+
     def test_duplicate_slug_conflict(self):
         self.make_page("anreise")
         resp = self.post({"slug": "anreise", "title_de": "Nochmal"})

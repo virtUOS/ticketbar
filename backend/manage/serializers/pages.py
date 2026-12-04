@@ -2,6 +2,8 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 """Serializer for the info pages ("Hinweisseiten") of an event."""
+import re
+
 from rest_framework import serializers
 
 from manage.serializers.events import TranslatedColumnsMixin
@@ -20,6 +22,8 @@ class PageSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
         extra_kwargs = {"slug": {"validators": []}}
 
     def validate_slug(self, value):
+        if not re.fullmatch(r"[-a-z0-9]+", value):
+            raise serializers.ValidationError("Lowercase letters, digits and hyphens only.", code="invalid")
         if value in RESERVED_PAGE_SLUGS:
             raise serializers.ValidationError("This slug is reserved.", code="slug_reserved")
         return value
