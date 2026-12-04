@@ -3,6 +3,7 @@
 
 import { Link, useSearchParams } from "react-router-dom";
 import { EmbedLayout, useLang, useT } from "../layout";
+import { InfoPage } from "./InfoPage";
 import { EventPage } from "./EventPage";
 import { OrganizerList } from "./OrganizerList";
 
@@ -13,6 +14,7 @@ export function EmbedPage() {
   const lang = useLang();
   const [params] = useSearchParams();
   const event = (params.get("event") ?? "").trim();
+  const page = (params.get("page") ?? "").trim();
   const organizer = (params.get("organizer") ?? "").trim();
 
   if (event) {
@@ -27,6 +29,7 @@ export function EmbedPage() {
         </Link>
       </p>
     ) : undefined;
+    if (page) return <InfoPage source={{ kind: "event", slug: event }} page={page} variant="embed" />;
     return <EventPage key={event} slug={event} variant="embed" back={back} />;
   }
   if (organizer) return <OrganizerList slug={organizer} />;

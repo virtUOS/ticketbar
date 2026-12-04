@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { PublicError, checkCode, getEvent } from "../api";
+import { EventTabs } from "../components/EventTabs";
 import { RegistrationForm } from "../components/RegistrationForm";
 import { ResultPanel } from "../components/ResultPanel";
 import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
@@ -177,6 +178,7 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
   return wrap(
     <>
       {back}
+      <EventTabs slug={event.slug} pages={event.pages ?? []} active="" embed={embed} />
       <h1 className="text-2xl font-semibold">{event.title}</h1>
       {event.summary && <p className="mt-1 text-slate-600 dark:text-slate-300">{event.summary}</p>}
       <Facts event={event} />

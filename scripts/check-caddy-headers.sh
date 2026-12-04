@@ -61,13 +61,16 @@ for p in /embed /embed/x; do
   expect "$p" X-Frame-Options ABSENT
   common "$p"
 done
-for p in /e/x /r/x / /datenschutz /barrierefreiheit /irgendwas; do
+for p in /e/x /e/x/y /r/x /r/x/y / /datenschutz /barrierefreiheit /irgendwas; do
   expect "$p" Content-Security-Policy "frame-ancestors 'none'"
   expect "$p" X-Frame-Options DENY
   common "$p"
 done
 expect /r/x X-Robots-Tag "noindex"
 expect /r/x Cache-Control "no-store"
+expect /r/x/y X-Robots-Tag "noindex"
+expect /r/x/y Cache-Control "no-store"
+expect /e/x/y X-Robots-Tag ABSENT
 expect /e/x X-Robots-Tag ABSENT
 expect /e/x Cache-Control ABSENT
 expect /embed-resizer.js Cache-Control "public, max-age=3600"
@@ -75,7 +78,7 @@ expect /embed-resizer.js Access-Control-Allow-Origin "*"
 expect /embed-resizer.js X-Frame-Options DENY
 common /embed-resizer.js
 # Weiterleitung auf die richtige Datei (Stub-Inhalt).
-for pair in "/e/x:public.html" "/r/x:public.html" "/embed:public.html" "/datenschutz:public.html" "/:index.html" "/foo:index.html"; do
+for pair in "/e/x:public.html" "/e/x/y:public.html" "/r/x:public.html" "/r/x/y:public.html" "/embed:public.html" "/datenschutz:public.html" "/:index.html" "/foo:index.html"; do
   p="${pair%%:*}"; f="${pair##*:}"
   body="$(curl -s "http://localhost:$PORT$p")"
   if [ "$body" = "stub $f" ]; then echo "ok    $p  -> $f"
