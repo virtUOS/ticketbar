@@ -322,6 +322,73 @@ Alle Mails folgen dem Baustein-System aus `mailing/compose.py`, in Text und HTML
 mit einem Link auf „Meine Anmeldung“. `mail_samples` wird um die vier Arten
 ergänzt.
 
+## Festlegungen nach der Gegenlese
+
+Diese Punkte hat die Gegenlese aufgeworfen. Es sind meine Entscheidungen; der
+Auftraggeber sollte sie prüfen.
+
+1. **Seiten „nur für Angemeldete“** sehen nur bestätigte Anmeldungen. Die Warteliste
+   sieht sie nicht, damit Hotelkontingente nicht an Leute ohne Platz gehen.
+   Stornierte, abgelehnte und abgelaufene Anmeldungen sehen sie ebenfalls nicht.
+2. **Einreichende mit beendeter Anmeldung** (storniert, abgelehnt, abgelaufen):
+   - Sie können ihre Beiträge weder einreichen noch bearbeiten noch zurückziehen.
+     Die Beiträge bleiben bestehen.
+   - Angenommene Beiträge bleiben im Plan, mit Warnung 5. Ob ein solcher Beitrag
+     herausfällt, entscheidet das Team.
+   - Sie bekommen keine Mails zu Beiträgen.
+   - `submission_limit` zählt alle Beiträge außer den zurückgezogenen.
+3. **Mails gehen nur an die einreichende Person**, also an die Anmeldung in
+   `submitted_by`.
+   - Weitere Beitragende bekommen keine Mail; die einreichende Person ist für die
+     Absprache mit ihnen zuständig.
+   - Je Beitrag entsteht ein Verlaufseintrag und damit eine Mail. Bei mehreren
+     Beiträgen gibt es also mehrere Mails.
+4. **„Seit der letzten Mitteilung geändert“:**
+   - `Item` erhält `notified_placement` (JSON mit Tag, Beginn, Raum bzw. Plenum,
+     Dauer oder leer).
+   - Ein Beitrag zählt für „Vortragende informieren“, wenn er eingeplant und
+     angenommen ist und seine aktuelle Platzierung von `notified_placement`
+     abweicht.
+   - Beim Versand wird `notified_placement` gesetzt. Der Verlaufseintrag
+     `contribution_scheduled` speichert die Platzierung in `data`.
+5. **Löschung:** Die bestehende Routine `registrations/retention.py` wird
+   erweitert. Sie löscht:
+   - alle nicht angenommenen Punkte samt Beitragenden;
+   - die `internal_note` aller Punkte;
+   - die Verknüpfungen `submitted_by` und `Contributor.registration`;
+   - `notified_placement`.
+6. **`changed_at`:**
+   - Wird gesetzt, wenn sich bei einem veröffentlichten Programm Tag, Beginn,
+     Dauer, Raum bzw. Plenum oder der Titel ändern, oder wenn ein Punkt aus dem
+     Plan genommen oder neu eingeplant wird.
+   - Änderungen an Kurzfassung, Track oder Beitragenden setzen es nicht.
+   - Beim ersten Veröffentlichen wird `changed_at` nicht gesetzt.
+   - Die öffentliche API wird nicht zwischengespeichert (`Cache-Control: no-cache`).
+     Ein Neuladen zeigt den aktuellen Stand; es gibt kein automatisches Polling.
+7. **Gleichzeitige Änderungen:**
+   - „Übernehmen“ des Vorschlags scheitert als Ganzes (409 `stale`), wenn auch nur
+     ein Punkt veraltet ist.
+   - Wird ein Raum gelöscht, verlieren seine Punkte die Platzierung und landen
+     wieder in „Noch nicht eingeplant“. Davor kommt eine Rückfrage mit der Anzahl.
+   - Das Gleiche gilt, wenn ein `EventDay` wegfällt oder sich seine Zeiten ändern
+     und Punkte dadurch außerhalb liegen. Diese Punkte behalten ihre Platzierung
+     und bekommen Warnung 4. Nur bei einem gelöschten Tag wird die Platzierung
+     entfernt.
+   - Ein Track wird beim Löschen bei seinen Punkten geleert.
+   - Räume und Tracks haben keine `version`.
+8. **Raster:** Die Zeiten sind lokale Zeiten der Veranstaltung (Europe/Berlin, wie
+   bei `EventDay`). Der Takt rechnet ab Mitternacht, nicht ab Tagesbeginn.
+9. **Sprache:**
+   - Das Team hat bei Punkten, Räumen, Tracks und Seiten den
+     Übersetzungsvorschlag.
+   - Öffentlich gilt der Rückfall auf die andere Sprache, wenn ein Feld leer ist
+     (modeltranslation-Fallback wie bei `Event`).
+10. **Routen:**
+    - Unter `/e/<slug>/` gibt es heute keine Unterrouten.
+    - Reserviert werden die Slugs `program` und `register`, außerdem alles, was
+      kein gültiger Slug ist.
+    - Unter `/r/<token>/` ist `contributions` reserviert.
+
 ## Dem Bauenden überlassen
 
 - Die genaue Aufteilung in Teilpläne. Vorschlag: (1) Seiten, (2) Einreichung und
