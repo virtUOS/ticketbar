@@ -79,7 +79,7 @@ class PageDetailView(ManageAPIView):
 class PageOrderView(ManageAPIView):
     def post(self, request, pk):
         event = get_writable_event(request.user, pk)
-        ids = request.data.get("ids") if isinstance(request.data, dict) else None
+        ids = request.data.get("ids")
         existing = set(event.pages.values_list("pk", flat=True))
         if (
             not isinstance(ids, list)

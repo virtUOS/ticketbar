@@ -130,9 +130,8 @@ class PageApiTests(EventSetup):
                 self.pages_url("order/"), body, format="json"
             )
             self.assertEqual(resp.status_code, 400, body)
-            self.assertEqual(
-                resp.json(), {"code": "invalid", "fields": {"ids": ["invalid"]}}
-            )
+            # ManageAPIView.initial rejects non-object bodies before the view runs.
+            self.assertEqual(resp.json(), {"code": "invalid_json"})
 
     def test_outsider_gets_404(self):
         page = self.make_page("a")
