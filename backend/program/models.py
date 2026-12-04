@@ -60,3 +60,99 @@ class Page(models.Model):
         for name in self._body_fields():
             setattr(self, name, clean_html(getattr(self, name)))
         super().save(*args, **kwargs)
+
+
+TRACK_COLORS = ("red", "blue", "green", "amber", "violet", "teal", "slate", "pink")
+
+
+class Track(models.Model):
+    """Thematic track of an event's program."""
+
+    event = models.ForeignKey(
+        "events.Event", on_delete=models.CASCADE, related_name="tracks"
+    )
+    name = models.CharField(max_length=200)
+    position = models.IntegerField(default=0)
+    color = models.CharField(
+        max_length=20, choices=[(c, c) for c in TRACK_COLORS], default="blue"
+    )
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.name
+
+
+class Item(models.Model):
+    """Program item: a session (submitted or created by the team) or a break."""
+
+    class Kind(models.TextChoices):
+        SESSION = "session", "Session"
+        BREAK = "break", "Break"
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    event = models.ForeignKey(
+        "events.Event", on_delete=models.CASCADE, related_name="items"
+    )
+    kind = models.CharField(
+        max_length=20, choices=Kind.choices, default=Kind.SESSION
+    )
+    title = models.CharField(max_length=200)
+    # Plain text, at most 3000 characters (checked in serializer/service).
+    abstract = models.TextField(blank=True)
+    duration_minutes = models.PositiveIntegerField()
+    track = models.ForeignKey(
+        Track, on_delete=models.SET_NULL, null=True, blank=True, related_name="items"
+    )
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.ACCEPTED
+    )
+    submitted_by = models.ForeignKey(
+        "registrations.Registration",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="contributions",
+    )
+    consent_at = models.DateTimeField(null=True, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_notified_at = models.DateTimeField(null=True, blank=True)
+    internal_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.title
+
+
+class Contributor(models.Model):
+    """Person contributing to an item."""
+
+    item = models.ForeignKey(
+        Item, on_delete=models.CASCADE, related_name="contributors"
+    )
+    position = models.IntegerField(default=0)
+    name = models.CharField(max_length=200)
+    affiliation = models.CharField(max_length=200, blank=True)
+    registration = models.ForeignKey(
+        "registrations.Registration",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.name

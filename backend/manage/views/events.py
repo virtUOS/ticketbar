@@ -50,8 +50,8 @@ def _event_response(event, status=http.HTTP_200_OK):
     return Response(EventSerializer(event, context=context).data, status=status)
 
 
-def _validated(serializer_class, data, *, partial=False, **context):
-    serializer = serializer_class(data=data, partial=partial, context=context)
+def _validated(serializer_class, data, *, partial=False, instance=None, **context):
+    serializer = serializer_class(instance, data=data, partial=partial, context=context)
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
 
@@ -95,7 +95,7 @@ class EventDetailView(ManageAPIView):
 
     def patch(self, request, pk):
         event = get_writable_event(request.user, pk)
-        data = _validated(EventSerializer, request.data, partial=True, organizer=event.organizer)
+        data = _validated(EventSerializer, request.data, partial=True, instance=event, organizer=event.organizer)
         event = services.update_event(event, dict(data), actor=request.user)
         return _event_response(event)
 

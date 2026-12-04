@@ -30,6 +30,7 @@ const base: MyRegistration = {
   attendance: { due_at: null, confirmed_at: null, can_confirm: false },
   calendar_links: [],
   pages: [],
+  submissions: null,
   event: {
     slug: "hoi-1",
     title: "Opening",

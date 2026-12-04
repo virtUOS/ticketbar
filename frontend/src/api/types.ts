@@ -182,6 +182,15 @@ export interface Event {
   attendance_request_days: number;
   attendance_deadline_days: number;
   contact_email: string;
+  submissions_enabled: boolean;
+  submissions_open_at: string | null;
+  submissions_close_at: string | null;
+  /** Allowed durations of a submitted contribution in minutes (5–480). */
+  submission_durations: number[];
+  /** Null: unlimited. */
+  submission_limit: number | null;
+  submission_hint_de: string;
+  submission_hint_en: string;
   personal_data_deleted_at: string | null;
   quotas: QuotaSummary[];
 }
@@ -458,3 +467,77 @@ export interface ManagedPage {
   updated_at: string;
 }
 export type PageInput = Partial<Omit<ManagedPage, "id" | "position" | "updated_at">>;
+
+// --- Contributions ("Beiträge") and tracks -------------------------------------------------
+
+export type ItemStatus = "submitted" | "accepted" | "rejected" | "withdrawn";
+export type ItemKind = "session" | "break";
+
+export interface Track {
+  id: number;
+  name_de: string;
+  name_en: string;
+  color: string;
+  position: number;
+}
+export type TrackInput = Partial<Pick<Track, "name_de" | "name_en" | "color">>;
+
+export interface ItemContributor {
+  id: number;
+  name: string;
+  affiliation: string;
+  registration: number | null;
+}
+
+export interface ManagedItem {
+  id: number;
+  kind: ItemKind;
+  status: ItemStatus;
+  title_de: string;
+  title_en: string;
+  abstract_de: string;
+  abstract_en: string;
+  duration_minutes: number;
+  track: number | null;
+  internal_note: string;
+  contributors: ItemContributor[];
+  /** Null for sessions and breaks created by the team. */
+  submitted_by: { id: number; name: string; email: string; status: RegistrationStatus } | null;
+  consent_at: string | null;
+  decided_at: string | null;
+  decision_notified_at: string | null;
+  created_at: string;
+}
+
+export interface ItemList {
+  items: ManagedItem[];
+  pending_notifications: number;
+}
+
+export interface ItemFilter {
+  status?: ItemStatus;
+  track?: number;
+  kind?: ItemKind;
+}
+
+export type ItemDecision = "accepted" | "rejected" | "submitted";
+
+export interface ContributorInput {
+  name: string;
+  affiliation: string;
+  registration?: number | null;
+}
+
+export interface ItemInput {
+  kind?: ItemKind;
+  title_de?: string;
+  title_en?: string;
+  abstract_de?: string;
+  abstract_en?: string;
+  /** Text only for an invalid entry on an edit, so the API reports the field. */
+  duration_minutes?: number | string;
+  track?: number | null;
+  internal_note?: string;
+  /** `registration` keeps the link of an existing contributor to a registration (the server keeps it only for ones already on the item). */
+  contributors?: ContributorInput[];
+}

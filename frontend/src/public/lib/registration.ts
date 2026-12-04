@@ -8,6 +8,7 @@ import { getRegistration } from "../api";
 import { formatDateTime } from "./format";
 import type { Lang, TFn, Vars } from "../i18n";
 import type { AnswerValue, Question } from "./form";
+import type { Submissions } from "./contribution";
 
 export type RegistrationMessage = { id: number; subject: string; body: string; created_at: string };
 
@@ -37,6 +38,8 @@ export type MyRegistration = {
   calendar_links: CalendarLink[];
   /** Participant-only info pages; empty unless confirmed on a public, unlocked event. */
   pages: { slug: string; title: string }[];
+  /** Contribution submissions; null when the event has none (and the person no items). */
+  submissions: Submissions | null;
   event: {
     slug: string;
     title: string;

@@ -75,6 +75,15 @@ class Event(models.Model):
     ics_day_count = models.PositiveIntegerField(default=0)
     # Set when the retention period purged the event's personal data.
     personal_data_deleted_at = models.DateTimeField(null=True, blank=True)
+    # Contribution submissions (see program app).
+    submissions_enabled = models.BooleanField(default=False)
+    submissions_open_at = models.DateTimeField(null=True, blank=True)
+    submissions_close_at = models.DateTimeField(null=True, blank=True)
+    # Allowed durations in minutes (positive integers).
+    submission_durations = models.JSONField(default=list, blank=True)
+    # null = unlimited; withdrawn contributions do not count.
+    submission_limit = models.PositiveIntegerField(null=True, blank=True)
+    submission_hint = models.TextField(blank=True)
 
     def __str__(self):
         return self.title

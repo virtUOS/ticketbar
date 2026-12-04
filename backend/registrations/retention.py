@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from events.models import Event, EventStats, InviteCode, TeamInvitation
 from mailing.send import delete_mails
+from program.models import Contributor, Item
 from registrations.models import Message, Registration, TimelineEntry
 
 logger = logging.getLogger(__name__)
@@ -79,6 +80,12 @@ def purge_event(event, *, now):
         )
         delete_mails("invite-code", code_ids)
         delete_mails("team-invite", invitation_ids)
+        # Contributions: only accepted items stay (public program); the rest
+        # goes with its contributors. Notes and links to people are cleared.
+        items = Item.objects.filter(event=event)
+        items.exclude(status=Item.Status.ACCEPTED).delete()
+        items.update(internal_note="", submitted_by=None)
+        Contributor.objects.filter(item__event=event).update(registration=None)
         # Cascades to timeline entries and sent mails.
         Registration.objects.filter(event=event).delete()
         Message.objects.filter(event=event).delete()

@@ -15,6 +15,8 @@ const event = {
   registration_opens_at: null, registration_closes_at: "2027-02-10T12:00:00Z",
   require_email_verification: true, verification_hours: 24, max_companions: 0,
   promote_until_hours_before: null, contact_email: "",
+  submissions_enabled: false, submissions_open_at: null, submissions_close_at: null,
+  submission_durations: [20, 45], submission_limit: null, submission_hint_de: "", submission_hint_en: "",
   reminder_days: [7, 1], attendance_enabled: false, attendance_request_days: 5, attendance_deadline_days: 2,
 } as unknown as Event;
 
@@ -52,6 +54,28 @@ describe("settingsPatch", () => {
     })).toEqual({ max_companions: 2, registration_closes_at: null, registration_opens_at: "2027-01-01T08:00:00.000Z" });
     expect(settingsPatch(f, { ...f, promote_until_hours_before: "6", contact_email: " a@b.de " }))
       .toEqual({ promote_until_hours_before: 6, contact_email: "a@b.de" });
+  });
+  it("sends the submission settings", () => {
+    const f = settingsForm(event);
+    expect(f.submission_durations).toBe("20, 45");
+    expect(settingsPatch(f, {
+      ...f, submissions_enabled: true, submission_durations: "90,20", submission_limit: "30",
+      submissions_close_at: "2027-03-01T12:00", submission_hint_de: "Hinweis",
+    })).toEqual({
+      submissions_enabled: true, submission_durations: [20, 90], submission_limit: 30,
+      submissions_close_at: "2027-03-01T11:00:00.000Z", submission_hint_de: "Hinweis",
+    });
+    expect(settingsPatch({ ...f, submission_limit: "30" }, { ...f, submission_limit: "" })).toEqual({ submission_limit: null });
+    expect(settingsPatch(f, { ...f, submission_durations: "abc" })).toEqual({});
+  });
+  it("never turns an invalid submission limit into unlimited", () => {
+    const f = { ...settingsForm(event), submission_limit: "3" };
+    for (const text of ["abc", "1.5", "e"]) {
+      const patch = settingsPatch(f, { ...f, submission_limit: text });
+      expect(patch).toEqual({ submission_limit: text });
+      expect(JSON.parse(JSON.stringify(patch)).submission_limit).not.toBeNull();
+    }
+    expect(settingsPatch(f, { ...f, submission_limit: " 4 " })).toEqual({ submission_limit: 4 });
   });
   it("sends reminders and attendance settings as numbers and a list", () => {
     const f = settingsForm(event);

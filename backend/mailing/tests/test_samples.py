@@ -12,7 +12,7 @@ class MailSamplesTests(TestCase):
     @override_settings(DEBUG=True)
     def test_mail_samples_sends_all_kinds(self):
         call_command("mail_samples")
-        self.assertEqual(len(mail.outbox), 18)
+        self.assertEqual(len(mail.outbox), 21)
         for message in mail.outbox:
             self.assertTrue(message.subject.startswith("[Muster] "), message.subject)
             self.assertEqual(message.to, ["sample@example.org"])
@@ -38,7 +38,7 @@ class MailSamplesTests(TestCase):
     @override_settings(DEBUG=True)
     def test_mail_samples_options(self):
         call_command("mail_samples", "--to", "x@example.org", "--lang", "en")
-        self.assertEqual(len(mail.outbox), 18)
+        self.assertEqual(len(mail.outbox), 21)
         self.assertEqual(mail.outbox[0].to, ["x@example.org"])
 
     @override_settings(DEBUG=False)

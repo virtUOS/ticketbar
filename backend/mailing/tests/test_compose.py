@@ -337,7 +337,7 @@ class ComposeAttendanceMessageInquiryTests(TestCase):
         self.assertNotIn("Status:", m.body)  # no ticket
 
     def test_all_participant_templates_compose(self):
-        self.assertEqual(len(PARTICIPANT_TEMPLATES), 14)
+        self.assertEqual(len(PARTICIPANT_TEMPLATES), 17)
         now = timezone.now()
         context = {
             "name": "N", "status_line": "S", "title": "T", "location": "",
@@ -351,6 +351,7 @@ class ComposeAttendanceMessageInquiryTests(TestCase):
             "calendar_file_url": BASE + "/c.ics", "reminder_days": 2,
             "question_label": "Q", "question_hint": "", "answer_links": [("A", BASE + "/a")],
             "has_messages": True, "message_body": "Hi",
+            "contribution_title": "Mein Beitrag", "contribution_note": "Hinweis",
         }
         for template in sorted(PARTICIPANT_TEMPLATES):
             with self.subTest(template=template):

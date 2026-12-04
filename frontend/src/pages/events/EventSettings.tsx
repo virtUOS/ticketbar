@@ -5,12 +5,14 @@
  *  promotion, reminders, attendance confirmation, contact address, registration period. Saves only changed fields. */
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TranslatableField } from "@basicbar/ui";
 import { patchEvent } from "../../api/manage";
 import { Button, Card, ErrorNote, Field, TextInput } from "../../components/ui";
 import { parseReminderDays, showsPromoteWarning } from "../../lib/attendance";
+import { parseDurations } from "../../lib/contributions";
 import { errorFields, fieldError } from "../../lib/errors";
 import { SETTINGS_FIELDS, settingsForm, settingsPatch, type SettingsForm } from "../../lib/eventForms";
-import { SavedNote, useEventContext } from "./EventEditor";
+import { SavedNote, labelClass, useEventContext } from "./EventEditor";
 
 export function EventSettings() {
   const { t } = useTranslation();
@@ -23,12 +25,13 @@ export function EventSettings() {
   const fields = errorFields(error);
   const patch = useMemo(() => settingsPatch(initial, form), [initial, form]);
   const remindersInvalid = parseReminderDays(form.reminder_days) === null;
+  const durationsInvalid = form.submissions_enabled && parseDurations(form.submission_durations) === null;
   const dirty = Object.keys(patch).length > 0;
   const set = (p: Partial<SettingsForm>) => { setSaved(false); setForm((f) => ({ ...f, ...p })); };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!dirty || remindersInvalid) return;
+    if (!dirty || remindersInvalid || durationsInvalid) return;
     setSaving(true);
     try {
       const updated = await patchEvent(event.id, patch);
@@ -134,6 +137,55 @@ export function EventSettings() {
           )}
         </Card>
         <Card className="space-y-4">
+          <h2 className="text-base font-semibold">{t("Submit contributions")}</h2>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={form.submissions_enabled}
+                   onChange={(e) => set({ submissions_enabled: e.target.checked })} />
+            <span>{t("Registered people may submit contributions")}</span>
+          </label>
+          {form.submissions_enabled && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t("Submissions open")} error={fieldError(fields, "submissions_open_at", t)}
+                       hint={t("Optional. Empty: right away.")}>
+                  <TextInput type="datetime-local" value={form.submissions_open_at}
+                             onChange={(e) => set({ submissions_open_at: e.target.value })} />
+                </Field>
+                <Field label={t("Submissions close")} error={fieldError(fields, "submissions_close_at", t)}
+                       hint={t("Optional. Empty: no deadline.")}>
+                  <TextInput type="datetime-local" value={form.submissions_close_at}
+                             onChange={(e) => set({ submissions_close_at: e.target.value })} />
+                </Field>
+              </div>
+              <Field label={t("Allowed durations (minutes)")}
+                     error={durationsInvalid
+                       ? t("Please enter up to 10 different whole numbers between 5 and 480, separated by commas.")
+                       : fieldError(fields, "submission_durations", t)}
+                     hint={t("Comma-separated, e.g. 20, 45, 90. Submitters choose one of them.")}>
+                <TextInput inputMode="numeric" className="max-w-64" placeholder="20, 45, 90"
+                           value={form.submission_durations}
+                           onChange={(e) => set({ submission_durations: e.target.value })} />
+              </Field>
+              <Field label={t("Maximum number of contributions")} error={fieldError(fields, "submission_limit", t)}
+                     hint={t("Optional. Empty: unlimited. Withdrawn contributions do not count.")}>
+                <TextInput type="number" min={1} className="max-w-32" value={form.submission_limit}
+                           onChange={(e) => set({ submission_limit: e.target.value })} />
+              </Field>
+              <div>
+                <TranslatableField label={t("Note for submitters")} multiline rows={3} labelClassName={labelClass}
+                                   hint={t("Optional. Shown above the submission form.")}
+                                   values={{ de: form.submission_hint_de, en: form.submission_hint_en }}
+                                   onChange={(lang, value) => set(lang === "de" ? { submission_hint_de: value } : { submission_hint_en: value })} />
+                {(fieldError(fields, "submission_hint_de", t) || fieldError(fields, "submission_hint_en", t)) && (
+                  <span role="alert" className="mt-1 block text-xs text-red-700 dark:text-red-400">
+                    {[fieldError(fields, "submission_hint_de", t), fieldError(fields, "submission_hint_en", t)].filter(Boolean).join(" ")}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </Card>
+        <Card className="space-y-4">
           <h2 className="text-base font-semibold">{t("Contact")}</h2>
           <Field label={t("Contact address for questions")} error={fieldError(fields, "contact_email", t)}
                  hint={t("Optional. Empty: the organizer's contact address.")}>
@@ -143,7 +195,7 @@ export function EventSettings() {
         {!readOnly && (
           <div className="flex items-center justify-end gap-3">
             <SavedNote show={saved && !dirty} />
-            <Button type="submit" variant="primary" disabled={!dirty || saving || remindersInvalid}>{t("Save")}</Button>
+            <Button type="submit" variant="primary" disabled={!dirty || saving || remindersInvalid || durationsInvalid}>{t("Save")}</Button>
           </div>
         )}
       </fieldset>

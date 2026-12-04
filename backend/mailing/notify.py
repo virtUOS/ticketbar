@@ -60,6 +60,15 @@ REMINDER = "reminder"
 ATTENDANCE_REQUEST = "attendance_request"
 ATTENDANCE_NUDGE = "attendance_nudge"
 ATTENDANCE_RELEASED = "attendance_released"
+CONTRIBUTION_SUBMITTED = "contribution_submitted"
+CONTRIBUTION_ACCEPTED = "contribution_accepted"
+CONTRIBUTION_REJECTED = "contribution_rejected"
+# Mail per contribution timeline kind.
+CONTRIBUTION_TEMPLATES = {
+    Kind.CONTRIBUTION_SUBMITTED: CONTRIBUTION_SUBMITTED,
+    Kind.CONTRIBUTION_ACCEPTED: CONTRIBUTION_ACCEPTED,
+    Kind.CONTRIBUTION_REJECTED: CONTRIBUTION_REJECTED,
+}
 # Templates that point to the team's notes (my_registration_section).
 HINT_TEMPLATES = (CONFIRMED, PENDING, WAITLISTED)
 # Templates that point to the "registered only" info pages.
@@ -112,6 +121,9 @@ def _subject(template, title):
         ATTENDANCE_NUDGE: _("Please confirm your attendance: %(title)s"),
         ATTENDANCE_RELEASED: _("Place released: %(title)s"),
         INQUIRY: _("A question about %(title)s"),
+        CONTRIBUTION_SUBMITTED: _("Contribution received: %(title)s"),
+        CONTRIBUTION_ACCEPTED: _("Contribution accepted: %(title)s"),
+        CONTRIBUTION_REJECTED: _("Contribution not accepted: %(title)s"),
     }
     return subjects[template] % {"title": title}
 
@@ -245,6 +257,11 @@ def choose_template(entry):
         return ATTENDANCE_NUDGE if _attendance_open(registration) else None
     if entry.kind == Kind.ATTENDANCE_RELEASED:
         return ATTENDANCE_RELEASED
+    if entry.kind in CONTRIBUTION_TEMPLATES:
+        # Cancelled/rejected at send time: no mails about contributions.
+        return (
+            CONTRIBUTION_TEMPLATES[entry.kind] if registration.status in ACTIVE else None
+        )
     return None  # expired, note, attendance confirmed
 
 
@@ -362,6 +379,9 @@ def on_timeline(entry):
             from program.public import participant_pages
 
             context["has_participant_pages"] = bool(participant_pages(registration))
+        if template in CONTRIBUTION_TEMPLATES.values():
+            context["contribution_title"] = str(entry.data.get("title", ""))
+            context["contribution_note"] = str(entry.data.get("note", "") or "")
         if message_texts is not None:
             context["message_body"] = message_texts[1]
         body, html = render_both(participant_mail(template, context))

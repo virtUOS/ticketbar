@@ -11,20 +11,21 @@ from django.utils import translation
 from rest_framework import status as http
 from rest_framework.response import Response
 
-from program.models import Page
+from program import services
+from program.models import Item, Page
+from program.services import event_is_public
 from registrations.api import (
     NOT_FOUND,
     _public_events,
     _PublicView,
     _registration,
+    _RegistrationView,
     _request_language,
+    error_response,
 )
-from registrations.serializers import PUBLIC_EVENT_STATUSES, has_confirmed_seat
-
-
-def _event_is_public(event):
-    """Same visibility rule as ``_public_events()`` (status and admin lock)."""
-    return event.status in PUBLIC_EVENT_STATUSES and not event.locked_by_admin
+from registrations.engine.status import ACTIVE
+from registrations.serializers import has_confirmed_seat
+from registrations.services import RegistrationError
 
 
 def _page_items(event, visibility):
@@ -42,7 +43,7 @@ def public_pages(event):
 def participant_pages(registration):
     """Published "registered" pages; empty unless the seat is confirmed and
     the event is publicly visible (an admin lock hides them as well)."""
-    if not _event_is_public(registration.event) or not has_confirmed_seat(
+    if not event_is_public(registration.event) or not has_confirmed_seat(
         registration
     ):
         return []
@@ -92,3 +93,119 @@ class RegistrationPageView(_PublicView):
             return Response(
                 _page_payload(event, obj, participant_pages(registration))
             )
+
+
+def _shown_status(item):
+    """A decision stays invisible ("submitted") until it is communicated."""
+    decided = item.status in (Item.Status.ACCEPTED, Item.Status.REJECTED)
+    if decided and item.decision_notified_at is None:
+        return Item.Status.SUBMITTED
+    return item.status
+
+
+def _item_payload(item, registration, window_open):
+    submitted = item.status == Item.Status.SUBMITTED
+    lang = registration.language
+    return {
+        "id": item.id,
+        "title": services.text_in(item, "title", lang),
+        "abstract": services.text_in(item, "abstract", lang),
+        "duration_minutes": item.duration_minutes,
+        "track": item.track_id,
+        "status": _shown_status(item),
+        # ``own`` marks the submitter's row (by registration, not position).
+        "contributors": [
+            {
+                "name": c.name,
+                "affiliation": c.affiliation,
+                "own": c.registration_id == registration.id,
+            }
+            for c in item.contributors.all()
+        ],
+        "can_edit": submitted and window_open,
+        "can_withdraw": submitted and item.submitted_by.status in ACTIVE,
+    }
+
+
+def submissions_payload(registration, now):
+    """The "submissions" block of ``my_registration`` (None if not relevant).
+
+    Titles and abstracts come in the registration's language (the columns
+    the participant wrote), falling back to the other language if empty.
+    Undisclosed decisions show as "submitted" (``_shown_status``).
+    """
+    event = registration.event
+    items = list(
+        registration.contributions.select_related("track", "submitted_by")
+        .prefetch_related("contributors")
+        .order_by("id")
+    )
+    if not event.submissions_enabled and not items:
+        return None
+    reason = services.may_submit(registration, now)
+    limit = event.submission_limit
+    remaining = None
+    if limit is not None:
+        used = sum(1 for i in items if i.status != Item.Status.WITHDRAWN)
+        remaining = max(limit - used, 0)
+    # Editing needs only an open window and eligibility, not free capacity.
+    window_open = reason in (None, "submission_limit")
+    return {
+        "open": reason is None,
+        "reason": reason,
+        "limit": limit,
+        "remaining": remaining,
+        "durations": list(event.submission_durations or []),
+        "hint": event.submission_hint,
+        "tracks": [{"id": t.id, "name": t.name} for t in event.tracks.all()],
+        "items": [_item_payload(i, registration, window_open) for i in items],
+    }
+
+
+class _ContributionBase(_RegistrationView):
+    success_status = http.HTTP_200_OK
+
+    def run(self, request, token, action):
+        registration = _registration(token)
+        if registration is None:
+            return _not_found()
+        try:
+            action(registration)
+        except RegistrationError as exc:
+            if exc.code == "not_found":
+                return _not_found()
+            return error_response(exc)
+        response = self.respond(request, _registration(token))
+        response.status_code = self.success_status
+        return response
+
+
+def _data(request):
+    return request.data if isinstance(request.data, dict) else {}
+
+
+class SubmitContributionView(_ContributionBase):
+    success_status = http.HTTP_201_CREATED
+
+    def post(self, request, token):
+        return self.run(
+            request,
+            token,
+            lambda reg: services.submit(reg, _data(request)),
+        )
+
+
+class ContributionView(_ContributionBase):
+    def patch(self, request, token, item_id):
+        return self.run(
+            request,
+            token,
+            lambda reg: services.update_submission(reg, item_id, _data(request)),
+        )
+
+
+class ContributionWithdrawView(_ContributionBase):
+    def post(self, request, token, item_id):
+        return self.run(
+            request, token, lambda reg: services.withdraw(reg, item_id)
+        )

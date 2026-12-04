@@ -100,6 +100,11 @@ def _participant_context(days):
             ("Vegan", f"{manage}?q=1&a=1"),
             ("Mit Fleisch", f"{manage}?q=1&a=2"),
         ],
+        "contribution_title": "Prototyping mit KI in der Lehre",
+        "contribution_note": (
+            "Vielen Dank für den spannenden Vorschlag.\n"
+            "Details: https://example.org/programm"
+        ),
         "has_messages": True,
         "has_participant_pages": True,
         "message_body": (
@@ -169,11 +174,14 @@ PARTICIPANT_ORDER = [
     "attendance_released",
     "message",
     "inquiry",
+    "contribution_submitted",
+    "contribution_accepted",
+    "contribution_rejected",
 ]
 
 
 def _samples():
-    """(subject, mail, attachments): 14 participant mails, 3 invitations, multi-day confirmed."""
+    """(subject, mail, attachments): 17 participant mails, 3 invitations, multi-day confirmed."""
     day = _days(1)
     base = _participant_context(day)
     samples = []

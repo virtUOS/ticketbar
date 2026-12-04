@@ -100,6 +100,18 @@ describe("describeTimeline", () => {
     }
   });
 
+  it("contribution entries name the contribution's title", () => {
+    for (const [kind, de_, en] of [
+      ["contribution_submitted", "Beitrag eingereicht", "Contribution submitted"],
+      ["contribution_accepted", "Beitrag angenommen (mitgeteilt)", "Contribution accepted (communicated)"],
+      ["contribution_rejected", "Beitrag nicht angenommen (mitgeteilt)", "Contribution not accepted (communicated)"],
+    ]) {
+      expect(describeTimeline(entry(kind, { item: 4, title: "Mein Vortrag", note: "x" }), tDe))
+        .toEqual({ title: de_, details: ["Mein Vortrag"], note: null });
+      expect(describeTimeline(entry(kind, { item: 4 }), tEn)).toEqual({ title: en, details: [], note: null });
+    }
+  });
+
   it("inquiry and answered name the question when known", () => {
     const label = (id: number) => (id === 7 ? "Allergien?" : undefined);
     expect(describeTimeline(entry("inquiry", { inquiry_id: 3, question_id: 7 }), tDe, label))

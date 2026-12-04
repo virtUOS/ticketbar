@@ -92,3 +92,14 @@ export const attend = <T = unknown>(token: string, lang: Lang) =>
 
 /** Plain link (a GET that only reads); the browser downloads the .ics. */
 export const calendarUrl = (token: string) => `${PREFIX}/registrations/${enc(token)}/calendar.ics`;
+
+export type ContributionBody = Record<string, unknown>;
+export const submitContribution = <T = unknown>(token: string, body: ContributionBody, lang: Lang) =>
+  post(`/registrations/${enc(token)}/contributions/?lang=${lang}`, body) as Promise<T>;
+export const updateContribution = <T = unknown>(token: string, id: number, body: ContributionBody, lang: Lang) =>
+  request<T>(`/registrations/${enc(token)}/contributions/${id}/?lang=${lang}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+export const withdrawContribution = <T = unknown>(token: string, id: number, lang: Lang) =>
+  post(`/registrations/${enc(token)}/contributions/${id}/withdraw/?lang=${lang}`) as Promise<T>;

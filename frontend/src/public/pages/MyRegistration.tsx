@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { PublicError, answer, attend, calendarUrl, cancel, verify } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ContributionList } from "../components/ContributionList";
 import { PageLayout, useLang, useT } from "../layout";
 import { QuestionField } from "../components/QuestionField";
 import { answerLabel, initialDrafts, resetSavedDraft, isEmptyAnswer, questionIntent, submitValue } from "../lib/answers";
@@ -374,6 +375,17 @@ export function MyRegistrationPage({ token }: { token: string }) {
             ))}
           </ul>
         </section>
+      )}
+
+      {reg.submissions && (
+        <ContributionList
+          token={token}
+          submissions={reg.submissions}
+          onChange={setReg}
+          onStale={() => {
+            loadRegistration(token, lang).then(setReg, () => undefined);
+          }}
+        />
       )}
 
       <MessageList messages={reg.messages} t={t} lang={lang} />

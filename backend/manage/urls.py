@@ -32,6 +32,16 @@ from manage.views.organizers import (
     OrganizerListView,
 )
 from manage.views.pages import PageDetailView, PageListView, PageOrderView
+from manage.views.program import (
+    ItemDecideView,
+    ItemDetailView,
+    ItemExportView,
+    ItemListView,
+    ItemNotifyView,
+    TrackDetailView,
+    TrackListView,
+    TrackOrderView,
+)
 from manage.views.question_templates import QuestionTemplateDetailView, QuestionTemplateListView
 from manage.views.registrations import (
     ACTIONS,
@@ -88,6 +98,14 @@ urlpatterns = [
     path("events/<int:pk>/pages/", PageListView.as_view()),
     path("events/<int:pk>/pages/order/", PageOrderView.as_view()),
     path("events/<int:pk>/pages/<int:pid>/", PageDetailView.as_view()),
+    path("events/<int:pk>/tracks/", TrackListView.as_view()),
+    path("events/<int:pk>/tracks/order/", TrackOrderView.as_view()),
+    path("events/<int:pk>/tracks/<int:tid>/", TrackDetailView.as_view()),
+    path("events/<int:pk>/items/", ItemListView.as_view()),
+    path("events/<int:pk>/items/notify/", ItemNotifyView.as_view()),
+    path("events/<int:pk>/items/export.csv", ItemExportView.as_view()),
+    path("events/<int:pk>/items/<int:iid>/", ItemDetailView.as_view()),
+    path("events/<int:pk>/items/<int:iid>/decide/", ItemDecideView.as_view()),
     path("events/<int:pk>/codes/", CodeListView.as_view()),
     path("events/<int:pk>/codes/send/", CodeSendView.as_view()),
     path("events/<int:pk>/codes/<int:cid>/", CodeDetailView.as_view()),
