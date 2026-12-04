@@ -19,6 +19,7 @@ from django.utils.text import slugify
 from events import codes, schedule
 from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from mailing import notify
+from program.models import Page
 from registrations import attendance
 from registrations.engine.allocation import (
     QuotaState,
@@ -967,6 +968,7 @@ QUESTION_COPY_FIELDS = (
     *_translated("label", "hint"), "position", "kind", "options", "options_en", "required",
     "in_form", "allow_other",
 )
+PAGE_COPY_FIELDS = (*_translated("title", "body"), "slug", "position", "visibility")
 
 
 def _slug_candidates(title):
@@ -1186,7 +1188,7 @@ def delete_event(event, *, actor, confirm_title=None):
 def copy_event(event, *, actor):
     """Copy ``event`` as a new draft: base data, quotas, questions and team.
 
-    Registrations and invite codes stay behind; quotas start unreleased and
+    Info pages are copied unpublished. Registrations and invite codes stay behind; quotas start unreleased and
     ``release_to`` points at the copied counterpart. Title and times are kept.
     """
     with transaction.atomic():
@@ -1220,6 +1222,10 @@ def copy_event(event, *, actor):
         Question.objects.bulk_create(
             Question(event=copy, **{name: getattr(q, name) for name in QUESTION_COPY_FIELDS})
             for q in event.questions.order_by("position", "id")
+        )
+        Page.objects.bulk_create(
+            Page(event=copy, is_published=False, **{n: getattr(p, n) for n in PAGE_COPY_FIELDS})
+            for p in event.pages.order_by("position", "id")
         )
         members = set(event.team.values_list("user_id", flat=True)) | {actor.pk}
         TeamMember.objects.bulk_create(

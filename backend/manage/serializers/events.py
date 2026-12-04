@@ -27,13 +27,14 @@ class TranslatedColumnsMixin:
     """Per-language CharFields for ``TRANSLATED = {field: max_length}``."""
 
     TRANSLATED = {}
+    REQUIRED = REQUIRED_TRANSLATIONS
 
     def get_fields(self):
         fields = super().get_fields()
         for field, max_length in self.TRANSLATED.items():
             for lang in LANGS:
                 column = f"{field}_{lang}"
-                required = column in REQUIRED_TRANSLATIONS
+                required = column in self.REQUIRED
                 kwargs = {"required": required, "allow_blank": not required}
                 if max_length:
                     kwargs["max_length"] = max_length
