@@ -42,13 +42,20 @@ CONFLICT_CODES = {
     "full_closed",
     "not_confirmable",
     "not_answerable",
+    "submissions_closed",
+    "not_eligible",
+    "submission_limit",
+    "not_editable",
 }
 NOT_FOUND = {"code": "not_found"}
 
 
 def error_response(exc):
     status = http.HTTP_409_CONFLICT if exc.code in CONFLICT_CODES else http.HTTP_400_BAD_REQUEST
-    return Response({"code": exc.code}, status=status)
+    body = {"code": exc.code}
+    if getattr(exc, "fields", None):
+        body["fields"] = exc.fields
+    return Response(body, status=status)
 
 
 def _public_events():

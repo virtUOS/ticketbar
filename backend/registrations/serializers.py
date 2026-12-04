@@ -264,7 +264,10 @@ def my_registration(registration, now=None):
     inside the "My registration" link in the calendar entry's description
     (the participant already holds it, as the page is opened with it).
     """
-    from program.public import participant_pages  # local: avoids an import cycle
+    from program.public import (  # local: avoids an import cycle
+        participant_pages,
+        submissions_payload,
+    )
 
     now = now or timezone.now()
     event = registration.event
@@ -293,6 +296,7 @@ def my_registration(registration, now=None):
         },
         "calendar_links": links_for(registration) if confirmed else [],
         "pages": participant_pages(registration),
+        "submissions": submissions_payload(registration, now),
         "name": registration.name,
         "email": registration.email,
         "companions": registration.companions,

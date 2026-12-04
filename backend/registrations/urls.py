@@ -4,7 +4,13 @@
 """Public API routes, mounted under ``api/public/``."""
 from django.urls import path
 
-from program.public import PublicPageView, RegistrationPageView
+from program.public import (
+    ContributionView,
+    ContributionWithdrawView,
+    PublicPageView,
+    RegistrationPageView,
+    SubmitContributionView,
+)
 from registrations import api
 
 urlpatterns = [
@@ -17,6 +23,18 @@ urlpatterns = [
     path(
         "registrations/<str:token>/pages/<slug:page>/",
         RegistrationPageView.as_view(),
+    ),
+    path(
+        "registrations/<str:token>/contributions/",
+        SubmitContributionView.as_view(),
+    ),
+    path(
+        "registrations/<str:token>/contributions/<int:item_id>/",
+        ContributionView.as_view(),
+    ),
+    path(
+        "registrations/<str:token>/contributions/<int:item_id>/withdraw/",
+        ContributionWithdrawView.as_view(),
     ),
     path("registrations/<str:token>/verify/", api.VerifyView.as_view()),
     path("registrations/<str:token>/cancel/", api.CancelView.as_view()),

@@ -11,16 +11,21 @@ from django.utils import translation
 from rest_framework import status as http
 from rest_framework.response import Response
 
-from program.models import Page
+from program import services
+from program.models import Item, Page
 from program.services import event_is_public
 from registrations.api import (
     NOT_FOUND,
     _public_events,
     _PublicView,
     _registration,
+    _RegistrationView,
     _request_language,
+    error_response,
 )
+from registrations.engine.status import ACTIVE
 from registrations.serializers import has_confirmed_seat
+from registrations.services import RegistrationError
 
 
 def _page_items(event, visibility):
@@ -88,3 +93,103 @@ class RegistrationPageView(_PublicView):
             return Response(
                 _page_payload(event, obj, participant_pages(registration))
             )
+
+
+def _item_payload(item, window_open):
+    submitted = item.status == Item.Status.SUBMITTED
+    return {
+        "id": item.id,
+        "title": item.title,
+        "abstract": item.abstract,
+        "duration_minutes": item.duration_minutes,
+        "track": item.track_id,
+        "status": item.status,
+        "contributors": [
+            {"name": c.name, "affiliation": c.affiliation}
+            for c in item.contributors.all()
+        ],
+        "can_edit": submitted and window_open,
+        "can_withdraw": submitted and item.submitted_by.status in ACTIVE,
+    }
+
+
+def submissions_payload(registration, now):
+    """The "submissions" block of ``my_registration`` (None if not relevant).
+
+    Texts come in the active language (modeltranslation fallback).
+    """
+    event = registration.event
+    items = list(
+        registration.contributions.select_related("track", "submitted_by")
+        .prefetch_related("contributors")
+        .order_by("id")
+    )
+    if not event.submissions_enabled and not items:
+        return None
+    reason = services.may_submit(registration, now)
+    limit = event.submission_limit
+    remaining = None
+    if limit is not None:
+        used = sum(1 for i in items if i.status != Item.Status.WITHDRAWN)
+        remaining = max(limit - used, 0)
+    # Editing needs only an open window and eligibility, not free capacity.
+    window_open = reason in (None, "submission_limit")
+    return {
+        "open": reason is None,
+        "reason": reason,
+        "limit": limit,
+        "remaining": remaining,
+        "durations": list(event.submission_durations or []),
+        "hint": event.submission_hint,
+        "tracks": [{"id": t.id, "name": t.name} for t in event.tracks.all()],
+        "items": [_item_payload(i, window_open) for i in items],
+    }
+
+
+class _ContributionBase(_RegistrationView):
+    success_status = http.HTTP_200_OK
+
+    def run(self, request, token, action):
+        registration = _registration(token)
+        if registration is None:
+            return _not_found()
+        try:
+            action(registration)
+        except RegistrationError as exc:
+            if exc.code == "not_found":
+                return _not_found()
+            return error_response(exc)
+        response = self.respond(request, _registration(token))
+        response.status_code = self.success_status
+        return response
+
+
+def _data(request):
+    return request.data if isinstance(request.data, dict) else {}
+
+
+class SubmitContributionView(_ContributionBase):
+    success_status = http.HTTP_201_CREATED
+
+    def post(self, request, token):
+        return self.run(
+            request,
+            token,
+            lambda reg: services.submit(reg, _data(request)),
+        )
+
+
+class ContributionView(_ContributionBase):
+    def patch(self, request, token, item_id):
+        return self.run(
+            request,
+            token,
+            lambda reg: services.update_submission(reg, item_id, _data(request)),
+        )
+
+
+class ContributionWithdrawView(_ContributionBase):
+    def post(self, request, token, item_id):
+        return self.run(
+            request, token, lambda reg: services.withdraw(reg, item_id)
+        )
