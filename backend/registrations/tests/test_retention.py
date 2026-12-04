@@ -14,6 +14,7 @@ from events.testing import make_event, make_organizer, make_quota
 from mailing.models import SentMail
 from manage.tests.base import ManageTestCase
 from organizers.models import Membership
+from program.models import Contributor, Item
 from registrations import retention
 from registrations.models import Message, Registration, TimelineEntry
 
@@ -104,6 +105,48 @@ class PurgeTests(TestCase):
         keep = Message.objects.create(event=other, subject_de="S", body_de="B", audience="statuses")
         retention.purge_event(self.event, now=self.now)
         self.assertEqual(list(Message.objects.all()), [keep])
+
+    def test_purge_removes_unaccepted_items_and_clears_links(self):
+        S = Item.Status
+        for status in (S.SUBMITTED, S.REJECTED, S.WITHDRAWN, S.ACCEPTED):
+            item = Item.objects.create(
+                event=self.event, title=status, duration_minutes=30, status=status,
+                submitted_by=self.r1, internal_note="secret",
+            )
+            Contributor.objects.create(
+                item=item, name=f"Person {status}", registration=self.r1
+            )
+        team = Item.objects.create(
+            event=self.event, title="Team", duration_minutes=30,
+            status=S.ACCEPTED, internal_note="team note",
+        )
+        other = make_event()
+        other_item = Item.objects.create(
+            event=other, title="Other", duration_minutes=30,
+            status=S.SUBMITTED, internal_note="keep",
+        )
+
+        retention.purge_event(self.event, now=self.now)
+
+        self.assertEqual(
+            sorted(Item.objects.filter(event=self.event).values_list("title", flat=True)),
+            ["Team", "accepted"],
+        )
+        for item in Item.objects.filter(event=self.event):
+            self.assertEqual(item.internal_note, "")
+            self.assertIsNone(item.submitted_by)
+        self.assertEqual(
+            list(
+                Contributor.objects.filter(item__event=self.event).values_list(
+                    "name", "registration"
+                )
+            ),
+            [("Person accepted", None)],
+        )
+        team.refresh_from_db()
+        self.assertEqual(team.internal_note, "")
+        other_item.refresh_from_db()
+        self.assertEqual(other_item.internal_note, "keep")
 
     def test_purge_is_idempotent(self):
         first = retention.purge_event(self.event, now=self.now)
