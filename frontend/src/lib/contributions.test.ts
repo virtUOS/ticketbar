@@ -2,7 +2,9 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { TRACK_COLORS, contributorsPayload, formatContributors, formatDurations, parseDurations, statusLabelKey } from "./contributions";
+import {
+  TRACK_COLORS, contributorsPayload, formatContributors, formatDurations, itemPatch, parseDurations, statusLabelKey,
+} from "./contributions";
 
 describe("parseDurations", () => {
   it("reads comma-separated minutes", () => {
@@ -67,5 +69,25 @@ describe("contributorsPayload", () => {
       { name: "A", affiliation: "X", registration: 3 },
       { name: "B", affiliation: "", registration: null },
     ]);
+  });
+});
+
+describe("itemPatch", () => {
+  const initial = {
+    title_de: "A", title_en: "", abstract_de: "", abstract_en: "", duration_minutes: 30, track: null,
+    internal_note: "", contributors: [{ name: "Ada", affiliation: "", registration: 7 }],
+  };
+  it("sends nothing when nothing changed", () => {
+    expect(itemPatch(initial, { ...initial, contributors: [{ name: "Ada", affiliation: "", registration: 7 }] })).toEqual({});
+  });
+  it("sends only the changed fields", () => {
+    expect(itemPatch(initial, { ...initial, title_en: "A en", track: 3 })).toEqual({ title_en: "A en", track: 3 });
+  });
+  it("sends the contributors when a row changed", () => {
+    const contributors = [{ name: "Ada", affiliation: "Uni", registration: 7 }];
+    expect(itemPatch(initial, { ...initial, contributors })).toEqual({ contributors });
+  });
+  it("keeps an invalid duration so the API reports it", () => {
+    expect(itemPatch(initial, { ...initial, duration_minutes: "x" })).toEqual({ duration_minutes: "x" });
   });
 });

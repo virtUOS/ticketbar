@@ -21,7 +21,7 @@ import {
   AddLabel, Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Table, TextArea, TextInput,
 } from "../../components/ui";
 import {
-  TRACK_COLORS, TRACK_SWATCH, contributorsPayload, formatContributors, statusLabelKey, type ContributorRow, type TrackColor,
+  TRACK_COLORS, TRACK_SWATCH, contributorsPayload, formatContributors, itemPatch, statusLabelKey, type ContributorRow, type TrackColor,
 } from "../../lib/contributions";
 import { errorFields, fieldError } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
@@ -238,6 +238,22 @@ function itemForm(item: ManagedItem | null): ItemForm {
   };
 }
 
+/** API input of the form. A blank or invalid duration is left out on create (the API reports it as
+ *  missing) and sent as text on an edit (where a missing key would just be ignored). */
+function itemInput(form: ItemForm, { withContributors, edit }: { withContributors: boolean; edit: boolean }): ItemInput {
+  const minutes = Number(form.duration_minutes);
+  const validMinutes = form.duration_minutes.trim() !== "" && Number.isFinite(minutes);
+  const input: ItemInput = {
+    title_de: form.title_de, title_en: form.title_en,
+    abstract_de: form.abstract_de, abstract_en: form.abstract_en,
+    duration_minutes: validMinutes ? minutes : edit ? form.duration_minutes : undefined,
+    track: form.track === "" ? null : Number(form.track),
+    internal_note: form.internal_note,
+  };
+  if (withContributors) input.contributors = contributorsPayload(form.contributors);
+  return input;
+}
+
 const ITEM_FIELDS = ["kind", "title_de", "title_en", "abstract_de", "abstract_en", "duration_minutes", "track", "internal_note", "contributors"] as const;
 
 /** Detail of a submission (with decision buttons) or editor of a team session or break; `item` null creates one. */
@@ -247,7 +263,8 @@ function ItemDialog({ eventId, item, tracks, readOnly, onClose, onChanged, onSav
 }) {
   const { t, i18n } = useTranslation();
   const [current, setCurrent] = useState(item);
-  const [form, setForm] = useState<ItemForm>(() => itemForm(item));
+  const [initialForm] = useState<ItemForm>(() => itemForm(item));
+  const [form, setForm] = useState<ItemForm>(initialForm);
   const [type, setType] = useState<ItemKind>("session");
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
@@ -271,19 +288,12 @@ function ItemDialog({ eventId, item, tracks, readOnly, onClose, onChanged, onSav
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (readOnly || saving) return;
-    const minutes = Number(form.duration_minutes);
-    const input: ItemInput = {
-      title_de: form.title_de, title_en: form.title_en,
-      abstract_de: form.abstract_de, abstract_en: form.abstract_en,
-      // "" stays missing so the API reports the field.
-      duration_minutes: form.duration_minutes.trim() === "" || !Number.isFinite(minutes) ? undefined : minutes,
-      track: form.track === "" ? null : Number(form.track),
-      internal_note: form.internal_note,
-    };
-    if (!isBreak) input.contributors = contributorsPayload(form.contributors);
+    const options = { withContributors: !isBreak, edit: current !== null };
+    const input = itemInput(form, options);
     setSaving(true);
     try {
-      if (current) await patchItem(eventId, current.id, input);
+      // An edit sends only what changed, so it never resends a stale value.
+      if (current) await patchItem(eventId, current.id, itemPatch(itemInput(initialForm, options), input));
       else await createItem(eventId, { ...input, kind: type });
       onSaved();
     } catch (err) {
@@ -435,7 +445,7 @@ function NotifyDialog({ eventId, count, onClose, onSent }: {
     if (busy) return;
     const ok = await confirm({
       title: t("Notify decisions?"),
-      body: t("{{count}} e-mails will be sent. This cannot be undone, and the decisions can no longer be changed afterwards.", { count }),
+      body: t("{{count}} decisions will be communicated by e-mail. This cannot be undone, and the decisions can no longer be changed afterwards.", { count }),
       confirmLabel: t("Send"),
     });
     if (!ok) return;

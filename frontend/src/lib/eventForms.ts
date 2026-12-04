@@ -139,7 +139,11 @@ export function settingsPatch(initial: SettingsForm, form: SettingsForm): EventP
     if (minutes) patch.submission_durations = minutes;
   }
   if (c.submission_limit !== undefined) {
-    patch.submission_limit = c.submission_limit.trim() === "" ? null : Number(c.submission_limit);
+    // "" = unlimited; anything but a whole number goes as text, so the API reports the field
+    // (Number() would give NaN, which JSON sends as null = unlimited).
+    const text = c.submission_limit.trim();
+    const limit = Number(text);
+    patch.submission_limit = text === "" ? null : Number.isInteger(limit) ? limit : text;
   }
   if (c.submission_hint_de !== undefined) patch.submission_hint_de = c.submission_hint_de;
   if (c.submission_hint_en !== undefined) patch.submission_hint_en = c.submission_hint_en;

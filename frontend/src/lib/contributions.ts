@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Helpers of the "Beiträge" tab (submitted contributions, team sessions, tracks). */
-import type { ContributorInput, ItemStatus } from "../api/types";
+import type { ContributorInput, ItemInput, ItemStatus } from "../api/types";
 
 /** Mirror of `TRACK_COLORS` in `backend/program/models.py` (the server decides). */
 export const TRACK_COLORS = ["red", "blue", "green", "amber", "violet", "teal", "slate", "pink"] as const;
@@ -64,6 +64,16 @@ export interface ContributorRow {
   name: string;
   affiliation: string;
   registration: number | null;
+}
+
+/** PATCH body of an item edit: only the keys whose value differs from the initial input (arrays compared
+ *  by content), so an edit never resends fields someone else may have changed in the meantime. */
+export function itemPatch(initial: ItemInput, next: ItemInput): ItemInput {
+  const patch: Record<string, unknown> = {};
+  for (const key of Object.keys(next) as (keyof ItemInput)[]) {
+    if (JSON.stringify(next[key]) !== JSON.stringify(initial[key])) patch[key] = next[key];
+  }
+  return patch as ItemInput;
 }
 
 /** API payload of the rows: empty rows dropped; `registration` is sent so the server keeps the link. */

@@ -68,6 +68,15 @@ describe("settingsPatch", () => {
     expect(settingsPatch({ ...f, submission_limit: "30" }, { ...f, submission_limit: "" })).toEqual({ submission_limit: null });
     expect(settingsPatch(f, { ...f, submission_durations: "abc" })).toEqual({});
   });
+  it("never turns an invalid submission limit into unlimited", () => {
+    const f = { ...settingsForm(event), submission_limit: "3" };
+    for (const text of ["abc", "1.5", "e"]) {
+      const patch = settingsPatch(f, { ...f, submission_limit: text });
+      expect(patch).toEqual({ submission_limit: text });
+      expect(JSON.parse(JSON.stringify(patch)).submission_limit).not.toBeNull();
+    }
+    expect(settingsPatch(f, { ...f, submission_limit: " 4 " })).toEqual({ submission_limit: 4 });
+  });
   it("sends reminders and attendance settings as numbers and a list", () => {
     const f = settingsForm(event);
     expect(f.reminder_days).toBe("7, 1");

@@ -88,6 +88,17 @@ export function describeTimeline(
       return result(t("Attendance confirmed"));
     case "attendance_released":
       return result(t("Seat released (no confirmation)"));
+    case "contribution_submitted":
+    case "contribution_accepted":
+    case "contribution_rejected": {
+      if (typeof data.title === "string" && data.title) details.push(data.title);
+      const titles: Record<string, string> = {
+        contribution_submitted: t("Contribution submitted"),
+        contribution_accepted: t("Contribution accepted (communicated)"),
+        contribution_rejected: t("Contribution not accepted (communicated)"),
+      };
+      return result(titles[entry.kind]);
+    }
     default:
       return result(entry.kind);
   }

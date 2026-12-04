@@ -534,7 +534,8 @@ export interface ItemInput {
   title_en?: string;
   abstract_de?: string;
   abstract_en?: string;
-  duration_minutes?: number;
+  /** Text only for an invalid entry on an edit, so the API reports the field. */
+  duration_minutes?: number | string;
   track?: number | null;
   internal_note?: string;
   /** `registration` keeps the link of an existing contributor to a registration (the server keeps it only for ones already on the item). */
