@@ -92,6 +92,21 @@ class ContributionMailTests(TestCase):
         self.assertIn("Mein &lt;Vortrag&gt;", html)
         assert_url_parity(self, m.body, html)
 
+    def test_participant_title_is_escaped_in_html(self):
+        for kind in (
+            Kind.CONTRIBUTION_SUBMITTED,
+            Kind.CONTRIBUTION_ACCEPTED,
+            Kind.CONTRIBUTION_REJECTED,
+        ):
+            with self.subTest(kind=kind):
+                mail.outbox.clear()
+                self.send(kind, title="Über <b>fett</b>")
+                (m,) = mail.outbox
+                html = html_of(m)
+                self.assertIn("&lt;b&gt;fett&lt;/b&gt;", html)
+                self.assertNotIn("<b>fett", html)
+                self.assertIn("Über <b>fett</b>", m.body)
+
     def test_no_note_section_without_note(self):
         self.send(Kind.CONTRIBUTION_ACCEPTED, note="")
         self.assertNotIn("Hinweis des Teams", mail.outbox[0].body)
