@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from events.models import Event
 from events.testing import make_event
-from program.models import Page
+from program.models import Contributor, Item, Page, Track
 from registrations.engine.status import CANCELLED, CONFIRMED, WAITLISTED
 from registrations.models import Registration, TimelineEntry
 
@@ -247,3 +247,54 @@ class PublicPageTests(TestCase):
         self.client.get(f"/api/public/registrations/{reg.token}/")
         after = (TimelineEntry.objects.count(), Page.objects.get(pk=page.pk).updated_at)
         self.assertEqual(before, after)
+
+
+class ProgramModelTests(TestCase):
+    def setUp(self):
+        self.event = make_event()
+
+    def test_item_defaults_accepted_session(self):
+        item = Item.objects.create(event=self.event, title="Talk", duration_minutes=20)
+        self.assertEqual(item.kind, Item.Kind.SESSION)
+        self.assertEqual(item.status, Item.Status.ACCEPTED)
+        self.assertIsNone(item.submitted_by)
+
+    def test_registration_delete_keeps_item_and_contributor(self):
+        reg = Registration.objects.create(
+            event=self.event,
+            quota=self.event.quotas.get(),
+            name="A",
+            email="a@x.de",
+            language="de",
+            status=CONFIRMED,
+        )
+        item = Item.objects.create(
+            event=self.event,
+            title="Talk",
+            duration_minutes=20,
+            status=Item.Status.SUBMITTED,
+            submitted_by=reg,
+        )
+        contrib = Contributor.objects.create(item=item, name="A", registration=reg)
+        reg.delete()
+        item.refresh_from_db()
+        contrib.refresh_from_db()
+        self.assertIsNone(item.submitted_by)
+        self.assertIsNone(contrib.registration)
+
+    def test_track_delete_clears_item_track(self):
+        track = Track.objects.create(event=self.event, name="T", position=1)
+        self.assertEqual(track.color, "blue")
+        item = Item.objects.create(
+            event=self.event, title="Talk", duration_minutes=20, track=track
+        )
+        track.delete()
+        item.refresh_from_db()
+        self.assertIsNone(item.track)
+
+    def test_event_submission_defaults(self):
+        self.assertFalse(self.event.submissions_enabled)
+        self.assertEqual(self.event.submission_durations, [])
+        self.assertIsNone(self.event.submission_limit)
+        self.assertIsNone(self.event.submissions_open_at)
+        self.assertIsNone(self.event.submissions_close_at)

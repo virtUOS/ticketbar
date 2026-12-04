@@ -8,7 +8,7 @@ from events.models import Event, Question, QuestionTemplate
 
 @register(Event)
 class EventTranslationOptions(TranslationOptions):
-    fields = ("title", "summary", "description")
+    fields = ("title", "summary", "description", "submission_hint")
 
 
 @register(Question)

@@ -105,6 +105,18 @@ class TimelineEntry(models.Model):
             "attendance_released",
             gettext_lazy("Place released (no confirmation)"),
         )
+        CONTRIBUTION_SUBMITTED = (
+            "contribution_submitted",
+            gettext_lazy("Contribution submitted"),
+        )
+        CONTRIBUTION_ACCEPTED = (
+            "contribution_accepted",
+            gettext_lazy("Contribution accepted"),
+        )
+        CONTRIBUTION_REJECTED = (
+            "contribution_rejected",
+            gettext_lazy("Contribution rejected"),
+        )
 
     registration = models.ForeignKey(
         Registration, on_delete=models.CASCADE, related_name="timeline"

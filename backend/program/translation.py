@@ -3,9 +3,19 @@
 
 from modeltranslation.translator import TranslationOptions, register
 
-from program.models import Page
+from program.models import Item, Page, Track
 
 
 @register(Page)
 class PageTranslationOptions(TranslationOptions):
     fields = ("title", "body")
+
+
+@register(Track)
+class TrackTranslationOptions(TranslationOptions):
+    fields = ("name",)
+
+
+@register(Item)
+class ItemTranslationOptions(TranslationOptions):
+    fields = ("title", "abstract")
