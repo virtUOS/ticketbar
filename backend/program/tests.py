@@ -193,6 +193,33 @@ class PublicPageTests(TestCase):
         reg = self.registration(verified=False)
         self.assertEqual(self.client.get(self.token_url(reg)).status_code, 200)
 
+    def test_locked_or_non_public_event_hides_registered_pages(self):
+        self.page("hotels", visibility=Page.Visibility.REGISTERED)
+        reg = self.registration()
+        for fields in (
+            {"locked_by_admin": True},
+            {"status": Event.Status.DRAFT},
+            {"status": Event.Status.CANCELLED},
+            {"status": Event.Status.ENDED},
+        ):
+            with self.subTest(fields=fields):
+                Event.objects.filter(pk=self.event.pk).update(**fields)
+                self.assert_not_found(self.client.get(self.token_url(reg)))
+                mine = self.client.get(
+                    f"/api/public/registrations/{reg.token}/"
+                ).json()
+                self.assertEqual(mine["pages"], [])
+                Event.objects.filter(pk=self.event.pk).update(
+                    locked_by_admin=False, status=Event.Status.PUBLISHED
+                )
+        self.assertEqual(self.client.get(self.token_url(reg)).status_code, 200)
+
+    def test_paused_event_still_serves_registered_pages(self):
+        self.page("hotels", visibility=Page.Visibility.REGISTERED)
+        reg = self.registration()
+        Event.objects.filter(pk=self.event.pk).update(status=Event.Status.PAUSED)
+        self.assertEqual(self.client.get(self.token_url(reg)).status_code, 200)
+
     def test_cancelled_registration_gets_404(self):
         self.page("hotels", visibility=Page.Visibility.REGISTERED)
         reg = self.registration(status=CANCELLED)

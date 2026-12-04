@@ -19,7 +19,12 @@ from registrations.api import (
     _registration,
     _request_language,
 )
-from registrations.serializers import has_confirmed_seat
+from registrations.serializers import PUBLIC_EVENT_STATUSES, has_confirmed_seat
+
+
+def _event_is_public(event):
+    """Same visibility rule as ``_public_events()`` (status and admin lock)."""
+    return event.status in PUBLIC_EVENT_STATUSES and not event.locked_by_admin
 
 
 def _page_items(event, visibility):
@@ -35,8 +40,11 @@ def public_pages(event):
 
 
 def participant_pages(registration):
-    """Published "registered" pages; empty unless the seat is confirmed."""
-    if not has_confirmed_seat(registration):
+    """Published "registered" pages; empty unless the seat is confirmed and
+    the event is publicly visible (an admin lock hides them as well)."""
+    if not _event_is_public(registration.event) or not has_confirmed_seat(
+        registration
+    ):
         return []
     return _page_items(registration.event, Page.Visibility.REGISTERED)
 
@@ -72,7 +80,7 @@ class PublicPageView(_PublicView):
 class RegistrationPageView(_PublicView):
     def get(self, request, token, page):
         registration = _registration(token)
-        if registration is None or not has_confirmed_seat(registration):
+        if registration is None or not participant_pages(registration):
             return _not_found()
         event = registration.event
         with translation.override(_request_language(request)):
