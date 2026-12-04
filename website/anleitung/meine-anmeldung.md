@@ -38,8 +38,8 @@ ist (oder auf der Warteliste steht) und das Einreichungsfenster offen ist. Sie
 geben Titel, Kurzfassung, Dauer, auf Wunsch einen Track, Ihre Einrichtung und
 bis zu 10 weitere Beitragende an und setzen das Häkchen zur Einwilligung in die
 Veröffentlichung im Programm. Das Häkchen ist bei jeder Änderung neu nötig.
-Solange der Beitrag **Eingereicht** ist, können Sie ihn bearbeiten oder
-**zurückziehen**. Angenommen oder nicht angenommen: Das teilt das Team per Mail
+Bearbeiten können Sie einen **eingereichten** Beitrag, solange das Fenster offen
+ist; **zurückziehen** auch danach, solange Ihre Anmeldung aktiv ist. Angenommen oder nicht angenommen: Das teilt das Team per Mail
 mit, nicht vorher. Mehr dazu in [Beiträge](beitraege.md).
 
 ### Die Status

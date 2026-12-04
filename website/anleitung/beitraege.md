@@ -57,8 +57,9 @@ Das Formular verlangt:
   dürfen im öffentlichen Programm erscheinen. Bei jedem Bearbeiten muss es
   erneut gesetzt werden.
 
-Solange ein Beitrag den Status **Eingereicht** hat, lässt er sich bearbeiten
-oder **zurückziehen**. Danach nicht mehr. Wer einreicht, bekommt sofort die Mail
+Bearbeiten geht nur, solange der Beitrag den Status **Eingereicht** hat und das
+Einreichungsfenster offen ist. **Zurückziehen** geht auch nach Ende des Fensters,
+solange der Beitrag **Eingereicht** und die Anmeldung aktiv ist. Wer einreicht, bekommt sofort die Mail
 „Beitrag eingegangen“.
 
 ## Entscheiden und mitteilen
