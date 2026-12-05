@@ -821,6 +821,10 @@ msgstr "Beitrag eingegangen: %(title)s"
 msgid "Contribution accepted: %(title)s"
 msgstr "Beitrag angenommen: %(title)s"
 
+#: registrations/models.py
+msgid "Contribution scheduled"
+msgstr "Beitrag eingeplant"
+
 #: mailing/notify.py
 msgid "Contribution not accepted: %(title)s"
 msgstr "Beitrag nicht angenommen: %(title)s"

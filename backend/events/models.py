@@ -24,6 +24,9 @@ def default_reminder_days():
     return [7, 1]
 
 
+PROGRAM_SNAP_CHOICES = (5, 10, 15)
+
+
 class Event(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", gettext_lazy("Draft")
@@ -84,6 +87,10 @@ class Event(models.Model):
     # null = unlimited; withdrawn contributions do not count.
     submission_limit = models.PositiveIntegerField(null=True, blank=True)
     submission_hint = models.TextField(blank=True)
+    program_snap_minutes = models.PositiveSmallIntegerField(
+        choices=[(m, str(m)) for m in PROGRAM_SNAP_CHOICES], default=15
+    )
+    program_published = models.BooleanField(default=False)
 
     def __str__(self):
         return self.title

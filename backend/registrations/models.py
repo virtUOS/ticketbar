@@ -117,6 +117,10 @@ class TimelineEntry(models.Model):
             "contribution_rejected",
             gettext_lazy("Contribution rejected"),
         )
+        CONTRIBUTION_SCHEDULED = (
+            "contribution_scheduled",
+            gettext_lazy("Contribution scheduled"),
+        )
 
     registration = models.ForeignKey(
         Registration, on_delete=models.CASCADE, related_name="timeline"

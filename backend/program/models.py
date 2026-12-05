@@ -84,6 +84,22 @@ class Track(models.Model):
         return self.name
 
 
+class Room(models.Model):
+    """Room of an event in which items are placed in the planner."""
+
+    event = models.ForeignKey(
+        "events.Event", on_delete=models.CASCADE, related_name="rooms"
+    )
+    name = models.CharField(max_length=200)
+    position = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.name
+
+
 class Item(models.Model):
     """Program item: a session (submitted or created by the team) or a break."""
 
@@ -124,6 +140,17 @@ class Item(models.Model):
     decided_at = models.DateTimeField(null=True, blank=True)
     decision_notified_at = models.DateTimeField(null=True, blank=True)
     internal_note = models.TextField(blank=True)
+    # Placement in the planner (see program/placement.py).
+    date = models.DateField(null=True, blank=True)
+    start_time = models.TimeField(null=True, blank=True)
+    room = models.ForeignKey(
+        Room, on_delete=models.SET_NULL, null=True, blank=True, related_name="items"
+    )
+    plenary = models.BooleanField(default=False)
+    # Last relevant change after publication; version counts placement edits.
+    changed_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    notified_placement = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -132,6 +159,12 @@ class Item(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def is_placed(self):
+        return bool(
+            self.date and self.start_time and (self.room_id or self.plenary)
+        )
 
 
 class Contributor(models.Model):

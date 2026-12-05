@@ -11,6 +11,8 @@ from django.db.models import F
 from django.utils import timezone
 
 from events.models import Event, EventDay
+from program.models import Item
+from program.placement import unplace
 
 DayInput = TypedDict(
     "DayInput", {"date": date, "start_time": time, "duration_minutes": int}
@@ -145,6 +147,13 @@ def set_days(event, days):
             duration_minutes=m,
         )
         for d, t, m in new
+    )
+    unplace(
+        Item.objects.filter(event=event, date__isnull=False).exclude(
+            date__in=[d for d, _t, _m in new]
+        ),
+        published=event.program_published,
+        now=timezone.now(),
     )
     starts_at, ends_at = event_bounds(days)
     bounds_changed = (event.starts_at, event.ends_at) != (starts_at, ends_at)
