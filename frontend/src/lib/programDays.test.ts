@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
-import { describe, expect, it } from "vitest";
-import { removedDatesWithItems } from "./programDays";
+import { describe, expect, it, vi } from "vitest";
+import { confirmRemovedDays, removedDatesWithItems } from "./programDays";
 
 const days = (...dates: string[]) => dates.map((date) => ({ date }));
 
@@ -23,5 +23,32 @@ describe("removedDatesWithItems", () => {
   });
   it("does not count a date twice", () => {
     expect(removedDatesWithItems(days("2027-10-05", "2027-10-05"), [], { "2027-10-05": 2 })).toBe(2);
+  });
+});
+
+describe("confirmRemovedDays", () => {
+  const OLD = days("2027-10-05", "2027-10-06");
+  it("asks with the fetched count when a day with items is removed", async () => {
+    const fetchCounts = vi.fn().mockResolvedValue({ "2027-10-06": 5 });
+    const ask = vi.fn().mockResolvedValue(true);
+    expect(await confirmRemovedDays(OLD, days("2027-10-05"), fetchCounts, ask)).toBe(true);
+    expect(fetchCounts).toHaveBeenCalledOnce();
+    expect(ask).toHaveBeenCalledWith(5);
+  });
+  it("returns false when the user cancels", async () => {
+    const ask = vi.fn().mockResolvedValue(false);
+    expect(await confirmRemovedDays(OLD, [], vi.fn().mockResolvedValue({ "2027-10-05": 1 }), ask)).toBe(false);
+  });
+  it("neither fetches nor asks for a time-only change", async () => {
+    const fetchCounts = vi.fn();
+    const ask = vi.fn();
+    expect(await confirmRemovedDays(OLD, days("2027-10-06", "2027-10-05"), fetchCounts, ask)).toBe(true);
+    expect(fetchCounts).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it("does not ask when the fetched counts are 0 (items were unplaced meanwhile)", async () => {
+    const ask = vi.fn();
+    expect(await confirmRemovedDays(OLD, days("2027-10-05"), vi.fn().mockResolvedValue({}), ask)).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
   });
 });

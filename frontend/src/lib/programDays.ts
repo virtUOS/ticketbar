@@ -16,3 +16,19 @@ export function removedDatesWithItems(
   for (const date of removed) total += placedByDate[date] ?? 0;
   return total;
 }
+
+/** Save-time check for an edit of the event's days: true when saving may go ahead.
+ *  Only when dates are removed (or moved) are the current counts fetched from the server (the
+ *  event held by the page can be stale: placements change in the Program tab) and, if items
+ *  are placed on those dates, `ask` gets their number. A time-only change neither fetches nor asks. */
+export async function confirmRemovedDays(
+  oldDays: { date: string }[],
+  newDays: { date: string }[],
+  fetchCounts: () => Promise<Record<string, number>>,
+  ask: (count: number) => Promise<boolean>,
+): Promise<boolean> {
+  const kept = new Set(newDays.map((d) => d.date));
+  if (oldDays.every((d) => kept.has(d.date))) return true;
+  const lost = removedDatesWithItems(oldDays, newDays, await fetchCounts());
+  return lost > 0 ? ask(lost) : true;
+}

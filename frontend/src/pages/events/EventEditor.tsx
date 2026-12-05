@@ -24,7 +24,7 @@ import { formatDateRange } from "../../lib/format";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { localized } from "../../lib/i18nFields";
-import { removedDatesWithItems } from "../../lib/programDays";
+import { confirmRemovedDays } from "../../lib/programDays";
 import { daysParams, sameDays, validateDays } from "../../lib/schedule";
 import { useApi } from "../../lib/useApi";
 import { EmbedCode } from "./EmbedCode";
@@ -211,19 +211,20 @@ export function EventOverview() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!dirty) return;
-    // Removing (or moving) a day loses the placements on it: ask first, with the number of items.
-    const lost = patch.days ? removedDatesWithItems(initial.days, form.days, event.placed_by_date) : 0;
-    if (lost > 0) {
-      const ok = await confirm({
-        title: t("Remove days from the program?"),
-        body: t("{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".", { count: lost }),
-        confirmLabel: t("Save"),
-        destructive: true,
-      });
-      if (!ok) return;
-    }
     setSaving(true);
     try {
+      // Removing (or moving) a day loses the placements on it: ask first, with fresh numbers.
+      const go = !patch.days || await confirmRemovedDays(
+        initial.days, form.days,
+        async () => (await getEvent(event.id)).placed_by_date,
+        (count) => confirm({
+          title: t("Remove days from the program?"),
+          body: t("{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".", { count }),
+          confirmLabel: t("Save"),
+          destructive: true,
+        }),
+      );
+      if (!go) return;
       const updated = await patchEvent(event.id, patch);
       setEvent(updated);
       // Re-baseline from the server (it sanitises the description).
