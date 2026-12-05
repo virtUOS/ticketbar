@@ -210,6 +210,9 @@ class Command(BaseCommand):
                 event=event, title_de="Nutzertests auswerten", title_en="Evaluating user tests",
                 duration_minutes=45, track=practice,
             )
+            # Published, so there is a public program to try out.
+            event.program_published = True
+            event.save(update_fields=["program_published"])
         self.stdout.write(
             f"Demo program: {event.rooms.count()} rooms, {event.tracks.count()} tracks, "
             f"{event.items.count()} items (1 not scheduled)."

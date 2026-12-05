@@ -105,16 +105,15 @@ Vorschlag machen. Änderungen an anderen Punkten stören das Übernehmen nicht.
 **Programm veröffentlichen** markiert das Programm als fertig; **Veröffentlichung
 zurücknehmen** macht das rückgängig. Beides fragt vorher nach.
 
-!!! note "Noch ohne sichtbare Wirkung"
-    Die öffentliche Programmansicht kommt mit einem späteren Update. Bis dahin
-    sieht niemand außerhalb des Teams einen Unterschied, ob das Programm
-    veröffentlicht ist oder nicht. Planen Sie ruhig schon jetzt.
+Erst mit der Veröffentlichung sehen Besucherinnen und Besucher das Programm
+(siehe unten, „Öffentliches Programm“). Planen Sie ruhig vorher in
+Ruhe; bis dahin bleibt alles intern.
 
 Ist das Programm veröffentlicht, merkt sich ticketBAR bei jedem Punkt, **wann er
 zuletzt geändert** wurde: wenn Sie ihn verschieben oder umbenennen, nachdem er
-eingeplant war. Diese Angabe nutzt die öffentliche Ansicht später für die
-Markierung **geändert**. Im Planer ist sie noch nicht zu sehen. Vor der
-Veröffentlichung wird nichts vermerkt.
+eingeplant war. Diese Angabe nutzt die öffentliche Ansicht für die Markierung
+**geändert**. Im Planer ist sie nicht zu sehen. Vor der Veröffentlichung wird
+nichts vermerkt.
 
 **Vortragende über Zeiten informieren (n)** schickt allen, die einen Beitrag
 eingereicht haben, eine Mail mit Titel, Tag, Uhrzeit und Raum (oder Plenum). Die
@@ -131,6 +130,38 @@ wie viele Mails verschickt wurden.
   entscheiden, wann Sie informieren, am besten nach dem letzten Feinschliff.
 
 Die Mail erscheint zusätzlich im Verlauf der Anmeldung als **Beitrag eingeplant**.
+
+## Öffentliches Programm
+
+Sobald Sie das Programm veröffentlicht haben und mindestens ein Punkt zu sehen
+ist, erscheint es ohne Login unter `/e/<Kürzel der Veranstaltung>/program`. Auf
+der Veranstaltungsseite steht dann neben **Übersicht** der Reiter **Programm**.
+Ist das Programm leer, fehlt der Reiter.
+
+Wer die Adresse öffnet, bevor das Programm veröffentlicht ist, liest „Das
+Programm ist noch nicht veröffentlicht.“
+
+- **Tage:** Jeder Tag hat einen eigenen Reiter.
+- **Tracks:** Der Trackfilter zeigt nur die Punkte eines Tracks. Pausen und
+  Plenumspunkte bleiben sichtbar.
+- **Breite Bildschirme:** ein Raster mit den Räumen als Spalten, wie im Planer.
+- **Handy:** eine Liste nach Uhrzeit, jeweils mit Raum und Track.
+- **Aufklappen:** Ein Klick auf einen Beitrag zeigt Kurzfassung und Beitragende.
+- **geändert:** Wurde ein Punkt nach der Veröffentlichung verschoben oder
+  umbenannt, trägt er 24 Stunden lang die Markierung **geändert**.
+
+Was öffentlich erscheint:
+
+- Es erscheinen nur **angenommene** und **eingeplante** Beiträge, dazu Sessions
+  des Teams und Pausen.
+- Ein angenommener Beitrag erscheint erst, **nachdem die Entscheidung per Mail
+  mitgeteilt wurde** (**Entscheidungen mitteilen** im Reiter **Beiträge**).
+  Niemand liest so im Programm, was ihm das Team noch nicht gesagt hat.
+- Nicht eingeplante, abgelehnte und zurückgezogene Beiträge bleiben unsichtbar.
+
+Das Programm lässt sich auch in die eigene Website einbinden ([Einbinden](einbinden.md)).
+Angenommene Vortragende sehen ihre Zeit zusätzlich auf „Meine Anmeldung“
+([Meine Anmeldung](meine-anmeldung.md)).
 
 ## Gleichzeitiges Bearbeiten
 
