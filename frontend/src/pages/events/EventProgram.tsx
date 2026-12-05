@@ -12,9 +12,9 @@ import {
   type Active, type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent,
   type KeyboardCoordinateGetter, type Over,
 } from "@dnd-kit/core";
-import { getPlan, placeItem } from "../../api/manage";
-import type { PlacementInput, Plan, PlanDay, PlanItem } from "../../api/types";
-import { EmptyState, ErrorNote, PageHeader, Segmented } from "../../components/ui";
+import { getPlan, patchPlan, placeItem } from "../../api/manage";
+import type { ItemKind, PlacementInput, Plan, PlanDay, PlanItem } from "../../api/types";
+import { Button, EmptyState, ErrorNote, PageHeader, Segmented, Select } from "../../components/ui";
 import { localized } from "../../lib/i18nFields";
 import { warningsByItem } from "../../lib/planner";
 import { useApi } from "../../lib/useApi";
@@ -22,10 +22,14 @@ import { useEventContext } from "./EventEditor";
 import {
   applyMove, dropPlacement, keyboardMove, laneId, parseLane, pickLane, samePlacement, type TrackFilter,
 } from "./program/applyMove";
+import { NewItemDialog } from "./program/NewItemDialog";
+import { PlaceDialog } from "./program/PlaceDialog";
 import { DragPreview, PlannerGrid, planItemTitle } from "./program/PlannerGrid";
+import { RoomsTracksDialog } from "./program/RoomsTracksDialog";
 import { UnscheduledList, unscheduledId } from "./program/UnscheduledList";
 import { WarningsBar } from "./program/WarningsBar";
 
+const SNAP_OPTIONS = [5, 10, 15];
 const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 
 const activeItem = (active: Active | null): PlanItem | undefined =>
@@ -65,8 +69,9 @@ export function EventProgram() {
   const keyboardDrag = useRef(false);
   const lastAnnounced = useRef("");
   const [focusId, setFocusId] = useState<string | null>(null);
-  // Task 9: read the item here and open the dialog "Schedule…" (PlaceDialog) for it.
-  const [, setPlacing] = useState<PlanItem | null>(null);
+  const [placing, setPlacing] = useState<PlanItem | null>(null);
+  const [newKind, setNewKind] = useState<ItemKind | null>(null);
+  const [roomsOpen, setRoomsOpen] = useState(false);
 
   // The active day falls back to the first one (e.g. after a reload removed it).
   const day: PlanDay | undefined = plan?.days.find((d) => d.date === dayDate) ?? plan?.days[0];
@@ -182,6 +187,28 @@ export function EventProgram() {
     },
   };
 
+  /** Result of a dialog that changed the plan (`error` when only part of it worked). */
+  function dialogDone({ plan: next, error }: { plan?: Plan; error?: unknown }, focusItem?: number) {
+    if (next) setPlan(next);
+    setMoveError(error ?? null);
+    if (focusItem !== undefined && next) setFocusId(`plan-item-${focusItem}`);
+  }
+
+  async function changeSnap(minutes: number) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      setPlan(await patchPlan(event.id, { snap_minutes: minutes }));
+      setMoveError(null);
+    } catch (error) {
+      setMoveError(error);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
   function show(item: PlanItem) {
     if (item.date && item.start_time) {
       setDayDate(item.date);
@@ -196,9 +223,21 @@ export function EventProgram() {
     <PageHeader
       title={t("Program")}
       intro={t("Schedule accepted sessions and breaks. Drag them or move them with the keyboard; conflicts are flagged, never blocked.")}
-      // Task 9: grid select, "Add break", "New session", "Rooms & tracks".
       // Task 10: suggestion, publish, notify speakers.
-      actions={undefined}
+      actions={plan && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <span>{t("Grid")}</span>
+            <Select value={plan.snap_minutes} disabled={readOnly || busy} className="!w-auto"
+                    onChange={(e) => void changeSnap(Number(e.target.value))}>
+              {SNAP_OPTIONS.map((m) => <option key={m} value={m}>{t("{{count}} minutes", { count: m })}</option>)}
+            </Select>
+          </label>
+          <Button disabled={readOnly || busy || plan.days.length === 0} onClick={() => setNewKind("break")}>{t("Add break")}</Button>
+          <Button disabled={readOnly || busy} onClick={() => setNewKind("session")}>{t("New session")}</Button>
+          <Button disabled={readOnly || busy} onClick={() => setRoomsOpen(true)}>{t("Rooms & tracks")}</Button>
+        </div>
+      )}
     />
   );
 
@@ -253,7 +292,17 @@ export function EventProgram() {
             {dragging ? <DragPreview item={dragging} lang={lang} /> : null}
           </DragOverlay>
         </DndContext>
-        {/* Task 9: <PlaceDialog item={placing} … onClose={() => setPlacing(null)} /> */}
+        {placing && (
+          <PlaceDialog eventId={event.id} item={placing} plan={plan}
+                       onDone={(result) => dialogDone(result, placing.id)} onClose={() => setPlacing(null)} />
+        )}
+        {newKind && (
+          <NewItemDialog eventId={event.id} kind={newKind} plan={plan}
+                         onDone={(result) => dialogDone(result)} onClose={() => setNewKind(null)} />
+        )}
+        {roomsOpen && (
+          <RoomsTracksDialog eventId={event.id} plan={plan} onPlan={setPlan} onClose={() => setRoomsOpen(false)} />
+        )}
       </div>
     </>
   );

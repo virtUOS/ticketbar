@@ -12,6 +12,7 @@ import { RichTextEditor } from "@basicbar/ui/rich-text-editor";
 import { ApiError } from "../../api/client";
 import { getEvent, listVenues, patchEvent } from "../../api/manage";
 import type { Event, Venue, Whoami } from "../../api/types";
+import { useConfirm } from "../../components/ConfirmProvider";
 import { DaysEditor } from "../../components/DaysEditor";
 import { LifecycleActions } from "../../components/LifecycleActions";
 import { NoPermission } from "../../components/RequireRole";
@@ -23,6 +24,7 @@ import { formatDateRange } from "../../lib/format";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { localized } from "../../lib/i18nFields";
+import { removedDatesWithItems } from "../../lib/programDays";
 import { daysParams, sameDays, validateDays } from "../../lib/schedule";
 import { useApi } from "../../lib/useApi";
 import { EmbedCode } from "./EmbedCode";
@@ -175,6 +177,7 @@ function venueName(v: Venue, lang: string) {
 export function EventOverview() {
   const { t, i18n } = useTranslation();
   const { event, setEvent, readOnly } = useEventContext();
+  const confirm = useConfirm();
   const [initial, setInitial] = useState(() => overviewForm(event));
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<unknown>(null);
@@ -208,6 +211,17 @@ export function EventOverview() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!dirty) return;
+    // Removing (or moving) a day loses the placements on it: ask first, with the number of items.
+    const lost = patch.days ? removedDatesWithItems(initial.days, form.days, event.placed_by_date) : 0;
+    if (lost > 0) {
+      const ok = await confirm({
+        title: t("Remove days from the program?"),
+        body: t("{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".", { count: lost }),
+        confirmLabel: t("Save"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     try {
       const updated = await patchEvent(event.id, patch);
