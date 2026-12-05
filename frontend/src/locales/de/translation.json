@@ -766,5 +766,17 @@
   "New track": "Neuer Track",
   "Edit track": "Track bearbeiten",
   "There are no tracks yet.": "Es gibt noch keine Tracks.",
-  "Colour": "Farbe"
+  "Colour": "Farbe",
+  "Someone else has changed this in the meantime. The plan was reloaded; please try again.": "Jemand anderes hat dies inzwischen geändert. Der Plan wurde neu geladen; bitte versuchen Sie es noch einmal.",
+  "Only accepted contributions can be planned.": "Nur angenommene Beiträge können eingeplant werden.",
+  "Please choose a day of the event.": "Bitte wählen Sie einen Tag der Veranstaltung.",
+  "Please choose a time on the planning grid.": "Bitte wählen Sie eine Zeit im Planungsraster.",
+  "Please choose either a room or plenary.": "Bitte wählen Sie entweder einen Raum oder Plenum.",
+  "A break always belongs to the plenary.": "Eine Pause gehört immer zum Plenum.",
+  "Person in two items at the same time": "Person in zwei Punkten zur selben Zeit",
+  "Overlap in the same room": "Überschneidung im selben Raum",
+  "Overlaps a break or plenary item": "Überschneidet eine Pause oder einen Plenumspunkt",
+  "Outside the day's hours": "Außerhalb der Tageszeiten",
+  "Registration cancelled or rejected": "Anmeldung storniert oder abgelehnt",
+  "Conflict": "Konflikt"
 }

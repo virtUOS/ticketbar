@@ -73,6 +73,9 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   item_is_submission: "Submitted contributions cannot be deleted. Reject them instead.",
   not_editable: "This contribution can no longer be changed.",
   too_many: "There are too many entries.",
+  // Program planner
+  stale: "Someone else has changed this in the meantime. The plan was reloaded; please try again.",
+  not_accepted: "Only accepted contributions can be planned.",
   // Messages
   no_recipients: "Nobody in the chosen groups can receive this message.",
   // Field-level codes that may also arrive as non-field errors
@@ -109,6 +112,10 @@ export const FIELD_ERROR_TEXTS: Readonly<Record<string, string>> = {
   release_target_invalid: "Please choose another quota of this event.",
   allow_other_kind: "Free text is only possible for single or multiple choice questions.",
   slug_reserved: "This web address is reserved. Please choose another one.",
+  not_a_day: "Please choose a day of the event.",
+  off_grid: "Please choose a time on the planning grid.",
+  room_xor_plenary: "Please choose either a room or plenary.",
+  break_is_plenary: "A break always belongs to the plenary.",
   release_at_required: "Please enter when the seats are released.",
 };
 

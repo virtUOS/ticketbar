@@ -38,6 +38,12 @@ import type {
   ItemDecision,
   ItemFilter,
   ItemInput,
+  Plan,
+  PlacementInput,
+  Room,
+  RoomInput,
+  Suggestion,
+  SuggestedPlacement,
   ItemList,
   ManagedItem,
   Track,
@@ -281,6 +287,32 @@ export const notifyDecisions = (eventId: number, note_de: string, note_en: strin
 /** The file and its Content-Disposition header (for the file name). */
 export const exportItems = (eventId: number, lang?: string) =>
   downloadFile(`${BASE}/events/${eventId}/items/export.csv${query({ lang })}`);
+
+// --- Program planner ---------------------------------------------------------------------
+
+export const getPlan = (eventId: number) => request<Plan>(`${BASE}/events/${eventId}/program/`);
+export const patchPlan = (eventId: number, data: { snap_minutes: number }) =>
+  request<Plan>(`${BASE}/events/${eventId}/program/`, json("PATCH", data));
+export const placeItem = (eventId: number, id: number, data: PlacementInput) =>
+  request<Plan>(`${BASE}/events/${eventId}/items/${id}/placement/`, json("PATCH", data));
+export const listRooms = (eventId: number) => request<Room[]>(`${BASE}/events/${eventId}/rooms/`);
+export const createRoom = (eventId: number, data: RoomInput) =>
+  request<Room>(`${BASE}/events/${eventId}/rooms/`, json("POST", data));
+export const patchRoom = (eventId: number, id: number, data: RoomInput) =>
+  request<Room>(`${BASE}/events/${eventId}/rooms/${id}/`, json("PATCH", data));
+/** `unplaced`: how many items were taken out of the plan with the room. */
+export const deleteRoom = (eventId: number, id: number) =>
+  request<{ unplaced: number }>(`${BASE}/events/${eventId}/rooms/${id}/`, json("DELETE"));
+export const orderRooms = (eventId: number, ids: number[]) =>
+  request<Room[]>(`${BASE}/events/${eventId}/rooms/order/`, json("POST", { ids }));
+export const getSuggestion = (eventId: number) =>
+  request<Suggestion>(`${BASE}/events/${eventId}/program/suggestion/`);
+export const applySuggestion = (eventId: number, placements: SuggestedPlacement[]) =>
+  request<Plan>(`${BASE}/events/${eventId}/program/apply/`, json("POST", { placements }));
+export const publishProgram = (eventId: number, published: boolean) =>
+  request<Plan>(`${BASE}/events/${eventId}/program/publish/`, json("POST", { published }));
+export const notifySchedule = (eventId: number) =>
+  request<{ sent: number }>(`${BASE}/events/${eventId}/program/notify-schedule/`, json("POST"));
 
 // --- Question templates -------------------------------------------------------------
 

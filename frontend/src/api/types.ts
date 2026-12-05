@@ -193,8 +193,10 @@ export interface Event {
   submission_hint_en: string;
   personal_data_deleted_at: string | null;
   quotas: QuotaSummary[];
+  /** Placed items of the program per day (`YYYY-MM-DD`). */
+  placed_by_date: Record<string, number>;
 }
-type EventReadOnly = "id" | "uuid" | "slug" | "organizer" | "status" | "locked_by_admin" | "ics_sequence" | "personal_data_deleted_at" | "quotas" | "starts_at" | "ends_at";
+type EventReadOnly = "id" | "uuid" | "slug" | "organizer" | "status" | "locked_by_admin" | "ics_sequence" | "personal_data_deleted_at" | "quotas" | "placed_by_date" | "starts_at" | "ends_at";
 export type EventPatch = Partial<Omit<Event, EventReadOnly>>;
 export type EventInput = EventPatch & {
   organizer: string;
@@ -507,6 +509,11 @@ export interface ManagedItem {
   decided_at: string | null;
   decision_notified_at: string | null;
   created_at: string;
+  version: number;
+  date: string | null;
+  start_time: string | null;
+  room: number | null;
+  plenary: boolean;
 }
 
 export interface ItemList {
@@ -541,3 +548,74 @@ export interface ItemInput {
   /** `registration` keeps the link of an existing contributor to a registration (the server keeps it only for ones already on the item). */
   contributors?: ContributorInput[];
 }
+
+// --- Program planner ---------------------------------------------------------------------
+
+export interface PlanDay {
+  date: string;
+  start: string;
+  end: string;
+}
+
+export interface Room {
+  id: number;
+  name_de: string;
+  name_en: string;
+  position: number;
+}
+
+export interface PlanItem {
+  id: number;
+  kind: ItemKind;
+  title_de: string;
+  title_en: string;
+  duration_minutes: number;
+  track: number | null;
+  date: string | null;
+  start_time: string | null;
+  room: number | null;
+  plenary: boolean;
+  version: number;
+  changed_at: string | null;
+  contributors: { name: string; affiliation: string }[];
+}
+
+export interface PlanWarning {
+  code: string;
+  items: number[];
+  person?: string;
+}
+
+export interface Plan {
+  days: PlanDay[];
+  rooms: Room[];
+  tracks: Track[];
+  items: PlanItem[];
+  warnings: PlanWarning[];
+  snap_minutes: number;
+  published: boolean;
+  pending_schedule_notifications: number;
+}
+
+export interface PlacementInput {
+  version: number;
+  date: string | null;
+  start_time: string | null;
+  room: number | null;
+  plenary: boolean;
+}
+
+export interface SuggestedPlacement {
+  id: number;
+  version: number;
+  date: string;
+  start_time: string;
+  room: number;
+}
+
+export interface Suggestion {
+  placements: SuggestedPlacement[];
+  unplaced: number[];
+}
+
+export type RoomInput = Partial<Pick<Room, "name_de" | "name_en">>;
