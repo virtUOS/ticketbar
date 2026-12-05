@@ -48,6 +48,8 @@ export type PublicEvent = {
   contact_email: string;
   /** Published public info pages, in order. */
   pages?: { slug: string; title: string }[];
+  /** True when the program is published and has at least one visible item. */
+  program?: boolean;
   max_companions: number;
   require_email_verification: boolean;
   registration_open: boolean;

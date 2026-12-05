@@ -116,9 +116,9 @@ export interface LaneSlot {
  *  and every item of a group shares the group's column count. Items without a time are left out.
  *  `range` gives an item's [start, end) in any unit; by default its minutes (the grid passes the
  *  drawn pixel range, since items outside the day's hours are drawn at the edge). */
-export function laneColumns(
-  items: PlanItem[],
-  range: (item: PlanItem) => [number, number] = (i) => {
+export function laneColumns<T extends { id: number; start_time: string | null; duration_minutes: number }>(
+  items: T[],
+  range: (item: T) => [number, number] = (i) => {
     const start = toMinutes(i.start_time as string);
     return [start, start + i.duration_minutes];
   },

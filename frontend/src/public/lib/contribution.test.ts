@@ -69,7 +69,7 @@ describe("contribution draft", () => {
     const d = draftFromItem({
       id: 1, title: "T", abstract: "", duration_minutes: 20, track: null, status: "submitted",
       contributors: [{ name: "Me", affiliation: "Uni", own: true }, { name: "Ada", affiliation: "X", own: false }],
-      can_edit: true, can_withdraw: true,
+      can_edit: true, can_withdraw: true, placement: null,
     });
     expect(d.affiliation).toBe("Uni");
     expect(d.contributors).toEqual([{ name: "Ada", affiliation: "X" }]);
@@ -79,7 +79,7 @@ describe("contribution draft", () => {
   it("finds the submitter by the own mark, not by position", () => {
     const item = {
       id: 1, title: "T", abstract: "", duration_minutes: 20, track: null, status: "submitted" as const,
-      can_edit: true, can_withdraw: true,
+      can_edit: true, can_withdraw: true, placement: null,
     };
     const reordered = draftFromItem({
       ...item,
