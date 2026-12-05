@@ -16,7 +16,7 @@ from manage.views.base import ManageAPIView
 from program import planning
 from program.models import Item, Room
 from program.placement import unplace
-from registrations.services import lock_event
+from registrations.services import RegistrationError, lock_event
 
 
 class ProgramView(ManageAPIView):
@@ -35,15 +35,20 @@ class ItemPlacementView(ManageAPIView):
         if not Item.objects.filter(event=event, pk=iid).exists():
             raise NotFound
         data = request.data
-        planning.place(
-            event,
-            iid,
-            version=data.get("version"),
-            date=data.get("date"),
-            start_time=data.get("start_time"),
-            room_id=data.get("room"),
-            plenary=data.get("plenary"),
-        )
+        try:
+            planning.place(
+                event,
+                iid,
+                version=data.get("version"),
+                date=data.get("date"),
+                start_time=data.get("start_time"),
+                room_id=data.get("room"),
+                plenary=data.get("plenary"),
+            )
+        except RegistrationError as exc:
+            if exc.code == "not_found":  # deleted between the check and the lock
+                raise NotFound from None
+            raise
         event.refresh_from_db()
         return Response(planning.plan_payload(event))
 

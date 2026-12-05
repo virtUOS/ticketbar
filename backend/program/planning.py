@@ -126,15 +126,33 @@ def warning_entry(warning):
     return entry
 
 
+def room_entry(room):
+    """Same shape as ``manage.serializers.program.RoomSerializer``."""
+    return {
+        "id": room.pk,
+        "name_de": room.name_de or "",
+        "name_en": room.name_en or "",
+        "position": room.position,
+    }
+
+
+def track_entry(track):
+    """Same shape as ``manage.serializers.program.TrackSerializer``."""
+    return {
+        "id": track.pk,
+        "name_de": track.name_de or "",
+        "name_en": track.name_en or "",
+        "color": track.color,
+        "position": track.position,
+    }
+
+
 def pending_schedule_notifications(event):
     """Placed items whose speakers have not been told yet (Task 6)."""
     return 0
 
 
 def plan_payload(event):
-    # Local import: manage.serializers imports from program, not the other way round.
-    from manage.serializers.program import RoomSerializer, TrackSerializer
-
     days = plan_days(event)
     items = list(plan_items(event))
     warnings = conflicts.check(days, [to_engine(i) for i in items])
@@ -145,8 +163,8 @@ def plan_payload(event):
         ],
         "snap_minutes": event.program_snap_minutes,
         "published": event.program_published,
-        "rooms": RoomSerializer(event.rooms.order_by("position", "id"), many=True).data,
-        "tracks": TrackSerializer(event.tracks.order_by("position", "id"), many=True).data,
+        "rooms": [room_entry(r) for r in event.rooms.order_by("position", "id")],
+        "tracks": [track_entry(t) for t in event.tracks.order_by("position", "id")],
         "items": [plan_item_entry(i) for i in items],
         "warnings": [warning_entry(w) for w in warnings],
         "pending_schedule_notifications": pending_schedule_notifications(event),
@@ -170,7 +188,7 @@ def validate_placement(event, item, *, date, start_time, room_id, plenary):
         _is_empty(date)
         and _is_empty(start_time)
         and _is_empty(room_id)
-        and (plenary in (None, False) or (is_break and plenary is True))
+        and (plenary is None or plenary is False or (is_break and plenary is True))
     ):
         return {"date": None, "start_time": None, "room": None, "plenary": is_break}
 
@@ -200,7 +218,7 @@ def validate_placement(event, item, *, date, start_time, room_id, plenary):
         if room is None:
             errors["room"] = ["invalid"]
 
-    if plenary not in (None, True, False):
+    if plenary is not None and not isinstance(plenary, bool):
         errors["plenary"] = ["invalid"]
     elif is_break:
         if plenary is not True or not _is_empty(room_id):

@@ -2,12 +2,14 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 from datetime import date, datetime, time
+from unittest import mock
 
 from django.utils import timezone
 
 from events.models import Event, EventDay
 from manage.tests.test_events import EventSetup, add_registration
 from program.models import Contributor, Item, Room, Track
+from registrations.services import RegistrationError
 
 DAY = date(2027, 10, 6)
 
@@ -92,7 +94,10 @@ class PlanPayloadTests(PlanningSetup):
                 {"id": self.room_b.pk, "name_de": "Saal B", "name_en": "Hall B", "position": 1},
             ],
         )
-        self.assertEqual([t["id"] for t in body["tracks"]], [track.pk])
+        self.assertEqual(
+            body["tracks"],
+            [{"id": track.pk, "name_de": "T", "name_en": "", "color": "blue", "position": 0}],
+        )
         self.assertEqual([i["id"] for i in body["items"]], [a.pk, pause.pk])
         first = body["items"][0]
         self.assertEqual(
@@ -198,19 +203,33 @@ class PlacementTests(PlanningSetup):
 
     def test_place_stale_version_409(self):
         a = self.session("A")
-        resp = self.place(a, version=5, room=self.room_a.pk)
-        self.assertEqual(resp.status_code, 409)
-        self.assertEqual(resp.json(), {"code": "stale"})
-        for bad in (None, "1", True):
+        body = {"version": 1, "date": "2027-10-06", "start_time": "10:00",
+                "room": self.room_a.pk, "plenary": False}
+        resp = self.as_user(self.member).patch(self.placement_url(a), body, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        moved = {**body, "start_time": "11:00", "room": self.room_b.pk}
+        for sent in (body, moved):
+            resp = self.client.patch(self.placement_url(a), sent, format="json")
+            self.assertEqual(resp.status_code, 409)
+            self.assertEqual(resp.json(), {"code": "stale"})
+        for bad in (None, "2", True):
             resp = self.client.patch(
-                self.placement_url(a),
-                {"version": bad, "date": "2027-10-06", "start_time": "10:00",
-                 "room": self.room_a.pk, "plenary": False},
-                format="json",
+                self.placement_url(a), {**moved, "version": bad}, format="json"
             )
             self.assertEqual(resp.status_code, 409, bad)
         a.refresh_from_db()
-        self.assertEqual((a.date, a.start_time, a.room_id, a.version), (None, None, None, 1))
+        self.assertEqual(
+            (a.date, a.start_time, a.room_id, a.version), (DAY, time(10), self.room_a.pk, 2)
+        )
+
+    def test_item_vanishing_under_lock_is_404(self):
+        a = self.session("A")
+        with mock.patch(
+            "program.planning.lock_item", side_effect=RegistrationError("not_found")
+        ):
+            resp = self.place(a, room=self.room_a.pk)
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json(), {"code": "not_found"})
 
     def test_place_rejects(self):
         a = self.session("A")
@@ -228,6 +247,9 @@ class PlacementTests(PlanningSetup):
             (a, {"room": self.room_a.pk, "plenary": True}, {"plenary": ["room_xor_plenary"]}),
             (a, {"room": None, "plenary": False}, {"plenary": ["room_xor_plenary"]}),
             (pause, {"room": self.room_a.pk, "plenary": False}, {"plenary": ["break_is_plenary"]}),
+            (a, {"room": self.room_a.pk, "plenary": 0}, {"plenary": ["invalid"]}),
+            (a, {"room": None, "plenary": 1}, {"plenary": ["invalid"]}),
+            (pause, {"room": None, "plenary": 1}, {"plenary": ["invalid"]}),
         ]
         for item, overrides, fields in cases:
             resp = self.place(item, **overrides)
@@ -367,6 +389,7 @@ class ItemChangeTests(PlanningSetup):
         a.refresh_from_db()
         self.assertEqual(a.status, "submitted")
         self.assertEqual((a.date, a.start_time, a.room_id, a.version), (None, None, None, 3))
+        self.assertIsNotNone(a.changed_at)  # published program
         # A decision on an unplaced item still counts as a write.
         self.as_user(self.member).post(
             self.url(suffix=f"items/{a.pk}/decide/"), {"decision": "accepted"}, format="json"
