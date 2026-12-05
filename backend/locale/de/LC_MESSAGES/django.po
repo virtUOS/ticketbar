@@ -910,3 +910,19 @@ msgstr "Abgelehnt"
 msgctxt "export value"
 msgid "Withdrawn"
 msgstr "Zurückgezogen"
+
+msgctxt "export column"
+msgid "Day"
+msgstr "Tag"
+
+msgctxt "export column"
+msgid "Start"
+msgstr "Beginn"
+
+msgctxt "export column"
+msgid "Room"
+msgstr "Raum"
+
+msgctxt "export value"
+msgid "Plenary"
+msgstr "Plenum"

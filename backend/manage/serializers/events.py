@@ -12,6 +12,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 
 from events.models import Event, Question, Quota
+from program.planning import placed_by_date
 from registrations.queries import usage_of
 from venues.models import Venue
 
@@ -156,6 +157,7 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
     submission_limit = serializers.IntegerField(min_value=1, allow_null=True, required=False)
     quotas = serializers.SerializerMethodField()
     days = EventDaySerializer(many=True, required=False)
+    placed_by_date = serializers.SerializerMethodField()
 
     class Meta:
         model = Event
@@ -193,6 +195,7 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "submission_limit",
             *_columns(("submission_hint",)),
             "quotas",
+            "placed_by_date",
         ]
         read_only_fields = [
             "id",
@@ -247,6 +250,13 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
     def get_quotas(self, event):
         quotas = event.quotas.all()  # prefetched by the list view
         return QuotaUsageSerializer(quotas, many=True, context=self.context).data
+
+    def get_placed_by_date(self, event):
+        """``{"YYYY-MM-DD": placed items}``; the views pass it as ``placed``."""
+        placed = self.context.get("placed")
+        if placed is None:
+            placed = placed_by_date([event.pk])
+        return placed.get(event.pk, {})
 
 
 class EventCreateSerializer(serializers.Serializer):

@@ -5,7 +5,7 @@
 from rest_framework import serializers
 
 from manage.serializers.events import TranslatedColumnsMixin
-from program.models import TRACK_COLORS, Item, Track
+from program.models import TRACK_COLORS, Item, Room, Track
 
 
 class TrackSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
@@ -24,6 +24,16 @@ class TrackSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
         if value not in TRACK_COLORS:
             raise serializers.ValidationError("Unknown colour.", code="invalid")
         return value
+
+
+class RoomSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
+    TRANSLATED = {"name": 200}
+    REQUIRED = {"name_de"}
+
+    class Meta:
+        model = Room
+        fields = ["id", "position"]
+        read_only_fields = ["id", "position"]
 
 
 class ItemWriteSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
@@ -78,6 +88,11 @@ def item_entry(item):
         "abstract_en": item.abstract_en or "",
         "duration_minutes": item.duration_minutes,
         "track": item.track_id,
+        "date": item.date.isoformat() if item.date else None,
+        "start_time": item.start_time.strftime("%H:%M") if item.start_time else None,
+        "room": item.room_id,
+        "plenary": item.plenary,
+        "version": item.version,
         "internal_note": item.internal_note,
         "contributors": [
             {

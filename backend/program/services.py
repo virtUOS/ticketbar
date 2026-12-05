@@ -15,6 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from program.models import Contributor, Item
+from program.placement import unplace
 from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
 from registrations.models import Registration, TimelineEntry
 from registrations.serializers import PUBLIC_EVENT_STATUSES
@@ -322,15 +323,28 @@ def decide(item, decision, *, actor, now=None):
     if not isinstance(decision, str) or decision not in DECISIONS:
         raise RegistrationError("invalid", fields={"decision": ["invalid"]})
     with transaction.atomic():
-        lock_event(item.event_id)
+        event = lock_event(item.event_id)
         item = Item.objects.select_for_update().get(pk=item.pk)
         if item.submitted_by_id is None or item.status == Item.Status.WITHDRAWN:
             raise RegistrationError("not_editable")
         if item.decision_notified_at is not None:
             raise RegistrationError("decision_notified")
+        leaves_plan = item.status == Item.Status.ACCEPTED and decision != "accepted"
         item.status = DECISIONS[decision]
         item.decided_at = None if decision == "submitted" else now
-        item.save(update_fields=["status", "decided_at", "updated_at"])
+        fields = ["status", "decided_at", "updated_at"]
+        if leaves_plan and (item.date or item.start_time or item.room_id):
+            # unplace bumps the version itself (exactly +1 per write).
+            unplace(
+                Item.objects.filter(pk=item.pk),
+                published=event.program_published,
+                now=now,
+            )
+        else:
+            item.version += 1
+            fields.append("version")
+        item.save(update_fields=fields)
+        item.refresh_from_db()
     return item
 
 
