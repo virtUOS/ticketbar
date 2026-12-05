@@ -502,3 +502,167 @@ class RoomApiTests(PlanningSetup):
         ):
             resp = getattr(self.client, method)(self.rooms_url(suffix), body, format="json")
             self.assertEqual(resp.status_code, 403, (method, suffix))
+
+
+class SuggestApiTests(PlanningSetup):
+    def suggestion_url(self):
+        return self.program_url("suggestion/")
+
+    def apply_url(self):
+        return self.program_url("apply/")
+
+    def publish_url(self):
+        return self.program_url("publish/")
+
+    def snapshot(self):
+        return list(
+            Item.objects.order_by("id").values_list(
+                "id", "version", "date", "start_time", "room_id", "plenary", "changed_at"
+            )
+        )
+
+    def test_suggestion_is_read_only(self):
+        self.session("A")
+        self.session("B", duration=60)
+        self.session("C", status="submitted")
+        Item.objects.create(
+            event=self.event, kind="break", title_de="Pause", duration_minutes=15,
+            status="accepted", plenary=True,
+        )
+        before = self.snapshot()
+        resp = self.as_user(self.member).get(self.suggestion_url())
+        self.assertEqual(resp.status_code, 200, resp.content)
+        body = resp.json()
+        self.assertEqual(set(body), {"placements", "unplaced"})
+        self.assertEqual(len(body["placements"]), 2)
+        self.assertEqual(body["unplaced"], [])
+        for entry in body["placements"]:
+            self.assertEqual(set(entry), {"id", "version", "date", "start_time", "room"})
+            self.assertEqual(entry["version"], 1)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_suggestion_then_apply_places_all(self):
+        a = self.session("A")
+        b = self.session("B", duration=60)
+        sugg = self.as_user(self.member).get(self.suggestion_url()).json()
+        resp = self.client.post(self.apply_url(), {"placements": sugg["placements"]}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        body = resp.json()
+        self.assertEqual(sum(1 for i in body["items"] if i["start_time"]), 2)
+        for item in (a, b):
+            item.refresh_from_db()
+            self.assertTrue(item.is_placed)
+            self.assertFalse(item.plenary)
+            self.assertEqual(item.version, 2)
+        again = self.client.get(self.suggestion_url()).json()
+        self.assertEqual(again, {"placements": [], "unplaced": []})
+
+    def test_apply_stale_rolls_back_everything(self):
+        a = self.session("A")
+        b = self.session("B")
+        sugg = self.as_user(self.member).get(self.suggestion_url()).json()
+        Item.objects.filter(pk=b.pk).update(version=5)
+        before = self.snapshot()
+        resp = self.client.post(self.apply_url(), {"placements": sugg["placements"]}, format="json")
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertEqual(resp.json(), {"code": "stale"})
+        self.assertEqual(self.snapshot(), before)
+        a.refresh_from_db()
+        self.assertFalse(a.is_placed)
+        entry = {**sugg["placements"][0]}
+        del entry["version"]
+        resp = self.client.post(self.apply_url(), {"placements": [entry]}, format="json")
+        self.assertEqual(resp.status_code, 409)
+
+    def test_apply_validates_like_place(self):
+        a = self.session("A")
+        b = self.session("B")
+        base = {"version": 1, "date": "2027-10-06", "start_time": "10:00", "room": self.room_a.pk}
+        before = self.snapshot()
+        bad = [
+            ({**base, "id": b.pk, "start_time": "10:07"}, "start_time"),
+            ({**base, "id": b.pk, "date": "2027-10-07"}, "date"),
+            ({**base, "id": b.pk, "room": 99999}, "room"),
+            ({**base, "id": b.pk, "room": None}, "plenary"),
+        ]
+        for entry, field in bad:
+            resp = self.as_user(self.member).post(
+                self.apply_url(),
+                {"placements": [{**base, "id": a.pk}, entry]},
+                format="json",
+            )
+            self.assertEqual(resp.status_code, 400, resp.content)
+            self.assertIn(field, resp.json()["fields"], entry)
+            self.assertEqual(self.snapshot(), before)
+        pending = Item.objects.create(
+            event=self.event, title_de="S", duration_minutes=30, status="submitted"
+        )
+        resp = self.client.post(
+            self.apply_url(), {"placements": [{**base, "id": pending.pk}]}, format="json"
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "not_accepted"})
+        resp = self.client.post(
+            self.apply_url(), {"placements": [{**base, "id": 99999}]}, format="json"
+        )
+        self.assertEqual(resp.status_code, 404)
+        before = self.snapshot()
+        for junk in ("x", 5, None, {"id": 1}, [3], [{**base, "id": a.pk}] * 2):
+            resp = self.client.post(self.apply_url(), {"placements": junk}, format="json")
+            self.assertEqual(resp.status_code, 400, junk)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_apply_rejects_empty_list(self):
+        for body in ({"placements": []}, {}, {"placements": "x"}):
+            resp = self.as_user(self.member).post(self.apply_url(), body, format="json")
+            self.assertEqual(resp.status_code, 400, body)
+            self.assertEqual(resp.json()["code"], "invalid")
+
+    def test_apply_sets_changed_at_when_published(self):
+        a = self.session("A")
+        Event.objects.filter(pk=self.event.pk).update(program_published=True)
+        sugg = self.as_user(self.member).get(self.suggestion_url()).json()
+        resp = self.client.post(self.apply_url(), {"placements": sugg["placements"]}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        a.refresh_from_db()
+        self.assertIsNotNone(a.changed_at)
+
+    def test_read_only_member_cannot_apply_or_publish(self):
+        self.session("A")
+        sugg = self.as_user(self.member).get(self.suggestion_url()).json()
+        Event.objects.filter(pk=self.event.pk).update(locked_by_admin=True)
+        self.assertEqual(self.client.get(self.suggestion_url()).status_code, 200)
+        self.assertEqual(
+            self.client.post(self.apply_url(), {"placements": sugg["placements"]}, format="json")
+            .status_code, 403,
+        )
+        self.assertEqual(
+            self.client.post(self.publish_url(), {"published": True}, format="json").status_code,
+            403,
+        )
+
+    def test_publish_toggle_and_no_changed_at(self):
+        a = self.session("A")
+        self.place(a, room=self.room_a.pk)
+        a.refresh_from_db()
+        self.assertIsNone(a.changed_at)
+        resp = self.as_user(self.member).post(
+            self.publish_url(), {"published": True}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertIs(resp.json()["published"], True)
+        self.event.refresh_from_db()
+        self.assertTrue(self.event.program_published)
+        resp = self.client.post(self.publish_url(), {"published": False}, format="json")
+        self.assertIs(resp.json()["published"], False)
+        a.refresh_from_db()
+        self.assertIsNone(a.changed_at)
+        self.assertEqual(a.version, 2)
+
+    def test_publish_requires_bool(self):
+        for body in ({}, {"published": 1}, {"published": "true"}, {"published": None}):
+            resp = self.as_user(self.member).post(self.publish_url(), body, format="json")
+            self.assertEqual(resp.status_code, 400, body)
+            self.assertEqual(resp.json()["code"], "invalid")
+        self.event.refresh_from_db()
+        self.assertFalse(self.event.program_published)

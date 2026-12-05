@@ -53,6 +53,32 @@ class ItemPlacementView(ManageAPIView):
         return Response(planning.plan_payload(event))
 
 
+class SuggestionView(ManageAPIView):
+    def get(self, request, pk):
+        return Response(planning.suggestion(get_managed_event(request.user, pk)))
+
+
+class ApplyView(ManageAPIView):
+    def post(self, request, pk):
+        event = get_writable_event(request.user, pk)
+        try:
+            planning.apply_placements(event, request.data.get("placements"))
+        except RegistrationError as exc:
+            if exc.code == "not_found":
+                raise NotFound from None
+            raise
+        event.refresh_from_db()
+        return Response(planning.plan_payload(event))
+
+
+class PublishView(ManageAPIView):
+    def post(self, request, pk):
+        event = get_writable_event(request.user, pk)
+        planning.set_published(event, request.data.get("published"))
+        event.refresh_from_db()
+        return Response(planning.plan_payload(event))
+
+
 # --- Rooms (like the tracks) -------------------------------------------------
 
 

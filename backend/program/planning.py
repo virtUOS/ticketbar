@@ -19,7 +19,7 @@ from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 
 from events.schedule import event_day_bounds
-from program.engine import conflicts
+from program.engine import conflicts, suggest
 from program.engine.model import Person, PlanDay, PlanItem, normalize_name
 from program.models import Contributor, Item
 from program.placement import change_snapshot, mark_changed
@@ -272,6 +272,70 @@ def place(event, item_id, *, version, date, start_time, room_id, plenary, now=No
             event, item, date=date, start_time=start_time, room_id=room_id, plenary=plenary
         )
         store_placement(event, item, clean, now=now)
+
+
+def suggestion(event):
+    """Read-only proposal for the accepted, unplaced sessions (breaks excluded)."""
+    items = list(plan_items(event))
+    rooms = list(event.rooms.order_by("position", "id").values_list("pk", flat=True))
+    placed = [to_engine(i) for i in items if i.is_placed]
+    pending = [to_engine(i) for i in items if not i.is_placed and i.kind != Item.Kind.BREAK]
+    result = suggest.suggest(plan_days(event), rooms, placed, pending, event.program_snap_minutes)
+    versions = {i.pk: i.version for i in items}
+    return {
+        "placements": [
+            {
+                "id": p.id,
+                "version": versions[p.id],
+                "date": p.date.isoformat(),
+                "start_time": _hhmm(p.start),
+                "room": p.room,
+            }
+            for p in result.placements
+        ],
+        "unplaced": list(result.unplaced),
+    }
+
+
+def apply_placements(event, placements, now=None):
+    """Store all entries or none: the first error aborts the transaction."""
+    now = now or timezone.now()
+    entries = placements if isinstance(placements, list) else []
+    ids = [e.get("id") if isinstance(e, dict) else None for e in entries]
+    if (
+        not entries
+        or any(isinstance(i, bool) or not isinstance(i, int) for i in ids)
+        or len(set(ids)) != len(ids)
+    ):
+        raise RegistrationError("invalid", fields={"placements": ["invalid"]})
+    by_id = dict(zip(ids, entries, strict=True))
+    with transaction.atomic():
+        event = lock_event(event.pk)
+        locked = {i: lock_item(event, i) for i in sorted(by_id)}
+        for item_id in ids:
+            item, entry = locked[item_id], by_id[item_id]
+            if item.status != Item.Status.ACCEPTED:
+                raise RegistrationError("not_accepted")
+            check_version(item, entry.get("version"))
+            clean = validate_placement(
+                event,
+                item,
+                date=entry.get("date"),
+                start_time=entry.get("start_time"),
+                room_id=entry.get("room"),
+                plenary=False,
+            )
+            store_placement(event, item, clean, now=now)
+
+
+def set_published(event, value):
+    """Publish or withdraw the program; does not touch ``changed_at``."""
+    if not isinstance(value, bool):
+        raise RegistrationError("invalid", fields={"published": ["invalid"]})
+    with transaction.atomic():
+        locked = lock_event(event.pk)
+        locked.program_published = value
+        locked.save(update_fields=["program_published"])
 
 
 def set_snap_minutes(event, value):
