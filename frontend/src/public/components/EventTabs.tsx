@@ -5,23 +5,26 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useLang, useT } from "../layout";
 import { eventTabs } from "../lib/tabs";
 
-/** Overview and info pages of an event. Renders nothing without pages.
- *  `active` is the page slug, "" for the overview. In the embed the links stay on `/embed`. */
+/** Overview, program and info pages of an event. Renders nothing without pages and program.
+ *  `active` is the page slug, "" for the overview, "program" for the program. In the embed the links stay on `/embed`. */
 export function EventTabs({
   slug,
   pages,
   active,
   embed,
+  program,
 }: {
   slug: string;
   pages: { slug: string; title: string }[];
   active: string;
   embed: boolean;
+  /** Show the program tab (published program with items). */
+  program: boolean;
 }) {
   const t = useT();
   const lang = useLang();
   const [params] = useSearchParams();
-  const tabs = eventTabs(pages, slug, embed ? params : undefined, lang);
+  const tabs = eventTabs(pages, slug, embed ? params : undefined, lang, program);
   if (tabs.length === 0) return null;
   return (
     <nav aria-label={t("Event pages")} className="mb-4 border-b border-slate-200">
@@ -39,7 +42,7 @@ export function EventTabs({
                     : "inline-block border-b-2 border-transparent py-2 text-slate-700 hover:text-brand-700 dark:text-slate-300"
                 }
               >
-                {tab.label ?? t("Overview")}
+                {tab.label ?? (tab.key === "program" ? t("Program") : t("Overview"))}
               </Link>
             </li>
           );

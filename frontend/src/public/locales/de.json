@@ -180,5 +180,15 @@
   "Withdraw contribution?": "Beitrag zurückziehen?",
   "Yes, withdraw": "Ja, zurückziehen",
   "Do not withdraw": "Nicht zurückziehen",
-  "“{{title}}” will be withdrawn and no longer be considered. This cannot be undone.": "„{{title}}“ wird zurückgezogen und nicht mehr berücksichtigt. Das lässt sich nicht rückgängig machen."
+  "“{{title}}” will be withdrawn and no longer be considered. This cannot be undone.": "„{{title}}“ wird zurückgezogen und nicht mehr berücksichtigt. Das lässt sich nicht rückgängig machen.",
+  "Program": "Programm",
+  "All tracks": "Alle Tracks",
+  "Plenary": "Plenum",
+  "changed": "geändert",
+  "Program not found": "Programm nicht gefunden",
+  "The program has not been published yet.": "Das Programm ist noch nicht veröffentlicht.",
+  "The program is still empty.": "Das Programm ist noch leer.",
+  "Days": "Tage",
+  "Show details": "Details anzeigen",
+  "Hide details": "Details ausblenden"
 }

@@ -15,6 +15,8 @@ type InfoPageData = {
   body: string;
   event: { slug: string; title: string };
   pages: { slug: string; title: string }[];
+  /** Program tab shown (published program with items). */
+  program: boolean;
 };
 
 type Source = { kind: "event"; slug: string } | { kind: "participant"; token: string };
@@ -131,7 +133,7 @@ export function InfoPage({ source, page, variant }: { source: Source; page: stri
       {participant ? (
         <p className="mb-3">{back}</p>
       ) : (
-        <EventTabs slug={data.event.slug} pages={data.pages} active={page} embed={embed} />
+        <EventTabs slug={data.event.slug} pages={data.pages} active={page} embed={embed} program={data.program} />
       )}
       {participant && <p className="text-sm text-slate-600 dark:text-slate-300">{data.event.title}</p>}
       <h1 className="text-2xl font-semibold">{data.title}</h1>
