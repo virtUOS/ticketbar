@@ -111,11 +111,13 @@ export function ContributionList({
                 </p>
                 {item.placement && (
                   <p className="text-sm text-slate-600 dark:text-slate-300">
-                    {item.placement.plenary
-                      ? [formatProgramDay(item.placement.date, lang), `${item.placement.start}–${item.placement.end}`, t("Plenary")].join(" · ")
-                      : [formatProgramDay(item.placement.date, lang), `${item.placement.start}–${item.placement.end}`, item.placement.room]
-                          .filter(Boolean)
-                          .join(" · ")}
+                    {[
+                      formatProgramDay(item.placement.date, lang),
+                      `${item.placement.start}–${item.placement.end}`,
+                      item.placement.plenary ? t("Plenary") : item.placement.room,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 )}
                 {item.contributors.length > 0 && (

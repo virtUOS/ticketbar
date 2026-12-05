@@ -33,8 +33,8 @@ export function EmbedPage() {
       </p>
     ) : undefined;
     // Precedence: page, then view=program, then the event itself.
-    if (page) return <InfoPage source={{ kind: "event", slug: event }} page={page} variant="embed" />;
-    if (view === "program") return <ProgramPage key={event} slug={event} variant="embed" />;
+    if (page) return <InfoPage source={{ kind: "event", slug: event }} page={page} variant="embed" back={back} />;
+    if (view === "program") return <ProgramPage key={event} slug={event} variant="embed" back={back} />;
     return <EventPage key={event} slug={event} variant="embed" back={back} />;
   }
   if (organizer) return <OrganizerList slug={organizer} />;

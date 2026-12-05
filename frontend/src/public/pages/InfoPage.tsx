@@ -47,7 +47,18 @@ export function ParticipantInfoRoute() {
   return <InfoPage source={{ kind: "participant", token }} page={page} variant="page" />;
 }
 
-export function InfoPage({ source, page, variant }: { source: Source; page: string; variant: "page" | "embed" }) {
+/** `embedBack` (embed only): a link shown above the tabs, e.g. back to the organizer list. */
+export function InfoPage({
+  source,
+  page,
+  variant,
+  back: embedBack,
+}: {
+  source: Source;
+  page: string;
+  variant: "page" | "embed";
+  back?: ReactNode;
+}) {
   const t = useT();
   const lang = useLang();
   const embed = variant === "embed";
@@ -133,7 +144,10 @@ export function InfoPage({ source, page, variant }: { source: Source; page: stri
       {participant ? (
         <p className="mb-3">{back}</p>
       ) : (
-        <EventTabs slug={data.event.slug} pages={data.pages} active={page} embed={embed} program={data.program} />
+        <>
+          {embedBack}
+          <EventTabs slug={data.event.slug} pages={data.pages} active={page} embed={embed} program={data.program} />
+        </>
       )}
       {participant && <p className="text-sm text-slate-600 dark:text-slate-300">{data.event.title}</p>}
       <h1 className="text-2xl font-semibold">{data.title}</h1>

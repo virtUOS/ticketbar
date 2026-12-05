@@ -146,6 +146,8 @@ Programm ist noch nicht veröffentlicht.“
   ohne Track bleiben sichtbar (zum Beispiel eine Eröffnung oder eine Pause für alle).
   Alle anderen Punkte, auch Pausen, erscheinen nur, wenn sie zum gewählten Track gehören.
 - **Breite Bildschirme:** ein Raster mit den Räumen als Spalten, wie im Planer.
+  Der Track erscheint als Farbpunkt; eine Legende über dem Raster nennt die
+  Farben des Tages.
 - **Handy:** eine Liste nach Uhrzeit, jeweils mit Raum und Track.
 - **Aufklappen:** Ein Klick auf einen Beitrag zeigt Kurzfassung und Beitragende.
 - **geändert:** Wurde ein Punkt nach der Veröffentlichung verschoben oder

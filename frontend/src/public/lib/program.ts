@@ -124,6 +124,8 @@ export function dayGrid(
     }
   }
 
+  // An item whose room is not in `rooms` is left out; the API only sends
+  // rooms of the event, so this happens only with inconsistent data.
   const lanesOf = (column: number) => roomItems.filter((i) => (rooms.length === 0 ? true : i.room === rooms[column].id));
   const columnRooms: (ProgramRoom | null)[] = rooms.length === 0 ? [null] : rooms;
   const columns: DayGrid["columns"] = [];
