@@ -368,7 +368,8 @@ function ItemCard({
           {tr && <span className={label}>{tr.name}</span>}
         </span>
       ) : (
-        tr && <span className="sr-only">{tr.name}</span>
+        // Grid: room and track are only visual (column, dot); say them for screen readers.
+        (room || tr) && <span className="sr-only">{[room, tr?.name].filter(Boolean).join(", ")}</span>
       )}
     </>
   );
