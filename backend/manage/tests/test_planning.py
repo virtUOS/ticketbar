@@ -4,6 +4,7 @@
 from datetime import date, datetime, time
 from unittest import mock
 
+from django.core import mail
 from django.utils import timezone
 
 from events.models import Event, EventDay
@@ -716,6 +717,8 @@ class ScheduleNotifyTests(PlanningSetup):
             resp = self.as_user(self.member).post(self.notify_url())
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp.json(), {"sent": 1})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Saal A", mail.outbox[0].body)
         entry = self.reg.timeline.get(kind="contribution_scheduled")
         self.assertEqual(entry.actor, self.member)
         self.assertEqual(
@@ -760,3 +763,14 @@ class ScheduleNotifyTests(PlanningSetup):
         self.placed()
         self.assertEqual(self.as_user(self.nobody).post(self.notify_url()).status_code, 404)
         self.assertEqual(self.client.get(self.notify_url()).status_code, 405)
+
+    def test_unplaced_by_decision_is_not_pending(self):
+        item = self.placed()
+        resp = self.as_user(self.member).post(
+            self.url(suffix=f"items/{item.pk}/decide/"), {"decision": "submitted"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        item.refresh_from_db()
+        self.assertFalse(item.is_placed)
+        self.assertEqual(self.pending(), 0)
+        self.assertEqual(self.as_user(self.member).post(self.notify_url()).json(), {"sent": 0})

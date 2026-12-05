@@ -184,3 +184,9 @@ class ScheduledMailTests(ContributionMailBase):
             self.assertIsNone(self.sched())
         self.assertEqual(mail.outbox, [])
 
+
+    def test_empty_room_leaves_out_room_part(self):
+        self.sched(title="Talk", room="")
+        body = mail.outbox[0].body
+        self.assertIn("6. Oktober 2027, 09:30–10:15 eingeplant.", body)
+        self.assertNotIn(", .", body)

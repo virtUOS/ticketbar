@@ -938,3 +938,7 @@ msgstr "für alle Teilnehmenden"
 #: mailing/compose.py
 msgid "your contribution \"%(title)s\" is scheduled for %(when)s, %(room)s."
 msgstr "Ihr Beitrag „%(title)s“ ist für %(when)s eingeplant, %(room)s."
+
+#: mailing/compose.py
+msgid "your contribution \"%(title)s\" is scheduled for %(when)s."
+msgstr "Ihr Beitrag „%(title)s“ ist für %(when)s eingeplant."
