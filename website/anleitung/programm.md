@@ -10,7 +10,8 @@ und Pausen auf Tage, Räume und Uhrzeiten. Die Beiträge selbst sammeln und
 entscheiden Sie im Reiter **Beiträge** ([Beiträge einreichen und auswählen](beitraege.md)).
 Der Planer zeigt immer einen Tag als Raster: die Räume sind die Spalten, die
 Uhrzeit läuft von oben nach unten. Links davon liegt die Spalte **Plenum (alle
-Räume)**. Unter dem Raster steht die Liste **Noch nicht eingeplant**.
+Räume)**. Die Liste **Noch nicht eingeplant** steht auf breiten Bildschirmen rechts
+neben dem Raster, auf schmalen darunter.
 
 ## Vorbereitung
 
@@ -66,7 +67,9 @@ Person in zwei Punkten zur selben Zeit
     mit derselben Anmeldung verknüpft ist, sonst bei gleichem Namen.
 
 Überschneidung im selben Raum
-:   Zwei Punkte liegen im selben Raum zur selben Zeit.
+:   Zwei Punkte liegen im selben Raum zur selben Zeit. Im Raster stehen ihre
+    Karten dann nebeneinander und teilen sich die Spaltenbreite, so dass jede
+    erreichbar bleibt; überschneiden sich Plenumspunkte, gilt das auch für sie.
 
 Überschneidet eine Pause oder einen Plenumspunkt
 :   Ein Raumpunkt läuft in eine Pause oder in einen Plenumspunkt hinein.
@@ -92,9 +95,10 @@ passen, nennt der Planer unter **Passt nicht**.
 - **Verwerfen** lässt den Plan unverändert.
 
 Solange die Vorschau offen ist, sind Einplanen, neue Punkte und die Räume
-gesperrt, damit Sie den Vorschlag am bestehenden Plan beurteilen können. Hat
-jemand den Plan inzwischen geändert, wird kein Vorschlag übernommen; der Planer
-lädt neu, und Sie lassen einen neuen Vorschlag machen.
+gesperrt, damit Sie den Vorschlag am bestehenden Plan beurteilen können, ebenso
+der Takt. Hat jemand inzwischen einen der vorgeschlagenen Punkte geändert, wird
+kein Vorschlag übernommen; der Planer lädt neu, und Sie lassen einen neuen
+Vorschlag machen. Änderungen an anderen Punkten stören das Übernehmen nicht.
 
 ## Veröffentlichen, „geändert“ und Vortragende informieren
 
@@ -114,7 +118,9 @@ Veröffentlichung wird nichts vermerkt.
 
 **Vortragende über Zeiten informieren (n)** schickt allen, die einen Beitrag
 eingereicht haben, eine Mail mit Titel, Tag, Uhrzeit und Raum (oder Plenum). Die
-Zahl nennt, wie viele Mails noch offen sind. Sie fragt zuerst nach und meldet dann,
+Zahl nennt, wie viele Mails noch offen sind. Über ihre Zeit erfahren Vortragende
+erst, **nachdem ihnen die Entscheidung mitgeteilt wurde** (**Entscheidungen
+mitteilen** im Reiter **Beiträge**); vorher zählt ihr Beitrag hier nicht mit. Sie fragt zuerst nach und meldet dann,
 wie viele Mails verschickt wurden.
 
 - Verschickt wird nur, wenn die Zeit sich seit der letzten Mail geändert hat. Ein
