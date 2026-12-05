@@ -15,13 +15,15 @@ import { dragId, planItemTitle } from "./PlannerGrid";
 
 export const unscheduledId = (itemId: number) => `unscheduled-item-${itemId}`;
 
-export function UnscheduledList({ items, tracks, filter, onFilter, onOpenPlace, disabled }: {
+export function UnscheduledList({ items, tracks, filter, onFilter, onOpenPlace, disabled, busy = false }: {
   items: PlanItem[];
   tracks: Track[];
   filter: TrackFilter;
   onFilter: (filter: TrackFilter) => void;
   onOpenPlace: (item: PlanItem) => void;
   disabled: boolean;
+  /** A move is being saved: no dragging, buttons stay. */
+  busy?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const shown = unscheduledItems(items, filter);
@@ -49,7 +51,7 @@ export function UnscheduledList({ items, tracks, filter, onFilter, onOpenPlace, 
       ) : (
         <ul className="mt-3 space-y-2">
           {shown.map((item) => (
-            <Entry key={item.id} item={item} onOpenPlace={onOpenPlace} disabled={disabled} />
+            <Entry key={item.id} item={item} onOpenPlace={onOpenPlace} disabled={disabled} busy={busy} />
           ))}
         </ul>
       )}
@@ -57,11 +59,11 @@ export function UnscheduledList({ items, tracks, filter, onFilter, onOpenPlace, 
   );
 }
 
-function Entry({ item, onOpenPlace, disabled }: {
-  item: PlanItem; onOpenPlace: (item: PlanItem) => void; disabled: boolean;
+function Entry({ item, onOpenPlace, disabled, busy }: {
+  item: PlanItem; onOpenPlace: (item: PlanItem) => void; disabled: boolean; busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const { listeners, setNodeRef } = useDraggable({ id: dragId(item.id), data: { item }, disabled });
+  const { listeners, setNodeRef } = useDraggable({ id: dragId(item.id), data: { item }, disabled: disabled || busy });
   // Pointer only (decision 4): the keyboard listener is left out on purpose.
   const onPointerDown = listeners?.onPointerDown as PointerEventHandler<HTMLLIElement> | undefined;
   return (

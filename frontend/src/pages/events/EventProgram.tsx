@@ -62,6 +62,7 @@ export function EventProgram() {
   const busyRef = useRef(false);
   const [dragging, setDragging] = useState<PlanItem | null>(null);
   const keyboardDrag = useRef(false);
+  const lastAnnounced = useRef("");
   const [focusId, setFocusId] = useState<string | null>(null);
   // Task 9: read the item here and open the dialog "Schedule…" (PlaceDialog) for it.
   const [, setPlacing] = useState<PlanItem | null>(null);
@@ -144,19 +145,28 @@ export function EventProgram() {
     if (item && placement) void move(item, placement, keyboardDrag.current);
   }
 
+  /** Where the dragged item would land; said only when it changed (time steps within a lane
+   *  fire `onDragMove` only, lane changes `onDragOver`). */
+  function announcePosition(active: Active, over: Over | null): string | undefined {
+    const item = activeItem(active);
+    if (!item) return undefined;
+    const placement = placementOf(active, over);
+    const text = placement
+      ? t("{{title}}: {{place}}.", { title: planItemTitle(item, lang), place: placeText(placement) })
+      : t("{{title}} is outside the grid.", { title: planItemTitle(item, lang) });
+    if (text === lastAnnounced.current) return undefined;
+    lastAnnounced.current = text;
+    return text;
+  }
+
   const announcements: Announcements = {
     onDragStart: ({ active }) => {
       const item = activeItem(active);
+      lastAnnounced.current = "";
       return item ? t("Picked up {{title}}.", { title: planItemTitle(item, lang) }) : undefined;
     },
-    onDragOver: ({ active, over }) => {
-      const item = activeItem(active);
-      const placement = placementOf(active, over);
-      if (!item) return undefined;
-      return placement
-        ? t("{{title}}: {{place}}.", { title: planItemTitle(item, lang), place: placeText(placement) })
-        : t("{{title}} is outside the grid.", { title: planItemTitle(item, lang) });
-    },
+    onDragMove: ({ active, over }) => announcePosition(active, over),
+    onDragOver: ({ active, over }) => announcePosition(active, over),
     onDragEnd: ({ active, over }) => {
       const item = activeItem(active);
       const placement = placementOf(active, over);
@@ -194,7 +204,7 @@ export function EventProgram() {
   if (loaded.error && !plan) return <>{header}<ErrorNote error={loaded.error} /></>;
   if (!plan) return <>{header}<p className="text-sm text-slate-500">{t("Loading…")}</p></>;
 
-  // While a move is saved, further drops are ignored (`busyRef`), so no move sends an old version.
+  // While a move is saved, dragging is off (`busy`; `busyRef` guards too), so no move sends an old version.
   const disabled = readOnly;
   return (
     <>
@@ -227,7 +237,7 @@ export function EventProgram() {
                   )}
                   {day && (
                     <PlannerGrid day={day} rooms={plan.rooms} tracks={plan.tracks} items={plan.items}
-                                 warnings={warnings} onOpenPlace={setPlacing} disabled={disabled}
+                                 warnings={warnings} onOpenPlace={setPlacing} disabled={disabled} busy={busy}
                                  activeId={dragging?.id ?? null} />
                   )}
                 </>
@@ -235,7 +245,7 @@ export function EventProgram() {
             </div>
             <aside className="w-full shrink-0 lg:w-72">
               <UnscheduledList items={plan.items} tracks={plan.tracks} filter={trackFilter} onFilter={setTrackFilter}
-                               onOpenPlace={setPlacing} disabled={disabled || plan.days.length === 0} />
+                               onOpenPlace={setPlacing} disabled={disabled || plan.days.length === 0} busy={busy} />
             </aside>
           </div>
           <DragOverlay dropAnimation={null}>

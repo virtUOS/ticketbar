@@ -45,14 +45,16 @@ export interface PlannerGridProps {
   onOpenPlace: (item: PlanItem) => void;
   /** Items to show instead of `items`, read-only (the suggestion preview, Task 10). */
   preview?: PlanItem[];
-  /** No dragging and no buttons (read-only event, or a move is being saved). */
+  /** No dragging and no buttons (read-only event). */
   disabled?: boolean;
+  /** A move is being saved: no dragging, buttons stay. */
+  busy?: boolean;
   /** Item being dragged (dimmed in place; the drag overlay shows it moving). */
   activeId?: number | null;
 }
 
 export function PlannerGrid({
-  day, rooms, tracks, items, warnings, onOpenPlace, preview, disabled = false, activeId = null,
+  day, rooms, tracks, items, warnings, onOpenPlace, preview, disabled = false, busy = false, activeId = null,
 }: PlannerGridProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -70,6 +72,7 @@ export function PlannerGrid({
               color={item.track === null ? undefined : trackById.get(item.track)?.color}
               warnings={warnings.get(item.id) ?? []} onOpenPlace={onOpenPlace}
               ghost={preview !== undefined} disabled={disabled || preview !== undefined}
+              dragDisabled={busy}
               dimmed={activeId === item.id} />
   );
 
@@ -124,15 +127,15 @@ function Lane({ id, label, plenary = false, children }: {
   );
 }
 
-function PlanCard({ item, day, lang, color, warnings, onOpenPlace, ghost, disabled, dimmed }: {
+function PlanCard({ item, day, lang, color, warnings, onOpenPlace, ghost, disabled, dragDisabled, dimmed }: {
   item: PlanItem; day: PlanDay; lang: string; color?: string; warnings: PlanWarning[];
-  onOpenPlace: (item: PlanItem) => void; ghost: boolean; disabled: boolean; dimmed: boolean;
+  onOpenPlace: (item: PlanItem) => void; ghost: boolean; disabled: boolean; dragDisabled: boolean; dimmed: boolean;
 }) {
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
     id: dragId(item.id),
     data: { item },
-    disabled,
+    disabled: disabled || dragDisabled,
     attributes: { roleDescription: t("movable item") },
   });
   const { top, height } = displayRange(item, day);
@@ -148,7 +151,7 @@ function PlanCard({ item, day, lang, color, warnings, onOpenPlace, ghost, disabl
            ghost ? "border-dashed opacity-80" : ""} ${dimmed ? "opacity-40" : ""}`}>
       <span aria-hidden className={`w-1.5 shrink-0 ${color ? TRACK_SWATCH[color as TrackColor] ?? "bg-slate-400" : "bg-transparent"}`} />
       <div ref={setActivatorNodeRef} id={`plan-item-${item.id}`} {...attributes} {...listeners} tabIndex={0}
-           aria-label={`${title}, ${timeRange(item)}`}
+           aria-label={[title, timeRange(item), ...texts].join(", ")}
            className={`min-w-0 flex-1 px-1.5 py-0.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 ${
              disabled ? "" : "cursor-grab touch-none"}`}>
         <div className="flex items-start gap-1">
