@@ -816,5 +816,22 @@
   "Grid": "Raster",
   "{{count}} minutes": "{{count}} Minuten",
   "Remove days from the program?": "Tage aus dem Programm entfernen?",
-  "{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".": "An den entfernten Tagen sind {{count}} Punkte eingeplant. Sie kommen zurück in „Noch nicht eingeplant“."
+  "{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".": "An den entfernten Tagen sind {{count}} Punkte eingeplant. Sie kommen zurück in „Noch nicht eingeplant“.",
+  "The plan changed in the meantime, so no suggestion was applied. The plan was reloaded; please ask for a new suggestion.": "Der Plan wurde zwischenzeitlich geändert, deshalb wurde kein Vorschlag übernommen. Der Plan wurde neu geladen; bitte lassen Sie einen neuen Vorschlag machen.",
+  "Publish the program?": "Programm veröffentlichen?",
+  "The public view of the program comes with a later update. Until then, publishing only marks the program as ready.": "Die öffentliche Ansicht des Programms kommt mit einem späteren Update. Bis dahin markiert das Veröffentlichen das Programm nur als fertig.",
+  "Publish program": "Programm veröffentlichen",
+  "Withdraw the publication?": "Veröffentlichung zurücknehmen?",
+  "The program is marked as not published again. The public view comes with a later update.": "Das Programm gilt wieder als nicht veröffentlicht. Die öffentliche Ansicht kommt mit einem späteren Update.",
+  "Withdraw publication": "Veröffentlichung zurücknehmen",
+  "Inform speakers about their times?": "Vortragende über ihre Zeiten informieren?",
+  "{{count}} speakers will receive an e-mail with their current times.": "{{count}} Vortragende erhalten eine E-Mail mit ihren aktuellen Zeiten.",
+  "Send e-mails": "E-Mails senden",
+  "{{count}} e-mails sent": "{{count}} Mails verschickt",
+  "Suggest a schedule": "Vorschlag machen",
+  "Inform speakers about times ({{count}})": "Vortragende über Zeiten informieren ({{count}})",
+  "{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet.": "{{count}} Vorschläge. Die gestrichelten Karten zeigen, wo die Punkte landen würden; es ist noch nichts gespeichert.",
+  "Does not fit: {{titles}}": "Passt nicht: {{titles}}",
+  "Apply": "Übernehmen",
+  "Discard": "Verwerfen"
 }

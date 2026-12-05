@@ -12,11 +12,16 @@ import {
   type Active, type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent,
   type KeyboardCoordinateGetter, type Over,
 } from "@dnd-kit/core";
-import { getPlan, patchPlan, placeItem } from "../../api/manage";
-import type { ItemKind, PlacementInput, Plan, PlanDay, PlanItem } from "../../api/types";
-import { Button, EmptyState, ErrorNote, PageHeader, Segmented, Select } from "../../components/ui";
+import {
+  applySuggestion, getPlan, getSuggestion, notifySchedule, patchPlan, placeItem, publishProgram,
+} from "../../api/manage";
+import { ApiError } from "../../api/client";
+import type { ItemKind, PlacementInput, Plan, PlanDay, PlanItem, Suggestion } from "../../api/types";
+import { useConfirm } from "../../components/ConfirmProvider";
+import { Badge, Button, EmptyState, ErrorNote, PageHeader, Segmented, Select } from "../../components/ui";
 import { localized } from "../../lib/i18nFields";
 import { warningsByItem } from "../../lib/planner";
+import { previewItems } from "../../lib/suggestionPreview";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
 import {
@@ -72,11 +77,15 @@ export function EventProgram() {
   const [placing, setPlacing] = useState<PlanItem | null>(null);
   const [newKind, setNewKind] = useState<ItemKind | null>(null);
   const [roomsOpen, setRoomsOpen] = useState(false);
+  const confirm = useConfirm();
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // The active day falls back to the first one (e.g. after a reload removed it).
   const day: PlanDay | undefined = plan?.days.find((d) => d.date === dayDate) ?? plan?.days[0];
   const step = plan?.snap_minutes ?? 15;
   const warnings = useMemo(() => warningsByItem(plan?.warnings ?? []), [plan]);
+  const preview = useMemo(() => (plan && suggestion ? previewItems(plan, suggestion) : undefined), [plan, suggestion]);
 
   useEffect(() => {
     if (!focusId) return;
@@ -209,6 +218,80 @@ export function EventProgram() {
     }
   }
 
+  /** Runs one request that blocks the page (like a move); `busyRef` keeps two from running at once. */
+  async function exclusive(action: () => Promise<void>) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      setMoveError(error);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  const suggest = () => exclusive(async () => {
+    setNotice(null);
+    setMoveError(null);
+    const next = await getSuggestion(event.id);
+    setSuggestion(next);
+    const first = next.placements[0];
+    if (first) setDayDate(first.date);
+  });
+
+  /** All or nothing: on `stale` nothing was placed, so the plan is reloaded and the preview dropped. */
+  const applyPreview = () => exclusive(async () => {
+    if (!suggestion) return;
+    setNotice(null);
+    try {
+      setPlan(await applySuggestion(event.id, suggestion.placements));
+      setSuggestion(null);
+      setMoveError(null);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "stale")) throw error;
+      setSuggestion(null);
+      try {
+        setPlan(await getPlan(event.id));
+      } catch (reloadError) {
+        setMoveError(reloadError);
+        return;
+      }
+      setMoveError(t("The plan changed in the meantime, so no suggestion was applied. The plan was reloaded; please ask for a new suggestion."));
+    }
+  });
+
+  const discardPreview = () => { setSuggestion(null); setMoveError(null); };
+
+  const togglePublished = (next: boolean) => exclusive(async () => {
+    const ok = await confirm({
+      title: next ? t("Publish the program?") : t("Withdraw the publication?"),
+      body: next
+        ? t("The public view of the program comes with a later update. Until then, publishing only marks the program as ready.")
+        : t("The program is marked as not published again. The public view comes with a later update."),
+      confirmLabel: next ? t("Publish program") : t("Withdraw publication"),
+    });
+    if (!ok) return;
+    setNotice(null);
+    setPlan(await publishProgram(event.id, next));
+    setMoveError(null);
+  });
+
+  const informSpeakers = (count: number) => exclusive(async () => {
+    const ok = await confirm({
+      title: t("Inform speakers about their times?"),
+      body: t("{{count}} speakers will receive an e-mail with their current times.", { count }),
+      confirmLabel: t("Send e-mails"),
+    });
+    if (!ok) return;
+    const { sent } = await notifySchedule(event.id);
+    setNotice(t("{{count}} e-mails sent", { count: sent }));
+    setMoveError(null);
+    setPlan(await getPlan(event.id));
+  });
+
   function show(item: PlanItem) {
     if (item.date && item.start_time) {
       setDayDate(item.date);
@@ -223,7 +306,6 @@ export function EventProgram() {
     <PageHeader
       title={t("Program")}
       intro={t("Schedule accepted sessions and breaks. Drag them or move them with the keyboard; conflicts are flagged, never blocked.")}
-      // Task 10: suggestion, publish, notify speakers.
       actions={plan && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
@@ -236,6 +318,16 @@ export function EventProgram() {
           <Button disabled={readOnly || busy || plan.days.length === 0} onClick={() => setNewKind("break")}>{t("Add break")}</Button>
           <Button disabled={readOnly || busy} onClick={() => setNewKind("session")}>{t("New session")}</Button>
           <Button disabled={readOnly || busy} onClick={() => setRoomsOpen(true)}>{t("Rooms & tracks")}</Button>
+          <Button disabled={readOnly || busy || suggestion !== null || plan.days.length === 0 || plan.rooms.length === 0}
+                  onClick={() => void suggest()}>{t("Suggest a schedule")}</Button>
+          <Badge tone={plan.published ? "ok" : "muted"}>{plan.published ? t("Published") : t("Not published")}</Badge>
+          <Button disabled={readOnly || busy} onClick={() => void togglePublished(!plan.published)}>
+            {plan.published ? t("Withdraw publication") : t("Publish program")}
+          </Button>
+          <Button disabled={readOnly || busy || plan.pending_schedule_notifications === 0}
+                  onClick={() => void informSpeakers(plan.pending_schedule_notifications)}>
+            {t("Inform speakers about times ({{count}})", { count: plan.pending_schedule_notifications })}
+          </Button>
         </div>
       )}
     />
@@ -245,12 +337,27 @@ export function EventProgram() {
   if (!plan) return <>{header}<p className="text-sm text-slate-500">{t("Loading…")}</p></>;
 
   // While a move is saved, dragging is off (`busy`; `busyRef` guards too), so no move sends an old version.
-  const disabled = readOnly;
+  const disabled = readOnly || preview !== undefined;
+  const unplacedTitles = (suggestion?.unplaced ?? []).map((id) => {
+    const item = plan.items.find((i) => i.id === id);
+    return item ? planItemTitle(item, lang) : String(id);
+  });
   return (
     <>
       {header}
       <div className="space-y-4" aria-busy={busy}>
         <ErrorNote error={moveError} />
+        {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</p>}
+        {suggestion && (
+          <div role="status" className="space-y-2 rounded-lg border border-dashed border-brand-400 p-3 text-sm">
+            <p>{t("{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet.", { count: suggestion.placements.length })}</p>
+            {unplacedTitles.length > 0 && <p>{t("Does not fit: {{titles}}", { titles: unplacedTitles.join(", ") })}</p>}
+            <div className="flex gap-2">
+              <Button disabled={busy || suggestion.placements.length === 0} onClick={() => void applyPreview()}>{t("Apply")}</Button>
+              <Button disabled={busy} onClick={discardPreview}>{t("Discard")}</Button>
+            </div>
+          </div>
+        )}
         <WarningsBar warnings={plan.warnings} items={plan.items} onShow={show} />
         <DndContext sensors={sensors} collisionDetection={laneCollision}
                     onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}
@@ -276,7 +383,7 @@ export function EventProgram() {
                     </p>
                   )}
                   {day && (
-                    <PlannerGrid day={day} rooms={plan.rooms} tracks={plan.tracks} items={plan.items}
+                    <PlannerGrid day={day} rooms={plan.rooms} tracks={plan.tracks} items={plan.items} preview={preview}
                                  warnings={warnings} onOpenPlace={setPlacing} disabled={disabled} busy={busy}
                                  activeId={dragging?.id ?? null} />
                   )}
