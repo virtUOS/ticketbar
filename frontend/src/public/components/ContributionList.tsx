@@ -14,6 +14,7 @@ import {
   type Submissions,
 } from "../lib/contribution";
 import { publicErrorText } from "../lib/errors";
+import { formatProgramDay } from "../lib/program";
 import type { MyRegistration } from "../lib/registration";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContributionForm } from "./ContributionForm";
@@ -24,11 +25,14 @@ const primary = "rounded-md bg-brand-600 px-5 py-2.5 font-semibold text-white ho
 /** Section "Your contributions" of "My registration". */
 export function ContributionList({
   token,
+  eventSlug,
   submissions,
   onChange,
   onStale,
 }: {
   token: string;
+  /** For the link to the public program. */
+  eventSlug: string;
   submissions: Submissions;
   /** Receives the updated registration returned by the API. */
   onChange: (next: MyRegistration) => void;
@@ -105,6 +109,15 @@ export function ContributionList({
                   {t(STATUS_TEXTS[item.status])} · {t("{{n}} minutes", { n: item.duration_minutes })}
                   {trackName(item.track) && <> · {trackName(item.track)}</>}
                 </p>
+                {item.placement && (
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {item.placement.plenary
+                      ? [formatProgramDay(item.placement.date, lang), `${item.placement.start}–${item.placement.end}`, t("Plenary")].join(" · ")
+                      : [formatProgramDay(item.placement.date, lang), `${item.placement.start}–${item.placement.end}`, item.placement.room]
+                          .filter(Boolean)
+                          .join(" · ")}
+                  </p>
+                )}
                 {item.contributors.length > 0 && (
                   <p className="mt-1 text-sm">
                     {item.contributors.map((p) => (p.affiliation ? `${p.name} (${p.affiliation})` : p.name)).join(", ")}
@@ -142,6 +155,12 @@ export function ContributionList({
             );
           })}
         </ul>
+      )}
+
+      {submissions.items.some((i) => i.placement) && (
+        <p className="mt-3">
+          <a href={`/e/${encodeURIComponent(eventSlug)}/program?lang=${lang}`} className={link}>{t("Full program")}</a>
+        </p>
       )}
 
       {submissions.open && (
