@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Universität Osnabrück (virtUOS)
+
+/** Event tab "Programm": the program planner. One grid per plan day (rooms as columns plus the
+ *  plenary lane), dragging with pointer and keyboard, warnings (never blocking) and the list of
+ *  accepted items not scheduled yet. Every move sends the item's `version`; on `stale` the plan
+ *  is reloaded and the page says so. */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors,
+  type Active, type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent,
+  type KeyboardCoordinateGetter, type Over,
+} from "@dnd-kit/core";
+import { getPlan, placeItem } from "../../api/manage";
+import type { PlacementInput, Plan, PlanDay, PlanItem } from "../../api/types";
+import { EmptyState, ErrorNote, PageHeader, Segmented } from "../../components/ui";
+import { localized } from "../../lib/i18nFields";
+import { warningsByItem } from "../../lib/planner";
+import { useApi } from "../../lib/useApi";
+import { useEventContext } from "./EventEditor";
+import {
+  LANE_INSET_PX, applyMove, dropPlacement, keyboardMove, laneId, parseLane, samePlacement, type TrackFilter,
+} from "./program/applyMove";
+import { DragPreview, PlannerGrid, planItemTitle } from "./program/PlannerGrid";
+import { UnscheduledList, unscheduledId } from "./program/UnscheduledList";
+import { WarningsBar } from "./program/WarningsBar";
+
+const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+
+const activeItem = (active: Active | null): PlanItem | undefined =>
+  (active?.data.current as { item?: PlanItem } | undefined)?.item;
+
+/** The card's left edge decides the lane (plenary cards span all rooms, so the pointer cannot). */
+const laneAtLeftEdge: CollisionDetection = ({ collisionRect, droppableRects, droppableContainers }) => {
+  const x = collisionRect.left + LANE_INSET_PX;
+  for (const container of droppableContainers) {
+    const rect = droppableRects.get(container.id);
+    if (!rect) continue;
+    const vertical = collisionRect.top < rect.bottom && collisionRect.bottom > rect.top;
+    if (vertical && x >= rect.left && x < rect.right) return [{ id: container.id, data: { droppableContainer: container, value: 0 } }];
+  }
+  return [];
+};
+
+function dayLabel(date: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })
+    .format(new Date(`${date}T00:00:00Z`));
+}
+
+export function EventProgram() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const { event, readOnly } = useEventContext();
+  const loaded = useApi(() => getPlan(event.id), [event.id]);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  useEffect(() => { setPlan(loaded.data); }, [loaded.data]);
+  const [dayDate, setDayDate] = useState<string | null>(null);
+  const [trackFilter, setTrackFilter] = useState<TrackFilter>("all");
+  const [moveError, setMoveError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [dragging, setDragging] = useState<PlanItem | null>(null);
+  const keyboardDrag = useRef(false);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  // Task 9: read the item here and open the dialog "Schedule…" (PlaceDialog) for it.
+  const [, setPlacing] = useState<PlanItem | null>(null);
+
+  // The active day falls back to the first one (e.g. after a reload removed it).
+  const day: PlanDay | undefined = plan?.days.find((d) => d.date === dayDate) ?? plan?.days[0];
+  const step = plan?.snap_minutes ?? 15;
+  const warnings = useMemo(() => warningsByItem(plan?.warnings ?? []), [plan]);
+
+  useEffect(() => {
+    if (!focusId) return;
+    const el = document.getElementById(focusId);
+    if (el) {
+      el.focus();
+      el.scrollIntoView({ block: "nearest" });
+    }
+    setFocusId(null);
+  }, [focusId, plan, day?.date]);
+
+  // The keyboard coordinate getter is created once; it reads the current grid through this ref.
+  const grid = useRef({ day, step, rooms: plan?.rooms ?? [] });
+  grid.current = { day, step, rooms: plan?.rooms ?? [] };
+  const coordinateGetter = useCallback<KeyboardCoordinateGetter>((event, { context, currentCoordinates }) => {
+    if (!ARROWS.includes(event.code)) return undefined;
+    event.preventDefault();
+    const { day: d, step: s, rooms } = grid.current;
+    const item = activeItem(context.active);
+    if (!d || !item || !context.collisionRect) return currentCoordinates;
+    const lanes = [laneId(null), ...rooms.map((r) => laneId(r.id))].flatMap((id) => {
+      const rect = context.droppableRects.get(id);
+      return rect ? [{ id, left: rect.left, top: rect.top }] : [];
+    });
+    const move = keyboardMove({
+      key: event.code, rect: context.collisionRect, lanes, day: d, step: s,
+      duration: item.duration_minutes, isBreak: item.kind === "break",
+    });
+    return move ? { x: currentCoordinates.x + move.dx, y: currentCoordinates.y + move.dy } : currentCoordinates;
+  }, []);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter }),
+  );
+
+  /** Placement a drop over `over` would give (null outside the grid). */
+  function placementOf(active: Active, over: Over | null): PlacementInput | null {
+    const item = activeItem(active);
+    const lane = over ? parseLane(String(over.id)) : null;
+    const translated = active.rect.current.translated;
+    if (!item || !lane || !over || !translated || !day) return null;
+    return dropPlacement(item, lane, translated.top - over.rect.top, day, step);
+  }
+
+  function placeText(placement: PlacementInput): string {
+    const room = plan?.rooms.find((r) => r.id === placement.room);
+    const where = placement.plenary || !room ? t("Plenary (all rooms)") : localized(room.name_de, room.name_en, lang);
+    return t("{{where}}, {{time}}", { where, time: placement.start_time });
+  }
+
+  async function move(item: PlanItem, placement: PlacementInput, focusAfter: boolean) {
+    if (busyRef.current || samePlacement(item, placement)) return;
+    busyRef.current = true;
+    setBusy(true);
+    const result = await applyMove(event.id, item.id, placement, { placeItem, getPlan });
+    if (result.plan) setPlan(result.plan);
+    setMoveError(result.error ?? null);
+    busyRef.current = false;
+    setBusy(false);
+    if (focusAfter) setFocusId(`plan-item-${item.id}`);
+  }
+
+  function onDragStart({ active, activatorEvent }: DragStartEvent) {
+    setDragging(activeItem(active) ?? null);
+    keyboardDrag.current = activatorEvent instanceof KeyboardEvent;
+  }
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    setDragging(null);
+    const item = activeItem(active);
+    const placement = placementOf(active, over);
+    if (item && placement) void move(item, placement, keyboardDrag.current);
+  }
+
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      const item = activeItem(active);
+      return item ? t("Picked up {{title}}.", { title: planItemTitle(item, lang) }) : undefined;
+    },
+    onDragOver: ({ active, over }) => {
+      const item = activeItem(active);
+      const placement = placementOf(active, over);
+      if (!item) return undefined;
+      return placement
+        ? t("{{title}}: {{place}}.", { title: planItemTitle(item, lang), place: placeText(placement) })
+        : t("{{title}} is outside the grid.", { title: planItemTitle(item, lang) });
+    },
+    onDragEnd: ({ active, over }) => {
+      const item = activeItem(active);
+      const placement = placementOf(active, over);
+      if (!item) return undefined;
+      return placement
+        ? t("{{title}} dropped: {{place}}.", { title: planItemTitle(item, lang), place: placeText(placement) })
+        : t("{{title}} was not moved.", { title: planItemTitle(item, lang) });
+    },
+    onDragCancel: ({ active }) => {
+      const item = activeItem(active);
+      return item ? t("Moving {{title}} was cancelled.", { title: planItemTitle(item, lang) }) : undefined;
+    },
+  };
+
+  function show(item: PlanItem) {
+    if (item.date && item.start_time) {
+      setDayDate(item.date);
+      setFocusId(`plan-item-${item.id}`);
+    } else {
+      setTrackFilter("all");
+      setFocusId(unscheduledId(item.id));
+    }
+  }
+
+  const header = (
+    <PageHeader
+      title={t("Program")}
+      intro={t("Schedule accepted sessions and breaks. Drag them or move them with the keyboard; conflicts are flagged, never blocked.")}
+      // Task 9: grid select, "Add break", "New session", "Rooms & tracks".
+      // Task 10: suggestion, publish, notify speakers.
+      actions={undefined}
+    />
+  );
+
+  if (loaded.error && !plan) return <>{header}<ErrorNote error={loaded.error} /></>;
+  if (!plan) return <>{header}<p className="text-sm text-slate-500">{t("Loading…")}</p></>;
+
+  // While a move is saved, further drops are ignored (`busyRef`), so no move sends an old version.
+  const disabled = readOnly;
+  return (
+    <>
+      {header}
+      <div className="space-y-4" aria-busy={busy}>
+        <ErrorNote error={moveError} />
+        <WarningsBar warnings={plan.warnings} items={plan.items} onShow={show} />
+        <DndContext sensors={sensors} collisionDetection={laneAtLeftEdge}
+                    onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}
+                    accessibility={{
+                      announcements,
+                      screenReaderInstructions: {
+                        draggable: t("To move a scheduled item, press space or enter, change time and room with the arrow keys, then press space or enter to drop it or escape to cancel."),
+                      },
+                    }}>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <div className="min-w-0 flex-1 space-y-3">
+              {plan.days.length === 0 ? (
+                <EmptyState>{t("The event has no days yet. Add them in the overview first.")}</EmptyState>
+              ) : (
+                <>
+                  {plan.days.length > 1 && day && (
+                    <Segmented label={t("Day")} value={day.date} onChange={setDayDate}
+                               options={plan.days.map((d) => ({ value: d.date, label: dayLabel(d.date, lang) }))} />
+                  )}
+                  {plan.rooms.length === 0 && (
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      {t("There are no rooms yet; items can be planned in the plenary lane.")}
+                    </p>
+                  )}
+                  {day && (
+                    <PlannerGrid day={day} rooms={plan.rooms} tracks={plan.tracks} items={plan.items}
+                                 warnings={warnings} onOpenPlace={setPlacing} disabled={disabled}
+                                 activeId={dragging?.id ?? null} />
+                  )}
+                </>
+              )}
+            </div>
+            <aside className="w-full shrink-0 lg:w-72">
+              <UnscheduledList items={plan.items} tracks={plan.tracks} filter={trackFilter} onFilter={setTrackFilter}
+                               onOpenPlace={setPlacing} disabled={disabled || plan.days.length === 0} />
+            </aside>
+          </div>
+          <DragOverlay dropAnimation={null}>
+            {dragging ? <DragPreview item={dragging} lang={lang} /> : null}
+          </DragOverlay>
+        </DndContext>
+        {/* Task 9: <PlaceDialog item={placing} … onClose={() => setPlacing(null)} /> */}
+      </div>
+    </>
+  );
+}

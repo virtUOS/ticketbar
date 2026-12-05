@@ -45,7 +45,7 @@ export interface EventContext {
 
 export const useEventContext = () => useOutletContext<EventContext>();
 
-// t("Overview") t("Participants") t("Messages") t("Quotas & codes") t("Questions") t("Pages") t("Contributions") t("Team") t("Settings")
+// t("Overview") t("Participants") t("Messages") t("Quotas & codes") t("Questions") t("Pages") t("Contributions") t("Program") t("Team") t("Settings")
 const TABS = [
   { path: "", label: "Overview" },
   { path: "teilnehmende", label: "Participants" },
@@ -54,6 +54,7 @@ const TABS = [
   { path: "fragen", label: "Questions" },
   { path: "seiten", label: "Pages" },
   { path: "beitraege", label: "Contributions" },
+  { path: "programm", label: "Program" },
   { path: "team", label: "Team" },
   { path: "einstellungen", label: "Settings" },
 ] as const;
