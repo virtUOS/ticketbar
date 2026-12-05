@@ -20,7 +20,7 @@ import { warningsByItem } from "../../lib/planner";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
 import {
-  LANE_INSET_PX, applyMove, dropPlacement, keyboardMove, laneId, parseLane, samePlacement, type TrackFilter,
+  applyMove, dropPlacement, keyboardMove, laneId, parseLane, pickLane, samePlacement, type TrackFilter,
 } from "./program/applyMove";
 import { DragPreview, PlannerGrid, planItemTitle } from "./program/PlannerGrid";
 import { UnscheduledList, unscheduledId } from "./program/UnscheduledList";
@@ -31,16 +31,17 @@ const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const activeItem = (active: Active | null): PlanItem | undefined =>
   (active?.data.current as { item?: PlanItem } | undefined)?.item;
 
-/** The card's left edge decides the lane (plenary cards span all rooms, so the pointer cannot). */
-const laneAtLeftEdge: CollisionDetection = ({ collisionRect, droppableRects, droppableContainers }) => {
-  const x = collisionRect.left + LANE_INSET_PX;
-  for (const container of droppableContainers) {
+/** Lane under the pointer, or under the left edge for plenary cards and keyboard drags (`pickLane`). */
+const laneCollision: CollisionDetection = ({ active, collisionRect, droppableRects, droppableContainers, pointerCoordinates }) => {
+  const item = activeItem(active);
+  if (!item) return [];
+  const lanes = droppableContainers.flatMap((container) => {
     const rect = droppableRects.get(container.id);
-    if (!rect) continue;
-    const vertical = collisionRect.top < rect.bottom && collisionRect.bottom > rect.top;
-    if (vertical && x >= rect.left && x < rect.right) return [{ id: container.id, data: { droppableContainer: container, value: 0 } }];
-  }
-  return [];
+    return rect ? [{ id: String(container.id), left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }] : [];
+  });
+  const id = pickLane(lanes, item, collisionRect, pointerCoordinates);
+  const container = id === null ? undefined : droppableContainers.find((c) => String(c.id) === id);
+  return container ? [{ id: container.id, data: { droppableContainer: container, value: 0 } }] : [];
 };
 
 function dayLabel(date: string, lang: string): string {
@@ -212,7 +213,7 @@ export function EventProgram() {
       <div className="space-y-4" aria-busy={busy}>
         <ErrorNote error={moveError} />
         <WarningsBar warnings={plan.warnings} items={plan.items} onShow={show} />
-        <DndContext sensors={sensors} collisionDetection={laneAtLeftEdge}
+        <DndContext sensors={sensors} collisionDetection={laneCollision}
                     onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}
                     accessibility={{
                       announcements,

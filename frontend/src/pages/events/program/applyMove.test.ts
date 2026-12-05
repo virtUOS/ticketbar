@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/client";
 import type { Plan, PlanDay, PlanItem } from "../../../api/types";
 import {
-  applyMove, clampStart, displayRange, dropPlacement, keyboardMove, laneId, parseLane, samePlacement,
+  applyMove, clampStart, displayRange, dropPlacement, keyboardMove, laneId, parseLane, pickLane, samePlacement,
   sortByStart, unscheduledItems,
 } from "./applyMove";
 
@@ -186,5 +186,47 @@ describe("lists", () => {
     expect(unscheduledItems(items, "all").map((i) => i.id)).toEqual([1, 2, 4]);
     expect(unscheduledItems(items, 4).map((i) => i.id)).toEqual([1]);
     expect(unscheduledItems(items, "none").map((i) => i.id)).toEqual([4]);
+  });
+});
+
+describe("pickLane", () => {
+  // Plenary lane 112 px, rooms 160 px wide; all lanes span y 50..1010.
+  const lanes = [
+    { id: laneId(null), left: 100, right: 212, top: 50, bottom: 1010 },
+    { id: laneId(1), left: 212, right: 372, top: 50, bottom: 1010 },
+    { id: laneId(2), left: 372, right: 532, top: 50, bottom: 1010 },
+  ];
+  const placedPlenary = item({ date: DAY.date, start_time: "10:00", plenary: true });
+  const placedInRoom = item({ date: DAY.date, start_time: "10:00", room: 1 });
+  const unplaced = item();
+
+  it("uses the left edge for a placed plenary card, wherever the pointer is", () => {
+    // The card spans all lanes; the pointer is over room 2.
+    const rect = { left: 104, right: 528, top: 170, bottom: 230 };
+    expect(pickLane(lanes, placedPlenary, rect, { x: 450, y: 200 })).toBe(laneId(null));
+  });
+
+  it("uses the pointer for a room card, even if its left edge is still in the old room", () => {
+    // Card 152 px wide moved 100 px right: left edge 316 is still in room 1, pointer in room 2.
+    const rect = { left: 316, right: 468, top: 170, bottom: 230 };
+    expect(pickLane(lanes, placedInRoom, rect, { x: 400, y: 200 })).toBe(laneId(2));
+  });
+
+  it("uses the pointer for a wide list entry (the entry's left edge would be lanes further left)", () => {
+    // 288 px wide entry: left edge over the plenary lane, pointer aims at room 1.
+    const rect = { left: 150, right: 438, top: 300, bottom: 360 };
+    expect(pickLane(lanes, unplaced, rect, { x: 300, y: 330 })).toBe(laneId(1));
+    // A break from the list too (it becomes plenary later, in dropPlacement).
+    expect(pickLane(lanes, item({ kind: "break", plenary: true }), rect, { x: 450, y: 330 })).toBe(laneId(2));
+  });
+
+  it("uses the left edge without a pointer (keyboard drags)", () => {
+    const rect = { left: 376, right: 528, top: 170, bottom: 230 };
+    expect(pickLane(lanes, placedInRoom, rect, null)).toBe(laneId(2));
+  });
+
+  it("finds no lane outside the grid", () => {
+    expect(pickLane(lanes, unplaced, { left: 600, right: 888, top: 300, bottom: 360 }, { x: 700, y: 330 })).toBeNull();
+    expect(pickLane(lanes, unplaced, { left: 212, right: 372, top: 1100, bottom: 1160 }, { x: 300, y: 1130 })).toBeNull();
   });
 });

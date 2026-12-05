@@ -98,7 +98,7 @@ export const samePlacement = (item: PlanItem, placement: PlacementInput): boolea
   item.plenary === placement.plenary &&
   (item.plenary || item.room === placement.room);
 
-/** How far inside a card its lane is read (the card's left edge decides the lane). */
+/** How far inside a card its left edge is read (plenary cards and keyboard drags, see `pickLane`). */
 export const LANE_INSET_PX = 8;
 
 export interface LaneRect {
@@ -114,6 +114,33 @@ export function laneIndexAt(lanes: LaneRect[], x: number): number {
     if (lane.left <= x) found = i;
   });
   return found;
+}
+
+export interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Lane a drag is over. A placed plenary card spans all rooms, so its left edge decides; so does a
+ *  keyboard drag (no pointer; `keyboardMove` puts the card's left edge into the target lane).
+ *  Everything else (room cards, list entries) lands in the lane under the pointer. */
+export function pickLane(
+  lanes: (Box & { id: string })[],
+  item: PlanItem,
+  rect: Box,
+  pointer: { x: number; y: number } | null,
+): string | null {
+  const byEdge = pointer === null || (isPlaced(item) && item.plenary);
+  for (const lane of lanes) {
+    const vertical = byEdge
+      ? rect.top < lane.bottom && rect.bottom > lane.top
+      : pointer.y >= lane.top && pointer.y < lane.bottom;
+    const x = byEdge ? rect.left + LANE_INSET_PX : pointer.x;
+    if (vertical && x >= lane.left && x < lane.right) return lane.id;
+  }
+  return null;
 }
 
 /** Keyboard step of a dragged card in pixels. `lanes` are the plenary lane followed by the rooms
