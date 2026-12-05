@@ -139,6 +139,7 @@ def _venue_fields(event):
 def public_event(event, now=None):
     """Event data for the public registration page."""
     from program.public import public_pages  # local: program.public imports the api
+    from program.visibility import has_public_program
 
     now = now or timezone.now()
     states = _public_quota_states(event, now)
@@ -176,6 +177,7 @@ def public_event(event, now=None):
         ],
         "quotas": quotas,
         "pages": public_pages(event),
+        "program": has_public_program(event),
     }
 
 

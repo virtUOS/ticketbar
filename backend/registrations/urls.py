@@ -11,11 +11,13 @@ from program.public import (
     RegistrationPageView,
     SubmitContributionView,
 )
+from program.public_program import PublicProgramView
 from registrations import api
 
 urlpatterns = [
     path("organizers/<slug:slug>/events/", api.OrganizerEventsView.as_view()),
     path("events/<slug:slug>/", api.PublicEventView.as_view()),
+    path("events/<slug:slug>/program/", PublicProgramView.as_view()),
     path("events/<slug:slug>/pages/<slug:page>/", PublicPageView.as_view()),
     path("events/<slug:slug>/registrations/", api.RegisterView.as_view()),
     path("codes/<str:code>/", api.CodeView.as_view()),
