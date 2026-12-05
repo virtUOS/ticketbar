@@ -821,6 +821,10 @@ msgstr "Beitrag eingegangen: %(title)s"
 msgid "Contribution accepted: %(title)s"
 msgstr "Beitrag angenommen: %(title)s"
 
+#: registrations/models.py
+msgid "Contribution scheduled"
+msgstr "Beitrag eingeplant"
+
 #: mailing/notify.py
 msgid "Contribution not accepted: %(title)s"
 msgstr "Beitrag nicht angenommen: %(title)s"
@@ -906,3 +910,35 @@ msgstr "Abgelehnt"
 msgctxt "export value"
 msgid "Withdrawn"
 msgstr "Zurückgezogen"
+
+msgctxt "export column"
+msgid "Day"
+msgstr "Tag"
+
+msgctxt "export column"
+msgid "Start"
+msgstr "Beginn"
+
+msgctxt "export column"
+msgid "Room"
+msgstr "Raum"
+
+msgctxt "export value"
+msgid "Plenary"
+msgstr "Plenum"
+
+#: mailing/notify.py
+msgid "Contribution scheduled: %(title)s"
+msgstr "Beitrag eingeplant: %(title)s"
+
+#: mailing/notify.py
+msgid "for all participants"
+msgstr "für alle Teilnehmenden"
+
+#: mailing/compose.py
+msgid "your contribution \"%(title)s\" is scheduled for %(when)s, %(room)s."
+msgstr "Ihr Beitrag „%(title)s“ ist für %(when)s eingeplant, %(room)s."
+
+#: mailing/compose.py
+msgid "your contribution \"%(title)s\" is scheduled for %(when)s."
+msgstr "Ihr Beitrag „%(title)s“ ist für %(when)s eingeplant."

@@ -24,6 +24,7 @@ from manage.views.base import ManageAPIView
 from manage.views.registrations import _export_language
 from program import services
 from program.models import Item, Track
+from program.placement import change_snapshot, mark_changed
 from registrations.services import RegistrationError, lock_event
 
 
@@ -153,6 +154,7 @@ class ItemListView(ManageAPIView):
                 status=Item.Status.ACCEPTED,
                 **serializer.validated_data,
             )
+            item.plenary = item.kind == Item.Kind.BREAK
             item.save()
             services.replace_contributors(item, request.data.get("contributors"))
         return Response(item_entry(_item(event, item.pk)), status=http.HTTP_201_CREATED)
@@ -174,16 +176,21 @@ class ItemDetailView(ManageAPIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         with transaction.atomic():
-            lock_event(event.pk)
+            locked = lock_event(event.pk)
             item = Item.objects.select_for_update().get(pk=iid, event=event)
             if "kind" in data and data["kind"] != item.kind:
                 return invalid({"kind": ["invalid"]})
+            before = change_snapshot(item)
             fields = [name for name in data if name != "kind"]
             for name in fields:
                 setattr(item, name, data[name])
             if not (item.title_de or item.title_en):
                 return invalid({"title_de": ["required"]})
-            item.save(update_fields=[*fields, "updated_at"])
+            item.version += 1
+            mark_changed(
+                item, before, published=locked.program_published, now=timezone.now()
+            )
+            item.save(update_fields=[*fields, "version", "changed_at", "updated_at"])
             if "contributors" in request.data:
                 services.replace_contributors(item, request.data["contributors"])
         return _entry(event, iid)
@@ -218,10 +225,23 @@ class ItemNotifyView(ManageAPIView):
         return Response({"sent": sent})
 
 
+def _placement_cells(item, lang, plenary):
+    """Day, start and room (in ``lang``) of a placed item, else empty."""
+    if not item.is_placed:
+        return ["", "", ""]
+    if item.plenary:
+        where = plenary
+    else:
+        other = "en" if lang == "de" else "de"
+        where = getattr(item.room, f"name_{lang}", "") or getattr(item.room, f"name_{other}", "")
+    return [item.date.isoformat(), item.start_time.strftime("%H:%M"), where]
+
+
 class ItemExportView(ManageAPIView):
     def get(self, request, pk):
         event = get_managed_event(request.user, pk)
-        with translation.override(_export_language(request)):
+        lang = _export_language(request)
+        with translation.override(lang):
             header = [
                 pgettext("export column", "ID"),
                 pgettext("export column", "Type"),
@@ -229,6 +249,9 @@ class ItemExportView(ManageAPIView):
                 pgettext("export column", "Title"),
                 pgettext("export column", "Track"),
                 pgettext("export column", "Duration (min)"),
+                pgettext("export column", "Day"),
+                pgettext("export column", "Start"),
+                pgettext("export column", "Room"),
                 pgettext("export column", "Contributors"),
                 pgettext("export column", "Submitted by"),
                 pgettext("export column", "Email"),
@@ -242,8 +265,9 @@ class ItemExportView(ManageAPIView):
                 "rejected": pgettext("export value", "Rejected"),
                 "withdrawn": pgettext("export value", "Withdrawn"),
             }
+            plenary = pgettext("export value", "Plenary")
         rows = []
-        for item in _items(event).select_related("track"):
+        for item in _items(event).select_related("track", "room"):
             reg = item.submitted_by
             people = "; ".join(
                 f"{c.name} ({c.affiliation})" if c.affiliation else c.name
@@ -257,6 +281,7 @@ class ItemExportView(ManageAPIView):
                     item.title_de or item.title_en,
                     (item.track.name_de or item.track.name_en) if item.track else "",
                     item.duration_minutes,
+                    *_placement_cells(item, lang, plenary),
                     people,
                     reg.name if reg else "",
                     reg.email if reg else "",

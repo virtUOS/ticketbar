@@ -3,7 +3,7 @@
 
 from modeltranslation.translator import TranslationOptions, register
 
-from program.models import Item, Page, Track
+from program.models import Item, Page, Room, Track
 
 
 @register(Page)
@@ -19,3 +19,8 @@ class TrackTranslationOptions(TranslationOptions):
 @register(Item)
 class ItemTranslationOptions(TranslationOptions):
     fields = ("title", "abstract")
+
+
+@register(Room)
+class RoomTranslationOptions(TranslationOptions):
+    fields = ("name",)

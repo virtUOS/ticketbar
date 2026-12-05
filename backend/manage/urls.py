@@ -32,6 +32,17 @@ from manage.views.organizers import (
     OrganizerListView,
 )
 from manage.views.pages import PageDetailView, PageListView, PageOrderView
+from manage.views.planning import (
+    ApplyView,
+    ItemPlacementView,
+    NotifyScheduleView,
+    ProgramView,
+    PublishView,
+    RoomDetailView,
+    RoomListView,
+    RoomOrderView,
+    SuggestionView,
+)
 from manage.views.program import (
     ItemDecideView,
     ItemDetailView,
@@ -106,6 +117,15 @@ urlpatterns = [
     path("events/<int:pk>/items/export.csv", ItemExportView.as_view()),
     path("events/<int:pk>/items/<int:iid>/", ItemDetailView.as_view()),
     path("events/<int:pk>/items/<int:iid>/decide/", ItemDecideView.as_view()),
+    path("events/<int:pk>/items/<int:iid>/placement/", ItemPlacementView.as_view()),
+    path("events/<int:pk>/program/", ProgramView.as_view()),
+    path("events/<int:pk>/program/suggestion/", SuggestionView.as_view()),
+    path("events/<int:pk>/program/apply/", ApplyView.as_view()),
+    path("events/<int:pk>/program/publish/", PublishView.as_view()),
+    path("events/<int:pk>/program/notify-schedule/", NotifyScheduleView.as_view()),
+    path("events/<int:pk>/rooms/", RoomListView.as_view()),
+    path("events/<int:pk>/rooms/order/", RoomOrderView.as_view()),
+    path("events/<int:pk>/rooms/<int:rid>/", RoomDetailView.as_view()),
     path("events/<int:pk>/codes/", CodeListView.as_view()),
     path("events/<int:pk>/codes/send/", CodeSendView.as_view()),
     path("events/<int:pk>/codes/<int:cid>/", CodeDetailView.as_view()),

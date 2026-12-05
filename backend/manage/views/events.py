@@ -31,6 +31,7 @@ from manage.serializers.events import (
     QuotaSerializer,
 )
 from manage.views.base import ManageAPIView
+from program.planning import placed_by_date
 from registrations import services
 from registrations.inquiries import answered_count
 from registrations.models import Registration
@@ -46,7 +47,7 @@ def _event_response(event, status=http.HTTP_200_OK):
         .prefetch_related(QUOTAS_IN_ORDER, DAYS_IN_ORDER)
         .get(pk=event.pk)
     )
-    context = {"usage": quota_usage([event.pk])}
+    context = {"usage": quota_usage([event.pk]), "placed": placed_by_date([event.pk])}
     return Response(EventSerializer(event, context=context).data, status=status)
 
 
@@ -74,7 +75,8 @@ class EventListView(ManageAPIView):
             .prefetch_related(QUOTAS_IN_ORDER, DAYS_IN_ORDER)
             .order_by("starts_at", "pk")
         )
-        context = {"usage": quota_usage(e.pk for e in events)}
+        ids = [e.pk for e in events]
+        context = {"usage": quota_usage(ids), "placed": placed_by_date(ids)}
         return Response(EventSerializer(events, many=True, context=context).data)
 
     def post(self, request):

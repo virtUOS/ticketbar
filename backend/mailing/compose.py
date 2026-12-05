@@ -443,6 +443,21 @@ def _contribution_rejected(c):
     )
 
 
+def _contribution_scheduled(c):
+    room = c.get("contribution_room") or ""
+    when = c["contribution_when"]
+    if room:
+        intro = _(
+            'your contribution "%(title)s" is scheduled for %(when)s, %(room)s.'
+        ) % {"title": c["contribution_title"], "when": when, "room": room}
+    else:
+        intro = _('your contribution "%(title)s" is scheduled for %(when)s.') % {
+            "title": c["contribution_title"],
+            "when": when,
+        }
+    return _mail(c, intro, my_registration_section(c, short=True), with_ticket=False)
+
+
 _BUILDERS = {
     "verify": _verify,
     "confirmed": _confirmed,
@@ -461,6 +476,7 @@ _BUILDERS = {
     "contribution_submitted": _contribution_submitted,
     "contribution_accepted": _contribution_accepted,
     "contribution_rejected": _contribution_rejected,
+    "contribution_scheduled": _contribution_scheduled,
 }
 
 #: Templates ``participant_mail`` composes: all participant mails.

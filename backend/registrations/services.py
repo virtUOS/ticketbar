@@ -19,7 +19,7 @@ from django.utils.text import slugify
 from events import codes, schedule
 from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from mailing import notify
-from program.models import Page, Track
+from program.models import Page, Room, Track
 from registrations import attendance
 from registrations.engine.allocation import (
     QuotaState,
@@ -965,6 +965,7 @@ EVENT_COPY_FIELDS = (
     "submission_durations",
     "submission_limit",
     *_translated("submission_hint"),
+    "program_snap_minutes",
 )
 QUOTA_COPY_FIELDS = (
     "name", "position", "seats", "access", "opens_at", "closes_at",
@@ -975,6 +976,7 @@ QUESTION_COPY_FIELDS = (
     "in_form", "allow_other",
 )
 TRACK_COPY_FIELDS = (*_translated("name"), "color", "position")
+ROOM_COPY_FIELDS = (*_translated("name"), "position")
 PAGE_COPY_FIELDS = (*_translated("title", "body"), "slug", "position", "visibility")
 
 
@@ -1237,6 +1239,10 @@ def copy_event(event, *, actor):
         Track.objects.bulk_create(
             Track(event=copy, **{n: getattr(t, n) for n in TRACK_COPY_FIELDS})
             for t in event.tracks.order_by("position", "id")
+        )
+        Room.objects.bulk_create(
+            Room(event=copy, **{n: getattr(r, n) for n in ROOM_COPY_FIELDS})
+            for r in event.rooms.order_by("position", "id")
         )
         members = set(event.team.values_list("user_id", flat=True)) | {actor.pk}
         TeamMember.objects.bulk_create(

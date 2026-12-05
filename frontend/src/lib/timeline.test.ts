@@ -105,6 +105,7 @@ describe("describeTimeline", () => {
       ["contribution_submitted", "Beitrag eingereicht", "Contribution submitted"],
       ["contribution_accepted", "Beitrag angenommen (mitgeteilt)", "Contribution accepted (communicated)"],
       ["contribution_rejected", "Beitrag nicht angenommen (mitgeteilt)", "Contribution not accepted (communicated)"],
+      ["contribution_scheduled", "Beitrag eingeplant", "Contribution scheduled"],
     ]) {
       expect(describeTimeline(entry(kind, { item: 4, title: "Mein Vortrag", note: "x" }), tDe))
         .toEqual({ title: de_, details: ["Mein Vortrag"], note: null });

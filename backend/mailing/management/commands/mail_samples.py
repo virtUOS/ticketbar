@@ -105,6 +105,8 @@ def _participant_context(days):
             "Vielen Dank für den spannenden Vorschlag.\n"
             "Details: https://example.org/programm"
         ),
+        "contribution_when": "6. Oktober 2027, 09:30\u201310:15",
+        "contribution_room": "Saal A",
         "has_messages": True,
         "has_participant_pages": True,
         "message_body": (
@@ -177,11 +179,12 @@ PARTICIPANT_ORDER = [
     "contribution_submitted",
     "contribution_accepted",
     "contribution_rejected",
+    "contribution_scheduled",
 ]
 
 
 def _samples():
-    """(subject, mail, attachments): 17 participant mails, 3 invitations, multi-day confirmed."""
+    """(subject, mail, attachments): 18 participant mails, 3 invitations, multi-day confirmed."""
     day = _days(1)
     base = _participant_context(day)
     samples = []

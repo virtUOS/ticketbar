@@ -84,7 +84,7 @@ def purge_event(event, *, now):
         # goes with its contributors. Notes and links to people are cleared.
         items = Item.objects.filter(event=event)
         items.exclude(status=Item.Status.ACCEPTED).delete()
-        items.update(internal_note="", submitted_by=None)
+        items.update(internal_note="", submitted_by=None, notified_placement=None)
         Contributor.objects.filter(item__event=event).update(registration=None)
         # Cascades to timeline entries and sent mails.
         Registration.objects.filter(event=event).delete()

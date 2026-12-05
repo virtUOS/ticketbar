@@ -27,6 +27,7 @@ CONFLICT_CODES = frozenset(
     | {"invalid_transition", "not_publishable", "seats_below_held", "quota_in_use"}
     | {"confirmation_required", "not_waitlisted", "event_started", "no_seat"}
     | {"not_confirmable", "decision_notified"}
+    | {"stale", "not_accepted"}
 )
 NON_FIELD_KEY = api_settings.NON_FIELD_ERRORS_KEY
 

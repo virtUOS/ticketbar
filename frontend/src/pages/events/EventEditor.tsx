@@ -12,6 +12,7 @@ import { RichTextEditor } from "@basicbar/ui/rich-text-editor";
 import { ApiError } from "../../api/client";
 import { getEvent, listVenues, patchEvent } from "../../api/manage";
 import type { Event, Venue, Whoami } from "../../api/types";
+import { useConfirm } from "../../components/ConfirmProvider";
 import { DaysEditor } from "../../components/DaysEditor";
 import { LifecycleActions } from "../../components/LifecycleActions";
 import { NoPermission } from "../../components/RequireRole";
@@ -23,6 +24,7 @@ import { formatDateRange } from "../../lib/format";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { localized } from "../../lib/i18nFields";
+import { confirmRemovedDays } from "../../lib/programDays";
 import { daysParams, sameDays, validateDays } from "../../lib/schedule";
 import { useApi } from "../../lib/useApi";
 import { EmbedCode } from "./EmbedCode";
@@ -45,7 +47,7 @@ export interface EventContext {
 
 export const useEventContext = () => useOutletContext<EventContext>();
 
-// t("Overview") t("Participants") t("Messages") t("Quotas & codes") t("Questions") t("Pages") t("Contributions") t("Team") t("Settings")
+// t("Overview") t("Participants") t("Messages") t("Quotas & codes") t("Questions") t("Pages") t("Contributions") t("Program") t("Team") t("Settings")
 const TABS = [
   { path: "", label: "Overview" },
   { path: "teilnehmende", label: "Participants" },
@@ -54,6 +56,7 @@ const TABS = [
   { path: "fragen", label: "Questions" },
   { path: "seiten", label: "Pages" },
   { path: "beitraege", label: "Contributions" },
+  { path: "programm", label: "Program" },
   { path: "team", label: "Team" },
   { path: "einstellungen", label: "Settings" },
 ] as const;
@@ -174,6 +177,7 @@ function venueName(v: Venue, lang: string) {
 export function EventOverview() {
   const { t, i18n } = useTranslation();
   const { event, setEvent, readOnly } = useEventContext();
+  const confirm = useConfirm();
   const [initial, setInitial] = useState(() => overviewForm(event));
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<unknown>(null);
@@ -209,6 +213,18 @@ export function EventOverview() {
     if (!dirty) return;
     setSaving(true);
     try {
+      // Removing (or moving) a day loses the placements on it: ask first, with fresh numbers.
+      const go = !patch.days || await confirmRemovedDays(
+        form.days,
+        async () => (await getEvent(event.id)).placed_by_date,
+        (count) => confirm({
+          title: t("Remove days from the program?"),
+          body: t("{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".", { count }),
+          confirmLabel: t("Save"),
+          destructive: true,
+        }),
+      );
+      if (!go) return;
       const updated = await patchEvent(event.id, patch);
       setEvent(updated);
       // Re-baseline from the server (it sanitises the description).

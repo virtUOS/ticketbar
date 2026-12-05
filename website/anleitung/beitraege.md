@@ -9,6 +9,8 @@ Für Tagungen und Konferenzen können angemeldete Personen Beiträge einreichen,
 zum Beispiel Vorträge oder Workshops. Das Team sammelt sie im Reiter
 **Beiträge** des Veranstaltungseditors, entscheidet und teilt die
 Entscheidungen gesammelt mit. Öffentlich erscheint dabei zunächst nichts.
+Angenommene Beiträge legen Sie anschließend im Reiter **Programm** auf Tage,
+Räume und Uhrzeiten, siehe [Programm planen](programm.md).
 
 ## Einstellungen
 

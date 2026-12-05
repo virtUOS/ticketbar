@@ -39,7 +39,7 @@ const STATUS_TONE: Record<ItemStatus, "neutral" | "brand" | "ok" | "warn" | "dan
 const STATUSES: ItemStatus[] = ["submitted", "accepted", "rejected", "withdrawn"];
 
 // t("Red") t("Blue") t("Green") t("Amber") t("Violet") t("Teal") t("Grey") t("Pink")
-const COLOR_NAMES: Record<TrackColor, string> = {
+export const COLOR_NAMES: Record<TrackColor, string> = {
   red: "Red", blue: "Blue", green: "Green", amber: "Amber", violet: "Violet", teal: "Teal", slate: "Grey", pink: "Pink",
 };
 
@@ -52,7 +52,7 @@ function StatusBadge({ status }: { status: ItemStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{t(statusLabelKey(status))}</Badge>;
 }
 
-function TrackDot({ color }: { color: string }) {
+export function TrackDot({ color }: { color: string }) {
   return <span aria-hidden className={`inline-block h-3 w-3 shrink-0 rounded-full ${TRACK_SWATCH[color as TrackColor] ?? "bg-slate-400"}`} />;
 }
 
@@ -379,7 +379,7 @@ function ItemDialog({ eventId, item, tracks, readOnly, onClose, onChanged, onSav
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("Duration (minutes)")} error={fieldError(fields, "duration_minutes", t)}>
-              <TextInput type="number" min={1} max={600} value={form.duration_minutes}
+              <TextInput type="number" min={1} max={600} value={form.duration_minutes} aria-label={t("Duration (minutes)")}
                          onChange={(e) => set({ duration_minutes: e.target.value })} />
             </Field>
             <Field label={t("Track")} error={fieldError(fields, "track", t)}>

@@ -16,7 +16,7 @@ S = Registration.Status
 
 
 @override_settings(TICKETBAR_PUBLIC_BASE_URL=BASE)
-class ContributionMailTests(TestCase):
+class ContributionMailBase(TestCase):
     def setUp(self):
         self.event = make_event(require_email_verification=False)
         self.registration = Registration.objects.create(
@@ -39,6 +39,8 @@ class ContributionMailTests(TestCase):
         entry = self.entry(kind, **kw)
         return notify.on_timeline_id(entry.id)
 
+
+class ContributionMailTests(ContributionMailBase):
     def test_each_kind_names_title_and_links_to_registration(self):
         for kind in (
             Kind.CONTRIBUTION_SUBMITTED,
@@ -135,3 +137,56 @@ class ContributionMailTests(TestCase):
         notify.on_timeline_id(entry.id)
         notify.on_timeline_id(entry.id)
         self.assertEqual(len(mail.outbox), 1)
+
+
+@override_settings(TICKETBAR_PUBLIC_BASE_URL=BASE)
+class ScheduledMailTests(ContributionMailBase):
+    DATA = {"date": "2027-10-06", "start": "09:30", "end": "10:15", "room": "Saal A",
+            "plenary": False}
+
+    def sched(self, **kw):
+        return self.send(Kind.CONTRIBUTION_SCHEDULED, **{**self.DATA, **kw})
+
+    def test_scheduled_mail_text_de_and_en(self):
+        self.sched(title="Talk")
+        m = mail.outbox[0]
+        self.assertEqual(m.subject, f"Beitrag eingeplant: {self.event.title}")
+        self.assertIn(
+            "Ihr Beitrag „Talk“ ist für 6. Oktober 2027, 09:30–10:15 eingeplant, Saal A.",
+            m.body,
+        )
+        self.assertIn(manage_url(self.registration), m.body)
+        assert_url_parity(self, m.body, html_of(m))
+        mail.outbox.clear()
+        self.registration.language = "en"
+        self.registration.save()
+        self.sched(title="Talk", room="Hall A")
+        m = mail.outbox[0]
+        self.assertEqual(m.subject, f"Contribution scheduled: {self.event.title}")
+        self.assertIn(
+            'your contribution "Talk" is scheduled for Oct. 6, 2027, 09:30–10:15, Hall A.',
+            m.body,
+        )
+
+    def test_plenary_names_all_participants(self):
+        self.sched(room="", plenary=True)
+        self.assertIn("für alle Teilnehmenden", mail.outbox[0].body)
+        mail.outbox.clear()
+        self.registration.language = "en"
+        self.registration.save()
+        self.sched(room="", plenary=True)
+        self.assertIn("for all participants", mail.outbox[0].body)
+
+    def test_no_mail_for_cancelled_registration(self):
+        for status in (S.CANCELLED, S.REJECTED):
+            self.registration.status = status
+            self.registration.save()
+            self.assertIsNone(self.sched())
+        self.assertEqual(mail.outbox, [])
+
+
+    def test_empty_room_leaves_out_room_part(self):
+        self.sched(title="Talk", room="")
+        body = mail.outbox[0].body
+        self.assertIn("6. Oktober 2027, 09:30–10:15 eingeplant.", body)
+        self.assertNotIn(", .", body)

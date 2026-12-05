@@ -9,7 +9,7 @@ committed state and nothing is sent for rolled-back transactions. Each entry
 sends at most one mail (key ``tl:<entry id>``).
 """
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.db.models import CharField, Exists, OuterRef, Value
 from django.db.models.functions import Cast, Concat
@@ -63,11 +63,13 @@ ATTENDANCE_RELEASED = "attendance_released"
 CONTRIBUTION_SUBMITTED = "contribution_submitted"
 CONTRIBUTION_ACCEPTED = "contribution_accepted"
 CONTRIBUTION_REJECTED = "contribution_rejected"
+CONTRIBUTION_SCHEDULED = "contribution_scheduled"
 # Mail per contribution timeline kind.
 CONTRIBUTION_TEMPLATES = {
     Kind.CONTRIBUTION_SUBMITTED: CONTRIBUTION_SUBMITTED,
     Kind.CONTRIBUTION_ACCEPTED: CONTRIBUTION_ACCEPTED,
     Kind.CONTRIBUTION_REJECTED: CONTRIBUTION_REJECTED,
+    Kind.CONTRIBUTION_SCHEDULED: CONTRIBUTION_SCHEDULED,
 }
 # Templates that point to the team's notes (my_registration_section).
 HINT_TEMPLATES = (CONFIRMED, PENDING, WAITLISTED)
@@ -124,6 +126,7 @@ def _subject(template, title):
         CONTRIBUTION_SUBMITTED: _("Contribution received: %(title)s"),
         CONTRIBUTION_ACCEPTED: _("Contribution accepted: %(title)s"),
         CONTRIBUTION_REJECTED: _("Contribution not accepted: %(title)s"),
+        CONTRIBUTION_SCHEDULED: _("Contribution scheduled: %(title)s"),
     }
     return subjects[template] % {"title": title}
 
@@ -265,6 +268,15 @@ def choose_template(entry):
     return None  # expired, note, attendance confirmed
 
 
+def _scheduled_when(data):
+    """"6. Oktober 2027, 09:30–10:15" in the active language."""
+    day = date.fromisoformat(str(data["date"]))
+    return (
+        f"{formats.date_format(day, 'DATE_FORMAT')}, "
+        f"{data['start']}\u2013{data['end']}"
+    )
+
+
 def _change_labels(entry):
     labels = {"time": _("time"), "place": _("place")}
     return [labels[c] for c in entry.data.get("changes", []) if c in labels]
@@ -382,6 +394,13 @@ def on_timeline(entry):
         if template in CONTRIBUTION_TEMPLATES.values():
             context["contribution_title"] = str(entry.data.get("title", ""))
             context["contribution_note"] = str(entry.data.get("note", "") or "")
+        if template == CONTRIBUTION_SCHEDULED:
+            context["contribution_when"] = _scheduled_when(entry.data)
+            context["contribution_room"] = (
+                _("for all participants")
+                if entry.data.get("plenary")
+                else str(entry.data.get("room", "") or "")
+            )
         if message_texts is not None:
             context["message_body"] = message_texts[1]
         body, html = render_both(participant_mail(template, context))
