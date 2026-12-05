@@ -162,7 +162,11 @@ Eingaben.
 
 **Files:**
 - Create:
-  - `backend/program/public_program.py`
+  - `backend/program/visibility.py`: `visible_items`, `is_publicly_visible`,
+    `has_public_program`. Importiert nur Modelle, damit `public.py` und
+    `public_program.py` es ohne Importkreis nutzen.
+  - `backend/program/public_program.py`: `public_program_payload` und
+    `PublicProgramView` (importiert `public_pages` aus `public.py`).
   - `backend/program/test_public_program.py`
 - Modify:
   - `backend/registrations/urls.py`: Route
@@ -175,7 +179,7 @@ Eingaben.
     - `RegistrationPageView` reicht `False` durch.
 
 **Interfaces:**
-- Produces (in `program/public_program.py`):
+- Produces (in `program/visibility.py`):
   - `visible_items(event) -> QuerySet[Item]`:
     - Bedingungen:
       - angenommen;
@@ -190,6 +194,7 @@ Eingaben.
     ihr Filter-Gegenstück; ein Test prüft, dass beide übereinstimmen.
   - `has_public_program(event) -> bool`: `event.program_published` und
     `visible_items(event).exists()`.
+- Produces (in `program/public_program.py`):
   - `public_program_payload(event, lang, now) -> dict` in genau dieser Form:
 
     ```json
@@ -302,7 +307,7 @@ Eingaben.
 - Test: `backend/program/test_public_contributions.py`
 
 **Interfaces:**
-- Consumes: `is_publicly_visible(item)` aus Task 1 (nicht neu formulieren).
+- Consumes: `is_publicly_visible(item)` aus `program/visibility.py` (Task 1 (nicht neu formulieren).
 - Produces:
   - Jeder Beitrag in `submissions.items` trägt
     `placement: {"date": "YYYY-MM-DD", "start": "HH:MM", "end": "HH:MM",
@@ -351,7 +356,9 @@ Eingaben.
 - Consumes: Nutzlasten aus Task 1 und Task 2.
 - Produces:
   - `laneColumns<T extends { id: number; start_time: string | null; duration_minutes: number }>(items: T[], range?: (item: T) => [number, number]): Map<number, LaneSlot>`.
-    Nur die Typen ändern sich, das Verhalten nicht.
+    Nur die Typen ändern sich, das Verhalten nicht. `program.ts` bildet
+    `ProgramItem` vorher auf `{ id, start_time: start, duration_minutes: toMinutes(end) - toMinutes(start) }`
+    ab.
   - In `program.ts`:
     - Typen `ProgramDay`, `ProgramRoom`, `ProgramTrack`, `ProgramItem` und
       `ProgramData`, genau nach der Form aus Task 1.
@@ -363,21 +370,34 @@ Eingaben.
     - `dayRange(day: ProgramDay, items: ProgramItem[]): { start: number; end: number }`.
       Minimum und Maximum aus Tageszeiten und Punkten, auf volle halbe Stunden
       nach außen gerundet.
-    - `dayGrid(items: ProgramItem[], rooms: ProgramRoom[]): GridCell[]` mit
-      `GridCell = { item: ProgramItem; column: number; span: number; lane: number; lanes: number }`:
-      - `column` ist der 0-basierte Index des Raums in `rooms`; ein Plenum hat
-        `column: 0, span: rooms.length`.
-      - `lane`/`lanes` teilen eine Spalte bei Überlappung. Die Werte stammen aus
-        `laneColumns` und werden je Raum berechnet.
-      - Plenumspunkte, die mit Raumpunkten überlappen, kommen in die
-        Überlappungsgruppe jedes betroffenen Raums: Für die Lanes gehören sie zu
-        jedem Raum.
-      - Räume ohne Punkt an diesem Tag fallen weg. `rooms` ist dafür vorher
-        gefiltert, siehe `roomsOfDay`.
+    - `dayGrid(items: ProgramItem[], rooms: ProgramRoom[], range: { start: number; end: number }): DayGrid`
+      mit `DayGrid = { columns: { room: ProgramRoom | null; span: number }[]; cells: GridCell[] }`
+      und `GridCell = { items: ProgramItem[]; rowStart: number; rowEnd: number; colStart: number; colSpan: number }`
+      (Gitterlinien 1-basiert, ohne die Zeitspalte; die Seite addiert sie):
+      - **Zeilen:** eine je 5 Minuten ab `range.start`;
+        `rowStart = floor((start - range.start) / 5) + 1`,
+        `rowEnd = ceil((end - range.start) / 5) + 1`, mindestens `rowStart + 1`.
+      - **Spalten je Raum:** Überlappungsgruppen eines Raums kommen aus
+        `laneColumns`. Der Raum bekommt `span = kgV` der Lane-Zahlen seiner Gruppen
+        (ohne Überlappung 1). Ein Punkt in Lane `l` von `n` hat
+        `colSpan = span / n` und `colStart = Raumbeginn + l * span / n`.
+      - **Plenum ohne Überlappung:** eine Zelle über alle Spalten.
+      - **Gemischte Gruppe:** Überlappt ein Plenumspunkt mit Raumpunkten (oder mit
+        einem anderen Plenumspunkt), wird die ganze zusammenhängende Gruppe zu
+        *einer* Zelle über alle Spalten, von ihrem frühesten Beginn bis zum spätesten
+        Ende. `items` enthält dann alle Punkte der Gruppe nach Beginn; die Seite
+        stellt sie in der Zelle nebeneinander dar, mit Raumetikett.
+      - Ohne Raum (`rooms` leer) gibt es eine Spalte `{ room: null, span: 1 }`.
+      - **Invariante:** Zwei Zellen, deren Zeilenbereiche sich überschneiden, haben
+        disjunkte Spaltenbereiche.
     - `roomsOfDay(rooms: ProgramRoom[], items: ProgramItem[]): ProgramRoom[]`:
       Räume mit mindestens einem Punkt an dem Tag, in der Ursprungsreihenfolge.
-      Gibt es nur Plenumspunkte, ist das Ergebnis `[]`. Das Raster zeigt dann
-      eine einzige Spalte.
+      Gibt es nur Plenumspunkte, ist das Ergebnis `[]` (dann eine Spalte, siehe
+      `dayGrid`).
+    - `defaultDay(days: ProgramDay[], items: ProgramItem[], today: string): string | null`:
+      `today`, wenn es ein Tag mit Punkten ist; sonst der erste Tag mit Punkten;
+      sonst der erste Tag; ohne Tage `null`. Die Seite übergibt `today` als Datum in
+      Europe/Berlin (vorhandenes `TIME_ZONE` aus `src/public/lib/format.ts`).
     - `formatProgramDay(date: string, lang: string): string`, z. B. „Di., 5. Okt.“
       bzw. „Tue, Oct 5“.
       - `Intl.DateTimeFormat` mit `timeZone: "UTC"` auf `Date.UTC(y, m-1, d)`, damit
@@ -398,12 +418,22 @@ Eingaben.
 
 - [ ] **Step 1: Tests schreiben** in `program.test.ts` und `tabs.test.ts`:
   - `dayGrid`, Überlappung im selben Raum: zwei Punkte 10:00–11:00 und 10:30–11:30
-    in Raum A ergeben `lanes: 2`, `lane` 0 und 1.
-  - `dayGrid`, Plenum neben Räumen: eine Pause 12:00–13:00 bei Räumen A und B ergibt
-    `column: 0, span: 2, lanes: 1`.
-  - `dayGrid`, Plenum überlappt Raumpunkt: Pause 12:00–13:00 und Raumpunkt
-    12:30–13:30 in A. Beide haben `lanes: 2`, und ihre `lane`-Werte unterscheiden
-    sich.
+    in Raum A (Räume A, B) ergeben `columns[0].span == 2`, die Zellen
+    `colStart` 1 und 2 mit `colSpan` 1, Raum B `colStart` 3.
+  - `dayGrid`, Gruppen mit 2 und 3 Lanes im selben Raum ergeben `span == 6` für
+    diesen Raum.
+  - `dayGrid`, Plenum neben Räumen: eine Pause 12:00–13:00 bei Räumen A und B (ohne
+    Überlappung) ergibt eine Zelle mit `colStart: 1` über alle Spalten.
+  - `dayGrid`, gemischte Gruppe: Pause 12:00–13:00 und Raumpunkt 12:30–13:30 in A
+    ergeben *eine* Zelle mit beiden Punkten, Zeilen von 12:00 bis 13:30, über alle
+    Spalten.
+  - `dayGrid`, Zeilen: Bereich ab 09:00, Punkt 09:02–09:09 ergibt `rowStart 1`,
+    `rowEnd 3`; Punkt 09:00–09:01 ergibt `rowEnd 2`.
+  - `dayGrid`, Invariante: für ein gemischtes Beispiel (drei Räume, zwei
+    Überlappungen, eine Pause) überschneiden sich zeitgleiche Zellen nie in den
+    Spalten.
+  - `defaultDay`: heute mit Punkten → heute; heute ohne Punkte → erster Tag mit
+    Punkten; keine Punkte → erster Tag; keine Tage → `null`.
   - `dayRange`: Tag 09:00–17:00 und Punkt 23:30–25:00 ergeben `{start: 540, end: 1500}`.
   - `dayRange`, Tag mit `start: null`: der Bereich nur aus den Punkten.
   - `itemsOfDay` mit Trackfilter: ein Plenum ohne Track bleibt, ein Punkt mit einem
@@ -471,17 +501,19 @@ Eingaben.
 - **Tagreiter:**
   - Ab zwei Tagen gibt es eine Reiterleiste: `role="tablist"`, Pfeiltasten links und
     rechts, `aria-selected`.
-  - Gewählt ist der erste Tag mit Punkten. Liegt heute ein Programmtag, ist es
-    dieser (Ortszeit Europe/Berlin).
+  - Vorauswahl über `defaultDay` (Task 3).
   - Die Wahl steht nicht in der URL.
 - **Trackfilter:**
   - Nur, wenn `tracks.length > 0`.
   - Eine `<select>`-Auswahl „All tracks“ / Trackname.
 - **Breit** (`md:` und mehr):
-  - Raster mit einer Zeitspalte und einer Spalte je Raum aus `roomsOfDay`.
-  - Eine Zeile je 5 Minuten innerhalb von `dayRange`.
-  - Die Lage kommt aus `dayGrid`, als CSS-Grid mit `grid-row`/`grid-column`.
-  - Lanes werden innerhalb der Zelle über Breite und Versatz in Prozent dargestellt.
+  - CSS-Grid aus `dayGrid`: eine Zeitspalte, dann die Spalten aus `columns`
+    (Raumköpfe über `span` Spalten); Lage jeder Zelle über `grid-row`/`grid-column`.
+  - Zeilen: `grid-template-rows: repeat(n, minmax(0.375rem, auto))`. Inhalt, der
+    nicht passt (kurzer Punkt, aufgeklappte Details), macht die betroffenen Zeilen
+    höher; alle Spalten bleiben zeitlich bündig. Das Raster ist also nicht streng
+    maßstäblich, schneidet aber nie etwas ab.
+  - Uhrzeiten in der Zeitspalte zur vollen halben Stunde.
   - Die Rasterbreite hat ein Minimum von `min-w-[10rem]` je Raum. Bei vielen Räumen
     scrollt der Rasterbereich waagerecht (`overflow-x-auto`), die Seite selbst
     nicht.
@@ -497,6 +529,8 @@ Eingaben.
     außerdem „Name (Einrichtung)“ je beitragender Person.
   - Pausen ohne Kurzfassung und ohne Beitragende sind nicht aufklappbar. Sie sind
     dann ein `<div>`.
+  - Raster und Liste stehen beide im DOM: IDs für `aria-controls` tragen je
+    Darstellung ein eigenes Präfix (`grid-`/`list-`), damit sie eindeutig bleiben.
 - **Einbettung:**
   - Höhenänderungen (Aufklappen, Tagwechsel, Filter) meldet der vorhandene
     `ResizeObserver` in `embed.ts`.
@@ -604,7 +638,9 @@ Eingaben.
     - `npm test`, `tsc -b`, `check:dialogs`;
     - `check:bundle` nach dem Build;
     - `mkdocs build --strict`.
-  - **Sichtprüfung im Browser:**
+  - **Sichtprüfung im Browser:** Eine bestehende Entwicklungsdatenbank hat das
+    Demo-Programm schon (`_program` überspringt dann); dort vorher im Planer
+    „Programm veröffentlichen“ klicken oder `program_published` per Shell setzen.
     - `/e/design-sprint/program`: breit und schmal (375 px), Tagreiter,
       Trackfilter, Aufklappen.
     - `/embed?event=design-sprint&view=program` und die Reiterwechsel in der
