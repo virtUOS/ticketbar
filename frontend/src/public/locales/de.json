@@ -191,5 +191,7 @@
   "The program is still empty.": "Das Programm ist noch leer.",
   "Days": "Tage",
   "Show details": "Details anzeigen",
-  "Hide details": "Details ausblenden"
+  "Hide details": "Details ausblenden",
+  "No program items on this day.": "An diesem Tag gibt es keine Programmpunkte.",
+  "No items of this track on this day.": "An diesem Tag gibt es keine Punkte dieses Tracks."
 }

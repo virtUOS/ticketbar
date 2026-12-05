@@ -338,6 +338,12 @@ class PublicContributionTests(TestCase):
         self.event.save()
         self.assertIsNone(self.placement())
 
+    def test_placement_hidden_when_event_locked(self):
+        self.placed()
+        self.event.locked_by_admin = True
+        self.event.save()
+        self.assertIsNone(self.placement())
+
     def test_placement_hidden_until_decision_notified(self):
         self.placed(notified=False)
         (item,) = self.items()

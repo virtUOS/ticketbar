@@ -114,8 +114,13 @@ def _shown_status(item):
 
 def _placement(item, registration):
     """Day, time and room, only once the program is published and the item is
-    publicly visible (same rule as the public program, not re-stated here)."""
-    if not registration.event.program_published or not is_publicly_visible(item):
+    publicly visible, and the event itself is public (same rule as the public program, not re-stated here)."""
+    event = registration.event
+    if (
+        not event_is_public(event)
+        or not event.program_published
+        or not is_publicly_visible(item)
+    ):
         return None
     start = _minutes(item.start_time)
     return {

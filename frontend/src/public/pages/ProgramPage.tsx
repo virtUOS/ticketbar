@@ -222,11 +222,19 @@ function DayTabs({
 
 /** Both views are in the DOM; CSS shows the grid from `md:` and the list below. */
 function DayView({ data, date, track, lookup }: { data: ProgramData; date: string; track: number | null; lookup: Lookup }) {
+  const t = useT();
   const items = itemsOfDay(data, date, track);
   const day = data.days.find((d) => d.date === date)!;
   const sorted = [...items].sort(
     (a, b) => toMinutes(a.start) - toMinutes(b.start) || toMinutes(a.end) - toMinutes(b.end) || a.id - b.id,
   );
+  if (items.length === 0) {
+    return (
+      <p className="text-slate-600 dark:text-slate-300">
+        {t(track === null ? "No program items on this day." : "No items of this track on this day.")}
+      </p>
+    );
+  }
   return (
     <>
       <div className="hidden md:block">
@@ -376,12 +384,12 @@ function ItemCard({
 
   if (!expandable) return <div className={box}>{head}</div>;
   return (
-    <div className={`${fill ? "h-full " : ""}flex flex-col`}>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className={`${box} flex-1`}>
+    <div className={`${box} flex flex-col`}>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="w-full flex-1 text-left">
         {head}
         <span className="sr-only">{open ? t("Hide details") : t("Show details")}</span>
       </button>
-      <div id={id} hidden={!open} className="px-2 pb-1 pt-1 text-sm">
+      <div id={id} hidden={!open} className="pt-1 text-sm">
         {item.abstract.trim() !== "" && <p className="whitespace-pre-line">{item.abstract}</p>}
         {item.contributors.length > 0 && (
           <ul className="mt-1 text-slate-700 dark:text-slate-300">

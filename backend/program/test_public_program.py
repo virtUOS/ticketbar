@@ -187,6 +187,36 @@ class PublicProgramTests(TestCase):
         self.assertEqual(data["items"], [])
         self.assertEqual(data["pages"], [])
 
+    def test_unpublished_program_still_lists_public_pages(self):
+        from program.models import Page
+
+        Page.objects.create(
+            event=self.event, slug="info", title_de="Info", is_published=True
+        )
+        self.event.program_published = False
+        self.event.save()
+        data = self.get().json()
+        self.assertEqual(data["pages"], [{"slug": "info", "title": "Info"}])
+
+    def test_registration_page_payload_has_no_program_flag(self):
+        from program.models import Page
+        from program.test_services import make_registration
+
+        Page.objects.create(
+            event=self.event,
+            slug="hotels",
+            title_de="Hotels",
+            is_published=True,
+            visibility=Page.Visibility.REGISTERED,
+        )
+        self.item()
+        reg = make_registration(self.event)
+        response = self.client.get(
+            f"/api/public/registrations/{reg.token}/pages/hotels/"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(response.json()["program"], False)
+
     def test_public_event_program_flag(self):
         from program.models import Page
 

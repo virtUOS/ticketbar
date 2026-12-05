@@ -142,8 +142,9 @@ Wer die Adresse öffnet, bevor das Programm veröffentlicht ist, liest „Das
 Programm ist noch nicht veröffentlicht.“
 
 - **Tage:** Jeder Tag hat einen eigenen Reiter.
-- **Tracks:** Der Trackfilter zeigt nur die Punkte eines Tracks. Pausen und
-  Plenumspunkte bleiben sichtbar.
+- **Tracks:** Der Trackfilter zeigt nur die Punkte eines Tracks. Plenumspunkte
+  ohne Track bleiben sichtbar (zum Beispiel eine Eröffnung oder eine Pause für alle).
+  Alle anderen Punkte, auch Pausen, erscheinen nur, wenn sie zum gewählten Track gehören.
 - **Breite Bildschirme:** ein Raster mit den Räumen als Spalten, wie im Planer.
 - **Handy:** eine Liste nach Uhrzeit, jeweils mit Raum und Track.
 - **Aufklappen:** Ein Klick auf einen Beitrag zeigt Kurzfassung und Beitragende.
