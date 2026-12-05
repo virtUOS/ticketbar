@@ -22,10 +22,13 @@ from events.schedule import event_day_bounds
 from program.engine import conflicts, suggest
 from program.engine.model import Person, PlanDay, PlanItem, normalize_name
 from program.models import Contributor, Item
-from program.placement import change_snapshot, mark_changed
-from registrations.services import RegistrationError, lock_event
+from program.placement import change_snapshot, mark_changed, placement_key
+from program.services import text_in
+from registrations.models import TimelineEntry
+from registrations.services import RegistrationError, _add_timeline, lock_event
 
 ENDED = {"cancelled", "rejected"}
+NOTIFIABLE = ("confirmed", "waitlisted")
 SNAP_CHOICES = (5, 10, 15)
 TIME_RE = re.compile(r"^(\d{2}):(\d{2})$")
 
@@ -147,9 +150,20 @@ def track_entry(track):
     }
 
 
-def pending_schedule_notifications(event):
-    """Placed items whose speakers have not been told yet (Task 6)."""
-    return 0
+def pending_schedule_notifications(event, *, lock=False):
+    """Accepted, placed items whose submitter (active) has not been told the
+    current placement yet."""
+    qs = Item.objects.filter(
+        event=event,
+        status=Item.Status.ACCEPTED,
+        submitted_by__isnull=False,
+        submitted_by__status__in=NOTIFIABLE,
+    ).select_related("submitted_by", "room")
+    if lock:
+        qs = qs.select_for_update(of=("self",))
+    return [
+        i for i in qs.order_by("id") if i.is_placed and placement_key(i) != i.notified_placement
+    ]
 
 
 def plan_payload(event):
@@ -167,7 +181,7 @@ def plan_payload(event):
         "tracks": [track_entry(t) for t in event.tracks.order_by("position", "id")],
         "items": [plan_item_entry(i) for i in items],
         "warnings": [warning_entry(w) for w in warnings],
-        "pending_schedule_notifications": pending_schedule_notifications(event),
+        "pending_schedule_notifications": len(pending_schedule_notifications(event)),
     }
 
 
@@ -363,3 +377,45 @@ def placed_by_date(event_ids):
     for row in rows:
         result.setdefault(row["event_id"], {})[row["date"].isoformat()] = row["n"]
     return result
+
+
+def notify_schedule(event, *, actor, now=None):
+    """Tell submitters their placement: one timeline entry (and mail) per item.
+
+    Locks the event first, then the items. Setting ``notified_placement``
+    does not bump ``version``. Returns the number of entries written."""
+    now = now or timezone.now()
+    count = 0
+    with transaction.atomic():
+        lock_event(event.pk)
+        for item in pending_schedule_notifications(event, lock=True):
+            registration = item.submitted_by
+            lang = registration.language
+            other = "en" if lang == "de" else "de"
+            end = _minutes(item.start_time) + item.duration_minutes
+            room = ""
+            if item.room is not None:
+                room = (
+                    getattr(item.room, f"name_{lang}", "")
+                    or getattr(item.room, f"name_{other}", "")
+                    or ""
+                )
+            _add_timeline(
+                registration,
+                TimelineEntry.Kind.CONTRIBUTION_SCHEDULED,
+                {
+                    "item": item.pk,
+                    "title": text_in(item, "title", lang),
+                    "date": item.date.isoformat(),
+                    "start": item.start_time.strftime("%H:%M"),
+                    "end": _hhmm(end % (24 * 60)),
+                    "room": room,
+                    "plenary": item.plenary,
+                },
+                now,
+                actor=actor,
+            )
+            item.notified_placement = placement_key(item)
+            item.save(update_fields=["notified_placement", "updated_at"])
+            count += 1
+    return count

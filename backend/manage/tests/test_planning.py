@@ -8,7 +8,9 @@ from django.utils import timezone
 
 from events.models import Event, EventDay
 from manage.tests.test_events import EventSetup, add_registration
+from program import planning
 from program.models import Contributor, Item, Room, Track
+from program.placement import placement_key
 from registrations.services import RegistrationError
 
 DAY = date(2027, 10, 6)
@@ -666,3 +668,95 @@ class SuggestApiTests(PlanningSetup):
             self.assertEqual(resp.json()["code"], "invalid")
         self.event.refresh_from_db()
         self.assertFalse(self.event.program_published)
+
+
+class ScheduleNotifyTests(PlanningSetup):
+    def notify_url(self):
+        return self.program_url("notify-schedule/")
+
+    def setUp(self):
+        super().setUp()
+        self.reg = add_registration(self.event, self.quota, "confirmed")
+
+    def placed(self, title="Talk", reg=None, **kw):
+        item = self.session(title, reg=reg or self.reg, **kw)
+        resp = self.place(item, room=self.room_a.pk)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        item.refresh_from_db()
+        return item
+
+    def pending(self):
+        return self.as_user(self.member).get(self.program_url()).json()[
+            "pending_schedule_notifications"
+        ]
+
+    def test_count_only_changed_active_submissions(self):
+        counted = self.placed("Counts")
+        team = self.session("Team")
+        self.assertEqual(self.place(team, room=self.room_a.pk, start_time="12:00").status_code, 200)
+        gone = add_registration(self.event, self.quota, "cancelled")
+        ended = self.session("Ended", reg=gone)
+        self.assertEqual(self.place(ended, room=self.room_b.pk).status_code, 200)
+        rejected = add_registration(self.event, self.quota, "rejected")
+        rej = self.session("Rejected", reg=rejected)
+        self.assertEqual(self.place(rej, room=self.room_b.pk, start_time="12:00").status_code, 200)
+        same = self.session("Same", reg=add_registration(self.event, self.quota, "waitlisted"))
+        self.assertEqual(self.place(same, room=self.room_b.pk, start_time="14:00").status_code, 200)
+        same.refresh_from_db()
+        Item.objects.filter(pk=same.pk).update(notified_placement=placement_key(same))
+        self.assertEqual(self.pending(), 1)
+        self.assertEqual(
+            [i.pk for i in planning.pending_schedule_notifications(self.event)], [counted.pk]
+        )
+
+    def test_notify_creates_timeline_and_sets_notified_placement(self):
+        item = self.placed("Mein Talk", duration=45)
+        version = item.version
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.as_user(self.member).post(self.notify_url())
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json(), {"sent": 1})
+        entry = self.reg.timeline.get(kind="contribution_scheduled")
+        self.assertEqual(entry.actor, self.member)
+        self.assertEqual(
+            entry.data,
+            {"item": item.pk, "title": "Mein Talk", "date": "2027-10-06", "start": "10:00",
+             "end": "10:45", "room": "Saal A", "plenary": False},
+        )
+        item.refresh_from_db()
+        self.assertEqual(item.notified_placement, placement_key(item))
+        self.assertEqual(item.version, version)
+        self.assertEqual(self.pending(), 0)
+
+    def test_room_falls_back_to_other_language_and_plenary_has_no_room(self):
+        self.reg.language = "en"
+        self.reg.save()
+        Room.objects.filter(pk=self.room_a.pk).update(name_en="")
+        self.placed("A")
+        self.as_user(self.member).post(self.notify_url())
+        self.assertEqual(self.reg.timeline.get().data["room"], "Saal A")
+        other = add_registration(self.event, self.quota, "confirmed")
+        item = self.session("P", reg=other)
+        self.place(item, start_time="12:00", plenary=True)
+        self.as_user(self.member).post(self.notify_url())
+        data = other.timeline.get(kind="contribution_scheduled").data
+        self.assertEqual((data["room"], data["plenary"]), ("", True))
+
+    def test_notify_twice_sends_nothing_second_time(self):
+        self.placed()
+        self.assertEqual(self.as_user(self.member).post(self.notify_url()).json(), {"sent": 1})
+        self.assertEqual(self.as_user(self.member).post(self.notify_url()).json(), {"sent": 0})
+        self.assertEqual(self.reg.timeline.filter(kind="contribution_scheduled").count(), 1)
+
+    def test_moved_after_notify_counts_again(self):
+        item = self.placed()
+        self.as_user(self.member).post(self.notify_url())
+        self.assertEqual(self.place(item, room=self.room_b.pk).status_code, 200)
+        self.assertEqual(self.pending(), 1)
+        self.assertEqual(self.as_user(self.member).post(self.notify_url()).json(), {"sent": 1})
+        self.assertEqual(self.reg.timeline.filter(kind="contribution_scheduled").count(), 2)
+
+    def test_requires_write_access(self):
+        self.placed()
+        self.assertEqual(self.as_user(self.nobody).post(self.notify_url()).status_code, 404)
+        self.assertEqual(self.client.get(self.notify_url()).status_code, 405)

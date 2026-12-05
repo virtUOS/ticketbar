@@ -157,3 +157,9 @@ class RoomOrderView(ManageAPIView):
             for position, room_id in enumerate(ids):
                 Room.objects.filter(event=event, pk=room_id).update(position=position)
         return _listing(event)
+
+
+class NotifyScheduleView(ManageAPIView):
+    def post(self, request, pk):
+        event = get_writable_event(request.user, pk)
+        return Response({"sent": planning.notify_schedule(event, actor=request.user)})

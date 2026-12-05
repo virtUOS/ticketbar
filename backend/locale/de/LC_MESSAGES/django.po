@@ -926,3 +926,15 @@ msgstr "Raum"
 msgctxt "export value"
 msgid "Plenary"
 msgstr "Plenum"
+
+#: mailing/notify.py
+msgid "Contribution scheduled: %(title)s"
+msgstr "Beitrag eingeplant: %(title)s"
+
+#: mailing/notify.py
+msgid "for all participants"
+msgstr "für alle Teilnehmenden"
+
+#: mailing/compose.py
+msgid "your contribution \"%(title)s\" is scheduled for %(when)s, %(room)s."
+msgstr "Ihr Beitrag „%(title)s“ ist für %(when)s eingeplant, %(room)s."

@@ -35,6 +35,7 @@ from manage.views.pages import PageDetailView, PageListView, PageOrderView
 from manage.views.planning import (
     ApplyView,
     ItemPlacementView,
+    NotifyScheduleView,
     ProgramView,
     PublishView,
     RoomDetailView,
@@ -121,6 +122,7 @@ urlpatterns = [
     path("events/<int:pk>/program/suggestion/", SuggestionView.as_view()),
     path("events/<int:pk>/program/apply/", ApplyView.as_view()),
     path("events/<int:pk>/program/publish/", PublishView.as_view()),
+    path("events/<int:pk>/program/notify-schedule/", NotifyScheduleView.as_view()),
     path("events/<int:pk>/rooms/", RoomListView.as_view()),
     path("events/<int:pk>/rooms/order/", RoomOrderView.as_view()),
     path("events/<int:pk>/rooms/<int:rid>/", RoomDetailView.as_view()),
