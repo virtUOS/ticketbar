@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
+from datetime import date, time
+
 from django.core.cache import cache
 from django.test import TestCase
 from django.utils.timezone import now
 from rest_framework.test import APIClient
 
 from events.testing import make_event
-from program.models import Contributor, Item, Track
+from program.models import Contributor, Item, Room, Track
 from program.test_services import make_registration
 from registrations.engine.status import CANCELLED
 
@@ -288,3 +290,68 @@ class PublicContributionTests(TestCase):
         Item.objects.update(title_en="", abstract_en="")
         (item,) = self.items(reg, "?lang=en")
         self.assertEqual((item["title"], item["abstract"]), ("Mein Vortrag", "Worum"))
+
+    def placed(self, room_name="Raum 1", plenary=False, notified=True, **room_kw):
+        self.assertEqual(self.post().status_code, 201)
+        room = None
+        if not plenary:
+            room = Room.objects.create(
+                event=self.event, **({"name_de": room_name} | room_kw)
+            )
+        Item.objects.update(
+            status=Item.Status.ACCEPTED,
+            decided_at=now(),
+            decision_notified_at=now() if notified else None,
+            date=date(2027, 10, 5),
+            start_time=time(23, 30),
+            plenary=plenary,
+            room=room,
+            duration_minutes=45,
+        )
+        self.event.program_published = True
+        self.event.save()
+
+    def placement(self):
+        (item,) = self.items()
+        return item["placement"]
+
+    def test_placement_shown_when_published_and_announced(self):
+        self.placed()
+        self.assertEqual(
+            self.placement(),
+            {
+                "date": "2027-10-05",
+                "start": "23:30",
+                "end": "24:15",
+                "room": "Raum 1",
+                "plenary": False,
+            },
+        )
+
+    def test_placement_none_when_not_placed(self):
+        self.assertEqual(self.post().status_code, 201)
+        self.assertIsNone(self.placement())
+
+    def test_placement_hidden_unpublished(self):
+        self.placed()
+        self.event.program_published = False
+        self.event.save()
+        self.assertIsNone(self.placement())
+
+    def test_placement_hidden_until_decision_notified(self):
+        self.placed(notified=False)
+        (item,) = self.items()
+        self.assertIsNone(item["placement"])
+        self.assertEqual(item["status"], "submitted")
+
+    def test_placement_plenary_room_none(self):
+        self.placed(plenary=True)
+        p = self.placement()
+        self.assertIsNone(p["room"])
+        self.assertTrue(p["plenary"])
+
+    def test_placement_room_language_fallback(self):
+        self.placed(room_name="Nur Deutsch")
+        self.reg.language = "en"
+        self.reg.save()
+        self.assertEqual(self.placement()["room"], "Nur Deutsch")

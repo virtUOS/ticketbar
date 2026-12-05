@@ -13,8 +13,9 @@ from rest_framework.response import Response
 
 from program import services
 from program.models import Item, Page
+from program.planning import _hhmm, _minutes
 from program.services import event_is_public
-from program.visibility import has_public_program
+from program.visibility import has_public_program, is_publicly_visible
 from registrations.api import (
     NOT_FOUND,
     _public_events,
@@ -111,6 +112,25 @@ def _shown_status(item):
     return item.status
 
 
+def _placement(item, registration):
+    """Day, time and room, only once the program is published and the item is
+    publicly visible (same rule as the public program, not re-stated here)."""
+    if not registration.event.program_published or not is_publicly_visible(item):
+        return None
+    start = _minutes(item.start_time)
+    return {
+        "date": item.date.isoformat(),
+        "start": _hhmm(start),
+        "end": _hhmm(start + item.duration_minutes),
+        "room": (
+            None
+            if item.plenary
+            else services.text_in(item.room, "name", registration.language)
+        ),
+        "plenary": item.plenary,
+    }
+
+
 def _item_payload(item, registration, window_open):
     submitted = item.status == Item.Status.SUBMITTED
     lang = registration.language
@@ -132,6 +152,7 @@ def _item_payload(item, registration, window_open):
         ],
         "can_edit": submitted and window_open,
         "can_withdraw": submitted and item.submitted_by.status in ACTIVE,
+        "placement": _placement(item, registration),
     }
 
 
@@ -144,7 +165,7 @@ def submissions_payload(registration, now):
     """
     event = registration.event
     items = list(
-        registration.contributions.select_related("track", "submitted_by")
+        registration.contributions.select_related("track", "submitted_by", "room")
         .prefetch_related("contributors")
         .order_by("id")
     )
