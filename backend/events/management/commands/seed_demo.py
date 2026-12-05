@@ -7,6 +7,7 @@ from datetime import time, timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone, translation
 
@@ -157,50 +158,62 @@ class Command(BaseCommand):
         self._registrations(event, vip)
 
     def _program(self, event):
-        """Rooms, tracks and a small plan for the two-day demo event.
+        """Rooms, tracks and a small plan on the first two days of the demo event.
 
-        Only for an event without rooms, tracks and items, so a rerun (or a
-        plan the team has changed) is left alone."""
-        if (
-            event.rooms.exists()
-            or event.tracks.exists()
-            or event.items.exists()
-        ):
+        Skipped as soon as the event has items, so a rerun (or a plan the team
+        has changed) is left alone. Existing rooms and tracks are reused (for
+        example left behind by an earlier, interrupted run); missing ones are
+        added. Works with any number of days >= 1 (one day: everything on it)."""
+        days = [d.date for d in event.days.order_by("date")]
+        if not days or event.items.exists():
             return
-        Room.objects.create(event=event, name_de="Raum 1", name_en="Room 1", position=0)
-        room_two = Room.objects.create(
-            event=event, name_de="Raum 2", name_en="Room 2", position=1
-        )
-        Track.objects.create(
-            event=event, name_de="Methoden", name_en="Methods", color="blue", position=0
-        )
-        practice = Track.objects.create(
-            event=event, name_de="Praxis", name_en="Practice", color="green", position=1
-        )
-        room_one = event.rooms.get(position=0)
-        methods = event.tracks.get(position=0)
-        first, second = [d.date for d in event.days.order_by("date")]
-        for day in (first, second):
+        first, second = days[0], days[min(1, len(days) - 1)]
+        with transaction.atomic():
+            rooms = list(event.rooms.order_by("position", "id"))
+            for number in range(len(rooms) + 1, 3):
+                rooms.append(
+                    Room.objects.create(
+                        event=event, name_de=f"Raum {number}", name_en=f"Room {number}",
+                        position=number - 1,
+                    )
+                )
+            tracks = list(event.tracks.order_by("position", "id"))
+            for position, (name_de, name_en, color) in enumerate(
+                [("Methoden", "Methods", "blue"), ("Praxis", "Practice", "green")]
+            ):
+                if position >= len(tracks):
+                    tracks.append(
+                        Track.objects.create(
+                            event=event, name_de=name_de, name_en=name_en, color=color,
+                            position=position,
+                        )
+                    )
+            room_one, room_two = rooms[:2]
+            methods, practice = tracks[:2]
+            for day in sorted({first, second}):
+                Item.objects.create(
+                    event=event, kind=Item.Kind.BREAK, title_de="Mittagspause",
+                    title_en="Lunch break", duration_minutes=60, date=day,
+                    start_time=time(12, 0), plenary=True,
+                )
             Item.objects.create(
-                event=event, kind=Item.Kind.BREAK, title_de="Mittagspause",
-                title_en="Lunch break", duration_minutes=60, date=day,
-                start_time=time(12, 0), plenary=True,
+                event=event, title_de="Interviews führen", title_en="Conducting interviews",
+                duration_minutes=60, track=methods, date=first, start_time=time(10, 0),
+                room=room_one,
             )
-        Item.objects.create(
-            event=event, title_de="Interviews führen", title_en="Conducting interviews",
-            duration_minutes=60, track=methods, date=first, start_time=time(10, 0),
-            room=room_one,
+            Item.objects.create(
+                event=event, title_de="Prototyp bauen", title_en="Building a prototype",
+                duration_minutes=90, track=practice, date=second, start_time=time(9, 30),
+                room=room_two,
+            )
+            Item.objects.create(
+                event=event, title_de="Nutzertests auswerten", title_en="Evaluating user tests",
+                duration_minutes=45, track=practice,
+            )
+        self.stdout.write(
+            f"Demo program: {event.rooms.count()} rooms, {event.tracks.count()} tracks, "
+            f"{event.items.count()} items (1 not scheduled)."
         )
-        Item.objects.create(
-            event=event, title_de="Prototyp bauen", title_en="Building a prototype",
-            duration_minutes=90, track=practice, date=second, start_time=time(9, 30),
-            room=room_two,
-        )
-        Item.objects.create(
-            event=event, title_de="Nutzertests auswerten", title_en="Evaluating user tests",
-            duration_minutes=45, track=practice,
-        )
-        self.stdout.write("Demo program: 2 rooms, 2 tracks, 5 items (1 not scheduled).")
 
     def _templates(self):
         """Placeholder question library (real content comes from the university experts)."""
