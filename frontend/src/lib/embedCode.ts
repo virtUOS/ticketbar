@@ -27,6 +27,12 @@ export function eventSnippet(origin: string, slug: string, title: string, lang: 
   return snippet(origin, `event=${encodeURIComponent(slug)}&lang=${lang}`, `${label}: ${title}`);
 }
 
+/** Public program of one event (shows a note until the program is published). */
+export function programSnippet(origin: string, slug: string, title: string, lang: EmbedLang): string {
+  const label = lang === "en" ? "Program" : "Programm";
+  return snippet(origin, `event=${encodeURIComponent(slug)}&view=program&lang=${lang}`, `${label}: ${title}`);
+}
+
 /** List of the upcoming events of an organizer. */
 export function organizerSnippet(origin: string, slug: string, name: string, lang: EmbedLang): string {
   const label = lang === "en" ? "Events" : "Veranstaltungen";

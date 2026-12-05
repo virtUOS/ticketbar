@@ -4,6 +4,7 @@
 /** Client for the public API (`/api/public/`). No session, no CSRF: every
  *  request is sent with `credentials: "omit"`. */
 import type { Lang } from "./i18n";
+import type { ProgramData } from "./lib/program";
 
 // Same origin in production (behind Caddy); only the Vite dev server needs
 // the backend container's host port. Mirrors src/api/client.ts.
@@ -68,6 +69,8 @@ export const getEvent = <T = unknown>(slug: string, lang: Lang) =>
   request<T>(`/events/${enc(slug)}/?lang=${lang}`);
 export const getPage = <T = unknown>(slug: string, page: string, lang: Lang) =>
   request<T>(`/events/${enc(slug)}/pages/${enc(page)}/?lang=${lang}`);
+export const getProgram = (slug: string, lang: string): Promise<ProgramData> =>
+  request<ProgramData>(`/events/${enc(slug)}/program/?lang=${enc(lang)}`);
 export const getParticipantPage = <T = unknown>(token: string, page: string, lang: Lang) =>
   request<T>(`/registrations/${enc(token)}/pages/${enc(page)}/?lang=${lang}`);
 export const listOrganizerEvents = <T = unknown>(slug: string, lang: Lang) =>

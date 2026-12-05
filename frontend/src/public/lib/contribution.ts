@@ -27,6 +27,17 @@ export type ContributionItem = {
   contributors: ListedPerson[];
   can_edit: boolean;
   can_withdraw: boolean;
+  /** Where and when the item runs, once the team has placed it and told the submitter. */
+  placement: ContributionPlacement | null;
+};
+
+/** Times are "HH:MM" in Europe/Berlin; the room name is in the registration's language. */
+export type ContributionPlacement = {
+  date: string;
+  start: string;
+  end: string;
+  room: string | null;
+  plenary: boolean;
 };
 
 export type Submissions = {

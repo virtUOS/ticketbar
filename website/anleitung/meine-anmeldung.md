@@ -42,6 +42,13 @@ Bearbeiten können Sie einen **eingereichten** Beitrag, solange das Fenster offe
 ist; **zurückziehen** auch danach, solange Ihre Anmeldung aktiv ist. Angenommen oder nicht angenommen: Das teilt das Team per Mail
 mit, nicht vorher. Mehr dazu in [Beiträge](beitraege.md).
 
+### Ihre Zeit im Programm
+
+Ist Ihr Beitrag angenommen und eingeplant, zeigt „Meine Anmeldung“ bei ihm
+**Tag, Uhrzeit und Raum**, sobald das Team das Programm veröffentlicht hat.
+Ein Link **Gesamtprogramm** führt zum ganzen Programm. Vorher steht dort keine
+Zeit; auch eine Mail zur Zeit schickt das Team erst später ([Programm planen](programm.md)).
+
 ### Die Status
 
 | Status | Bedeutung |

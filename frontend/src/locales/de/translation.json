@@ -489,6 +489,7 @@
   "Paste this code as \"Plain HTML\" into the TYPO3 page. The registration form then appears directly on the page.": "Fügen Sie diesen Code in der TYPO3-Seite als „Reiner HTML-Code“ ein. Das Anmeldeformular erscheint dann direkt auf der Seite.",
   "Language of the embedded page": "Sprache der eingebetteten Seite",
   "This event": "Diese Veranstaltung",
+  "Shows the program once it is published.": "Zeigt das Programm, sobald es veröffentlicht ist.",
   "All events of {{name}}": "Alle Veranstaltungen von {{name}}",
   "Page: {{title}}": "Seite: {{title}}",
   "Visible only after publishing.": "Erst nach dem Veröffentlichen sichtbar.",

@@ -9,7 +9,7 @@ import { listPages } from "../../api/manage";
 import type { Event, ManagedPage } from "../../api/types";
 import { Toast, useToast } from "../../components/Toast";
 import { Button, Card, Segmented } from "../../components/ui";
-import { eventSnippet, organizerSnippet, pageSnippet, type EmbedLang } from "../../lib/embedCode";
+import { eventSnippet, organizerSnippet, pageSnippet, programSnippet, type EmbedLang } from "../../lib/embedCode";
 import { localized } from "../../lib/i18nFields";
 
 function Snippet({ id, label, code, onCopy }: { id: string; label: string; code: string; onCopy: (code: string) => void }) {
@@ -46,6 +46,7 @@ export function EmbedCode({ event }: { event: Event }) {
   const origin = window.location.origin;
   const title = localized(event.title_de, event.title_en, lang);
   const eventCode = eventSnippet(origin, event.slug, title, lang);
+  const programCode = programSnippet(origin, event.slug, title, lang);
   const organizerCode = organizerSnippet(origin, event.organizer.slug, event.organizer.name, lang);
 
   async function copy(code: string) {
@@ -69,6 +70,8 @@ export function EmbedCode({ event }: { event: Event }) {
       <Segmented label={t("Language of the embedded page")} value={lang} onChange={setLang}
                  options={[{ value: "de", label: "Deutsch" }, { value: "en", label: "English" }]} />
       <Snippet id="embed-event" label={t("This event")} code={eventCode} onCopy={copy} />
+      <Snippet id="embed-program" label={t("Program")} code={programCode} onCopy={copy} />
+      <p className="text-sm text-slate-600 dark:text-slate-300">{t("Shows the program once it is published.")}</p>
       <Snippet id="embed-organizer" label={t("All events of {{name}}", { name: event.organizer.name })}
                code={organizerCode} onCopy={copy} />
       {pages.map((p) => (

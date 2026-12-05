@@ -63,6 +63,16 @@ class SeedDemoProgramTests(TestCase):
         self.assertEqual(planning.plan_payload(event)["warnings"], [])
 
     @override_settings(DEBUG=True)
+    def test_seed_demo_publishes_program(self):
+        from events.models import Event
+        from program.visibility import has_public_program
+
+        call_command("seed_demo", stdout=StringIO())
+        event = Event.objects.get(slug="design-sprint")
+        self.assertTrue(event.program_published)
+        self.assertTrue(has_public_program(event))
+
+    @override_settings(DEBUG=True)
     def test_three_days_and_rooms_left_from_crashed_run(self):
         """An older dev DB: three days and two rooms, but no items yet."""
         from datetime import time, timedelta

@@ -178,7 +178,7 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
   return wrap(
     <>
       {back}
-      <EventTabs slug={event.slug} pages={event.pages ?? []} active="" embed={embed} />
+      <EventTabs slug={event.slug} pages={event.pages ?? []} active="" embed={embed} program={event.program ?? false} />
       <h1 className="text-2xl font-semibold">{event.title}</h1>
       {event.summary && <p className="mt-1 text-slate-600 dark:text-slate-300">{event.summary}</p>}
       <Facts event={event} />

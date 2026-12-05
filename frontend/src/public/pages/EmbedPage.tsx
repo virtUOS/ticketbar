@@ -6,8 +6,10 @@ import { EmbedLayout, useLang, useT } from "../layout";
 import { InfoPage } from "./InfoPage";
 import { EventPage } from "./EventPage";
 import { OrganizerList } from "./OrganizerList";
+import { ProgramPage } from "./ProgramPage";
 
-/** `/embed`: `?event=<slug>` shows the event with its form, `?organizer=<slug>`
+/** `/embed`: `?event=<slug>` shows the event with its form
+ *  (`&page=<slug>` an info page, `&view=program` the program), `?organizer=<slug>`
  *  the list of upcoming events; without either, a hint for editors. */
 export function EmbedPage() {
   const t = useT();
@@ -16,6 +18,7 @@ export function EmbedPage() {
   const event = (params.get("event") ?? "").trim();
   const page = (params.get("page") ?? "").trim();
   const organizer = (params.get("organizer") ?? "").trim();
+  const view = (params.get("view") ?? "").trim();
 
   if (event) {
     // Came from the organizer's list: offer the way back (within the frame).
@@ -29,7 +32,9 @@ export function EmbedPage() {
         </Link>
       </p>
     ) : undefined;
+    // Precedence: page, then view=program, then the event itself.
     if (page) return <InfoPage source={{ kind: "event", slug: event }} page={page} variant="embed" />;
+    if (view === "program") return <ProgramPage key={event} slug={event} variant="embed" />;
     return <EventPage key={event} slug={event} variant="embed" back={back} />;
   }
   if (organizer) return <OrganizerList slug={organizer} />;

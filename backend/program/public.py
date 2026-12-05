@@ -13,7 +13,9 @@ from rest_framework.response import Response
 
 from program import services
 from program.models import Item, Page
+from program.planning import _hhmm, _minutes
 from program.services import event_is_public
+from program.visibility import has_public_program, is_publicly_visible
 from registrations.api import (
     NOT_FOUND,
     _public_events,
@@ -50,13 +52,14 @@ def participant_pages(registration):
     return _page_items(registration.event, Page.Visibility.REGISTERED)
 
 
-def _page_payload(event, page, pages):
+def _page_payload(event, page, pages, program):
     return {
         "slug": page.slug,
         "title": page.title,
         "body": page.body,
         "event": {"slug": event.slug, "title": event.title},
         "pages": pages,
+        "program": program,
     }
 
 
@@ -75,7 +78,11 @@ class PublicPageView(_PublicView):
             ).first()
             if obj is None:
                 return _not_found()
-            return Response(_page_payload(event, obj, public_pages(event)))
+            return Response(
+                _page_payload(
+                    event, obj, public_pages(event), has_public_program(event)
+                )
+            )
 
 
 class RegistrationPageView(_PublicView):
@@ -91,7 +98,9 @@ class RegistrationPageView(_PublicView):
             if obj is None:
                 return _not_found()
             return Response(
-                _page_payload(event, obj, participant_pages(registration))
+                _page_payload(
+                    event, obj, participant_pages(registration), False
+                )
             )
 
 
@@ -101,6 +110,30 @@ def _shown_status(item):
     if decided and item.decision_notified_at is None:
         return Item.Status.SUBMITTED
     return item.status
+
+
+def _placement(item, registration):
+    """Day, time and room, only once the program is published and the item is
+    publicly visible, and the event itself is public (same rule as the public program, not re-stated here)."""
+    event = registration.event
+    if (
+        not event_is_public(event)
+        or not event.program_published
+        or not is_publicly_visible(item)
+    ):
+        return None
+    start = _minutes(item.start_time)
+    return {
+        "date": item.date.isoformat(),
+        "start": _hhmm(start),
+        "end": _hhmm(start + item.duration_minutes),
+        "room": (
+            None
+            if item.plenary
+            else services.text_in(item.room, "name", registration.language)
+        ),
+        "plenary": item.plenary,
+    }
 
 
 def _item_payload(item, registration, window_open):
@@ -124,6 +157,7 @@ def _item_payload(item, registration, window_open):
         ],
         "can_edit": submitted and window_open,
         "can_withdraw": submitted and item.submitted_by.status in ACTIVE,
+        "placement": _placement(item, registration),
     }
 
 
@@ -136,7 +170,7 @@ def submissions_payload(registration, now):
     """
     event = registration.event
     items = list(
-        registration.contributions.select_related("track", "submitted_by")
+        registration.contributions.select_related("track", "submitted_by", "room")
         .prefetch_related("contributors")
         .order_by("id")
     )

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
-import { Outlet, createBrowserRouter } from "react-router-dom";
+import { Outlet, type RouteObject } from "react-router-dom";
 import { LangProvider, PageLayout, useT } from "./layout";
 import { EventRoute } from "./pages/EventPage";
 import { MyRegistrationRoute } from "./pages/MyRegistration";
 import { InfoRoute, ParticipantInfoRoute } from "./pages/InfoPage";
 import { LegalPage } from "./pages/LegalPage";
 import { EmbedPage } from "./pages/EmbedPage";
+import { ProgramRoute } from "./pages/ProgramPage";
 
 function Root() {
   return (
@@ -27,11 +28,13 @@ function NotFound() {
   );
 }
 
-export const router = createBrowserRouter([
+/** Route list; `main.tsx` builds the browser router from it (tests match against it). */
+export const routes: RouteObject[] = [
   {
     element: <Root />,
     children: [
       { path: "/e/:slug", element: <EventRoute /> },
+      { path: "/e/:slug/program", element: <ProgramRoute /> },
       { path: "/e/:slug/:page", element: <InfoRoute /> },
       { path: "/r/:token", element: <MyRegistrationRoute /> },
       { path: "/r/:token/:page", element: <ParticipantInfoRoute /> },
@@ -41,4 +44,4 @@ export const router = createBrowserRouter([
       { path: "*", element: <NotFound /> },
     ],
   },
-]);
+];

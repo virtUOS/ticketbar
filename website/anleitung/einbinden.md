@@ -25,6 +25,11 @@ Im Veranstaltungseditor, Reiter **Übersicht**, steht unten die Karte
 Auch einzelne öffentliche [Hinweisseiten](seiten.md) lassen sich einbetten: Die
 Karte bietet dafür je veröffentlichter Seite einen eigenen Code.
 
+Ebenso bietet die Karte einen Code **Programm**. Er zeigt das Programm der
+Veranstaltung mit Tagen, Trackfilter und Raster, sobald es veröffentlicht ist
+([Programm planen](programm.md)). Vorher erscheint der Hinweis, dass das
+Programm noch nicht veröffentlicht ist. Im Code steht `view=program`.
+
 **Vorschau öffnen** zeigt die eingebettete Ansicht in einem neuen Tab. Sie ist
 erst nach dem Veröffentlichen sichtbar.
 

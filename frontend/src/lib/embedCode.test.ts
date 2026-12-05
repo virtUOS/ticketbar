@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { escapeHtml, eventSnippet, organizerSnippet, pageSnippet } from "./embedCode";
+import { escapeHtml, eventSnippet, organizerSnippet, pageSnippet, programSnippet } from "./embedCode";
 
 describe("eventSnippet", () => {
   it("builds the iframe and the resizer script for an event", () => {
@@ -51,6 +51,19 @@ describe("pageSnippet", () => {
     const html = pageSnippet("https://t.example", 'a b', 'c"&d', `<b>"`, "en");
     expect(html).toContain("event=a%20b&page=c%22%26d&lang=en");
     expect(html).toContain('title="&lt;b&gt;&quot;"');
+  });
+});
+
+describe("programSnippet", () => {
+  it("embeds the program view with an escaped title", () => {
+    const html = programSnippet("https://t.example/", "conf-27", "Konferenz <27>", "de");
+    expect(html).toContain('src="https://t.example/embed?event=conf-27&view=program&lang=de"');
+    expect(html).toContain('title="Programm: Konferenz &lt;27&gt;"');
+    expect(html).toContain('<script src="https://t.example/embed-resizer.js" async></script>');
+  });
+
+  it("uses an English title", () => {
+    expect(programSnippet("https://t.example", "x", "Conf", "en")).toContain('title="Program: Conf"');
   });
 });
 

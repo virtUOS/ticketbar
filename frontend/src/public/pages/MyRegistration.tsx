@@ -380,6 +380,7 @@ export function MyRegistrationPage({ token }: { token: string }) {
       {reg.submissions && (
         <ContributionList
           token={token}
+          eventSlug={ev.slug}
           submissions={reg.submissions}
           onChange={setReg}
           onStale={() => {
