@@ -123,28 +123,41 @@ export interface Box {
   bottom: number;
 }
 
+/** How far a placed card's left edge lay right of its own lane's left edge when the drag started
+ *  (cards that overlap are drawn side by side, so a card need not start at its lane's edge; a
+ *  plenary card in a later column may even start over a room). 0 for unplaced items or unknown lanes.
+ *  Subtracting it from the card's current left edge gives the "lane edge" `pickLane` and
+ *  `keyboardMove` read. */
+export function homeShift(item: PlanItem, initialLeft: number, laneLeft: (id: string) => number | undefined): number {
+  if (!isPlaced(item)) return 0;
+  const left = laneLeft(laneId(item.plenary ? null : item.room));
+  return left === undefined ? 0 : initialLeft - left;
+}
+
 /** Lane a drag is over. A placed plenary card spans all rooms, so its left edge decides; so does a
  *  keyboard drag (no pointer; `keyboardMove` puts the card's left edge into the target lane).
- *  Everything else (room cards, list entries) lands in the lane under the pointer. */
+ *  `shift` (see `homeShift`) is taken off the left edge first. Everything else (room cards, list
+ *  entries) lands in the lane under the pointer. */
 export function pickLane(
   lanes: (Box & { id: string })[],
   item: PlanItem,
   rect: Box,
   pointer: { x: number; y: number } | null,
+  shift = 0,
 ): string | null {
   const byEdge = pointer === null || (isPlaced(item) && item.plenary);
   for (const lane of lanes) {
     const vertical = byEdge
       ? rect.top < lane.bottom && rect.bottom > lane.top
       : pointer.y >= lane.top && pointer.y < lane.bottom;
-    const x = byEdge ? rect.left + LANE_INSET_PX : pointer.x;
+    const x = byEdge ? rect.left - shift + LANE_INSET_PX : pointer.x;
     if (vertical && x >= lane.left && x < lane.right) return lane.id;
   }
   return null;
 }
 
 /** Keyboard step of a dragged card in pixels. `lanes` are the plenary lane followed by the rooms
- *  (left to right), `rect` the card's current position. Breaks stay in the plenary lane.
+ *  (left to right), `rect` the card's current position (its left edge minus `homeShift`). Breaks stay in the plenary lane.
  *  Null when nothing would change (other key, edge of the grid or of the day). */
 export function keyboardMove(args: {
   key: string;

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/client";
 import type { Plan, PlanDay, PlanItem } from "../../../api/types";
 import {
-  applyMove, clampStart, displayRange, dropPlacement, keyboardMove, laneId, parseLane, pickLane, samePlacement,
+  applyMove, clampStart, displayRange, dropPlacement, homeShift, keyboardMove, laneId, parseLane, pickLane, samePlacement,
   sortByStart, unscheduledItems,
 } from "./applyMove";
 
@@ -223,6 +223,30 @@ describe("pickLane", () => {
   it("uses the left edge without a pointer (keyboard drags)", () => {
     const rect = { left: 376, right: 528, top: 170, bottom: 230 };
     expect(pickLane(lanes, placedInRoom, rect, null)).toBe(laneId(2));
+  });
+
+  it("takes the shift off the left edge of a plenary card drawn in a later column", () => {
+    // Two overlapping plenary cards share the span; the second starts over room 1 (left 320).
+    const left = (id: string) => lanes.find((l) => l.id === id)?.left;
+    const shift = homeShift(placedPlenary, 320, left);
+    expect(shift).toBe(220);
+    const rect = { left: 320, right: 528, top: 170, bottom: 230 };
+    expect(pickLane(lanes, placedPlenary, rect, { x: 450, y: 200 })).toBe(laneId(1));
+    expect(pickLane(lanes, placedPlenary, rect, { x: 450, y: 200 }, shift)).toBe(laneId(null));
+    // Dragged 120 px right, it lands in room 1, like a card of the first column would.
+    const moved = { ...rect, left: 440, right: 648 };
+    expect(pickLane(lanes, placedPlenary, moved, { x: 570, y: 200 }, shift)).toBe(laneId(1));
+  });
+
+  it("keeps a keyboard drag of a room card in the right column in its lane", () => {
+    const left = (id: string) => lanes.find((l) => l.id === id)?.left;
+    // Second of two side-by-side cards in room 1 starts at 296.
+    const shift = homeShift(placedInRoom, 296, left);
+    expect(shift).toBe(84);
+    expect(homeShift(unplaced, 296, left)).toBe(0);
+    expect(homeShift(item({ date: DAY.date, start_time: "10:00", room: 99 }), 296, left)).toBe(0);
+    const rect = { left: 296, right: 368, top: 170, bottom: 230 };
+    expect(pickLane(lanes, placedInRoom, rect, null, shift)).toBe(laneId(1));
   });
 
   it("finds no lane outside the grid", () => {

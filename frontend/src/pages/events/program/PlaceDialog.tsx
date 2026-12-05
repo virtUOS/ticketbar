@@ -11,13 +11,13 @@ import { useConfirm } from "../../../components/ConfirmProvider";
 import { Dialog } from "../../../components/Dialog";
 import { Button, ErrorNote, Field, Select } from "../../../components/ui";
 import { localized } from "../../../lib/i18nFields";
-import { isPlaced, timeOptions } from "../../../lib/planner";
+import { isPlaced, startOnGrid, timeOptions } from "../../../lib/planner";
 import { applyMove, type MoveResult } from "./applyMove";
 import { planItemTitle } from "./PlannerGrid";
 
 export const PLENARY = "plenary";
 
-/** Times of the day's grid plus `extra` (e.g. a stored time that is off the grid). */
+/** Times of the day's grid plus `extra` (e.g. a stored time outside the day's hours). */
 export function timesWithExtra(options: string[], extra: string | null): string[] {
   return extra !== null && !options.includes(extra) ? [...options, extra].sort() : options;
 }
@@ -42,7 +42,10 @@ export function PlaceDialog({ eventId, item, plan, onDone, onClose }: {
   const isBreak = item.kind === "break";
   const [date, setDate] = useState(() =>
     item.date !== null && plan.days.some((d) => d.date === item.date) ? item.date : (plan.days[0]?.date ?? ""));
-  const [time, setTime] = useState(item.start_time ?? "");
+  // A stored start off the current grid is replaced by the nearest grid time (and said so).
+  const stored = startOnGrid(item.start_time, plan.snap_minutes);
+  const offGrid = item.start_time !== null && stored !== item.start_time;
+  const [time, setTime] = useState(stored ?? "");
   const [room, setRoom] = useState(() => {
     if (isBreak || item.plenary) return PLENARY;
     if (item.room !== null) return String(item.room);
@@ -53,7 +56,7 @@ export function PlaceDialog({ eventId, item, plan, onDone, onClose }: {
 
   const day = plan.days.find((d) => d.date === date);
   const grid = day ? timeOptions(day, plan.snap_minutes) : [];
-  const times = timesWithExtra(grid, item.start_time !== null && date === item.date ? item.start_time : null);
+  const times = timesWithExtra(grid, stored !== null && date === item.date ? stored : null);
   const selectedTime = times.includes(time) ? time : (times[0] ?? "");
 
   async function finish(placement: { date: string | null; start_time: string | null; room: number | null; plenary: boolean }) {
@@ -93,7 +96,8 @@ export function PlaceDialog({ eventId, item, plan, onDone, onClose }: {
               {plan.days.map((d) => <option key={d.date} value={d.date}>{dayOptionLabel(d.date, lang)}</option>)}
             </Select>
           </Field>
-          <Field label={t("Time of day")}>
+          <Field label={t("Time of day")}
+                 hint={offGrid ? t("The stored time {{time}} is off the current grid; the nearest grid time is preselected.", { time: item.start_time }) : undefined}>
             <Select value={selectedTime} onChange={(e) => setTime(e.target.value)}>
               {times.map((x) => <option key={x} value={x}>{x}</option>)}
             </Select>

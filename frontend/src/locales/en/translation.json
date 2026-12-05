@@ -1,1 +1,8 @@
-{}
+{
+  "{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet._one": "{{count}} placement suggested. The dashed card shows where it would go; nothing is saved yet.",
+  "{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet._other": "{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet.",
+  "{{count}} e-mails sent_one": "{{count}} e-mail sent",
+  "{{count}} e-mails sent_other": "{{count}} e-mails sent",
+  "{{count}} e-mails with the current times will be sent._one": "{{count}} e-mail with the current times will be sent.",
+  "{{count}} e-mails with the current times will be sent._other": "{{count}} e-mails with the current times will be sent."
+}

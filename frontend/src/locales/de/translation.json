@@ -825,13 +825,18 @@
   "The program is marked as not published again. The public view comes with a later update.": "Das Programm gilt wieder als nicht veröffentlicht. Die öffentliche Ansicht kommt mit einem späteren Update.",
   "Withdraw publication": "Veröffentlichung zurücknehmen",
   "Inform speakers about their times?": "Vortragende über ihre Zeiten informieren?",
-  "{{count}} speakers will receive an e-mail with their current times.": "{{count}} Vortragende erhalten eine E-Mail mit ihren aktuellen Zeiten.",
+  "{{count}} e-mails with the current times will be sent._one": "{{count}} E-Mail mit den aktuellen Zeiten wird verschickt.",
+  "{{count}} e-mails with the current times will be sent._other": "{{count}} E-Mails mit den aktuellen Zeiten werden verschickt.",
   "Send e-mails": "E-Mails senden",
-  "{{count}} e-mails sent": "{{count}} Mails verschickt",
+  "{{count}} e-mails sent_one": "{{count}} E-Mail verschickt",
+  "{{count}} e-mails sent_other": "{{count}} E-Mails verschickt",
   "Suggest a schedule": "Vorschlag machen",
   "Inform speakers about times ({{count}})": "Vortragende über Zeiten informieren ({{count}})",
-  "{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet.": "{{count}} Vorschläge. Die gestrichelten Karten zeigen, wo die Punkte landen würden; es ist noch nichts gespeichert.",
+  "{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet._one": "{{count}} Vorschlag. Die gestrichelte Karte zeigt, wo der Punkt landen würde; es ist noch nichts gespeichert.",
+  "{{count}} placements suggested. The dashed cards show where they would go; nothing is saved yet._other": "{{count}} Vorschläge. Die gestrichelten Karten zeigen, wo die Punkte landen würden; es ist noch nichts gespeichert.",
   "Does not fit: {{titles}}": "Passt nicht: {{titles}}",
   "Apply": "Übernehmen",
-  "Discard": "Verwerfen"
+  "Discard": "Verwerfen",
+  "A value in {{language}} is required.": "Ein Wert auf {{language}} ist Pflicht.",
+  "The stored time {{time}} is off the current grid; the nearest grid time is preselected.": "Die gespeicherte Zeit {{time}} liegt nicht im aktuellen Takt; die nächstgelegene Zeit im Takt ist vorausgewählt."
 }

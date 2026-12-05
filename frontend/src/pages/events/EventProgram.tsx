@@ -25,7 +25,7 @@ import { mergePreview } from "../../lib/suggestionPreview";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
 import {
-  applyMove, dropPlacement, keyboardMove, laneId, parseLane, pickLane, samePlacement, type TrackFilter,
+  applyMove, dropPlacement, homeShift, keyboardMove, laneId, parseLane, pickLane, samePlacement, type TrackFilter,
 } from "./program/applyMove";
 import { NewItemDialog } from "./program/NewItemDialog";
 import { PlaceDialog } from "./program/PlaceDialog";
@@ -40,18 +40,19 @@ const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const activeItem = (active: Active | null): PlanItem | undefined =>
   (active?.data.current as { item?: PlanItem } | undefined)?.item;
 
-/** Lane under the pointer, or under the left edge for plenary cards and keyboard drags (`pickLane`). */
-const laneCollision: CollisionDetection = ({ active, collisionRect, droppableRects, droppableContainers, pointerCoordinates }) => {
+type LaneRects = Map<string | number, { left: number }>;
+
+/** The dragged card's `homeShift`, taken once per drag: the first call measures it (at the drag's
+ *  start the card's initial rect and the lanes' rects are measured alike), later calls reuse it,
+ *  because dnd-kit keeps the lanes' rects up to date while the grid scrolls but not the initial rect. */
+function shiftOf(cache: { current: number | null }, active: Active | null, rects: LaneRects, fallbackLeft: number): number {
   const item = activeItem(active);
-  if (!item) return [];
-  const lanes = droppableContainers.flatMap((container) => {
-    const rect = droppableRects.get(container.id);
-    return rect ? [{ id: String(container.id), left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }] : [];
-  });
-  const id = pickLane(lanes, item, collisionRect, pointerCoordinates);
-  const container = id === null ? undefined : droppableContainers.find((c) => String(c.id) === id);
-  return container ? [{ id: container.id, data: { droppableContainer: container, value: 0 } }] : [];
-};
+  if (cache.current === null && item) {
+    cache.current = homeShift(item, active?.rect.current.initial?.left ?? fallbackLeft,
+                              (laneKey) => rects.get(laneKey)?.left);
+  }
+  return cache.current ?? 0;
+}
 
 function dayLabel(date: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })
@@ -72,6 +73,7 @@ export function EventProgram() {
   const busyRef = useRef(false);
   const [dragging, setDragging] = useState<PlanItem | null>(null);
   const keyboardDrag = useRef(false);
+  const dragShift = useRef<number | null>(null);
   const lastAnnounced = useRef("");
   const [focusId, setFocusId] = useState<string | null>(null);
   const [placing, setPlacing] = useState<PlanItem | null>(null);
@@ -98,6 +100,20 @@ export function EventProgram() {
     setFocusId(null);
   }, [focusId, plan, day?.date]);
 
+  /** Lane under the pointer, or under the left edge for plenary cards and keyboard drags (`pickLane`). */
+  const laneCollision = useCallback<CollisionDetection>(({ active, collisionRect, droppableRects, droppableContainers, pointerCoordinates }) => {
+    const item = activeItem(active);
+    if (!item) return [];
+    const lanes = droppableContainers.flatMap((container) => {
+      const rect = droppableRects.get(container.id);
+      return rect ? [{ id: String(container.id), left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }] : [];
+    });
+    const shift = shiftOf(dragShift, active, droppableRects, collisionRect.left);
+    const id = pickLane(lanes, item, collisionRect, pointerCoordinates, shift);
+    const container = id === null ? undefined : droppableContainers.find((c) => String(c.id) === id);
+    return container ? [{ id: container.id, data: { droppableContainer: container, value: 0 } }] : [];
+  }, []);
+
   // The keyboard coordinate getter is created once; it reads the current grid through this ref.
   const grid = useRef({ day, step, rooms: plan?.rooms ?? [] });
   grid.current = { day, step, rooms: plan?.rooms ?? [] };
@@ -111,8 +127,10 @@ export function EventProgram() {
       const rect = context.droppableRects.get(id);
       return rect ? [{ id, left: rect.left, top: rect.top }] : [];
     });
+    const shift = shiftOf(dragShift, context.active, context.droppableRects, context.collisionRect.left);
+    const rect = { left: context.collisionRect.left - shift, top: context.collisionRect.top };
     const move = keyboardMove({
-      key: event.code, rect: context.collisionRect, lanes, day: d, step: s,
+      key: event.code, rect, lanes, day: d, step: s,
       duration: item.duration_minutes, isBreak: item.kind === "break",
     });
     return move ? { x: currentCoordinates.x + move.dx, y: currentCoordinates.y + move.dy } : currentCoordinates;
@@ -151,11 +169,13 @@ export function EventProgram() {
 
   function onDragStart({ active, activatorEvent }: DragStartEvent) {
     setDragging(activeItem(active) ?? null);
+    dragShift.current = null;
     keyboardDrag.current = activatorEvent instanceof KeyboardEvent;
   }
 
   function onDragEnd({ active, over }: DragEndEvent) {
     setDragging(null);
+    dragShift.current = null;
     const item = activeItem(active);
     const placement = placementOf(active, over);
     if (item && placement) void move(item, placement, keyboardDrag.current);
@@ -243,7 +263,8 @@ export function EventProgram() {
     if (first) setDayDate(first.date);
   });
 
-  /** All or nothing: on `stale` nothing was placed, so the plan is reloaded and the preview dropped. */
+  /** All or nothing: on `stale` nothing was placed, so the plan is reloaded and the preview dropped.
+   *  On any other error nothing was placed either; the preview is dropped and the error shown. */
   const applyPreview = () => exclusive(async () => {
     if (!suggestion) return;
     setNotice(null);
@@ -252,8 +273,8 @@ export function EventProgram() {
       setSuggestion(null);
       setMoveError(null);
     } catch (error) {
-      if (!(error instanceof ApiError && error.code === "stale")) throw error;
       setSuggestion(null);
+      if (!(error instanceof ApiError && error.code === "stale")) throw error;
       try {
         setPlan(await getPlan(event.id));
       } catch (reloadError) {
@@ -283,7 +304,7 @@ export function EventProgram() {
   const informSpeakers = (count: number) => exclusive(async () => {
     const ok = await confirm({
       title: t("Inform speakers about their times?"),
-      body: t("{{count}} speakers will receive an e-mail with their current times.", { count }),
+      body: t("{{count}} e-mails with the current times will be sent.", { count }),
       confirmLabel: t("Send e-mails"),
     });
     if (!ok) return;
@@ -311,7 +332,7 @@ export function EventProgram() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <span>{t("Grid")}</span>
-            <Select value={plan.snap_minutes} disabled={readOnly || busy} className="!w-auto"
+            <Select value={plan.snap_minutes} disabled={readOnly || busy || suggestion !== null} className="!w-auto"
                     onChange={(e) => void changeSnap(Number(e.target.value))}>
               {SNAP_OPTIONS.map((m) => <option key={m} value={m}>{t("{{count}} minutes", { count: m })}</option>)}
             </Select>
@@ -361,7 +382,7 @@ export function EventProgram() {
         )}
         <WarningsBar warnings={plan.warnings} items={plan.items} onShow={show} />
         <DndContext sensors={sensors} collisionDetection={laneCollision}
-                    onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}
+                    onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => { setDragging(null); dragShift.current = null; }}
                     accessibility={{
                       announcements,
                       screenReaderInstructions: {
@@ -396,7 +417,9 @@ export function EventProgram() {
                                onOpenPlace={setPlacing} disabled={disabled || plan.days.length === 0} busy={busy} />
             </aside>
           </div>
-          <DragOverlay dropAnimation={null}>
+          {/* No margin from the surrounding `space-y-*`: it would shift the fixed overlay (and with it the
+              drop time) 16 px below the card. */}
+          <DragOverlay dropAnimation={null} style={{ margin: 0 }}>
             {dragging ? <DragPreview item={dragging} lang={lang} /> : null}
           </DragOverlay>
         </DndContext>

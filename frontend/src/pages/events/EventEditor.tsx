@@ -215,7 +215,7 @@ export function EventOverview() {
     try {
       // Removing (or moving) a day loses the placements on it: ask first, with fresh numbers.
       const go = !patch.days || await confirmRemovedDays(
-        initial.days, form.days,
+        form.days,
         async () => (await getEvent(event.id)).placed_by_date,
         (count) => confirm({
           title: t("Remove days from the program?"),

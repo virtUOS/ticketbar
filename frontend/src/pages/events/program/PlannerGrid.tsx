@@ -2,7 +2,8 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Grid of one plan day: a time axis from `day.start` to `day.end`, the lane "Plenary (all rooms)"
- *  and one column per room. Plenary items span the plenary lane and all room columns. Lanes are
+ *  and one column per room. Plenary items span the plenary lane and all room columns. Cards that
+ *  overlap in one lane (or plenary cards among themselves) share its width side by side (`laneColumns`). Lanes are
  *  drop targets of the surrounding `DndContext` (in `EventProgram`); placed cards can be dragged
  *  with the pointer and the keyboard. Items in `ghostIds` (the suggestion preview) are drawn dashed. */
 import type { CSSProperties, ReactNode } from "react";
@@ -12,7 +13,9 @@ import { TriangleAlert } from "lucide-react";
 import type { PlanDay, PlanItem, PlanWarning, Room, Track } from "../../../api/types";
 import { TRACK_SWATCH, type TrackColor } from "../../../lib/contributions";
 import { localized } from "../../../lib/i18nFields";
-import { PX_PER_MINUTE, fromMinutes, itemsOfDay, toMinutes, warningLabelKey } from "../../../lib/planner";
+import {
+  PX_PER_MINUTE, fromMinutes, itemsOfDay, laneColumns, toMinutes, warningLabelKey, type LaneSlot,
+} from "../../../lib/planner";
 import { displayRange, laneId, sortByStart } from "./applyMove";
 
 /** Draggable id of an item (cards and the unscheduled list share it; an item is only in one). */
@@ -67,8 +70,18 @@ export function PlannerGrid({
   const hours: number[] = [];
   for (let m = Math.ceil(dayStart / 60) * 60; m <= dayEnd; m += 60) hours.push(m);
 
+  // Cards that overlap in one lane are drawn side by side (by their drawn position, see `displayRange`).
+  const drawn = (item: PlanItem): [number, number] => {
+    const { top, height } = displayRange(item, day);
+    return [top, top + height];
+  };
+  const slots = new Map<number, LaneSlot>([
+    ...laneColumns(plenary, drawn),
+    ...[...byRoom.values()].flatMap((list) => [...laneColumns(list, drawn)]),
+  ]);
+
   const card = (item: PlanItem) => (
-    <PlanCard key={item.id} item={item} day={day} lang={lang}
+    <PlanCard key={item.id} item={item} day={day} lang={lang} slot={slots.get(item.id) ?? FULL_WIDTH}
               color={item.track === null ? undefined : trackById.get(item.track)?.color}
               warnings={warnings.get(item.id) ?? []} onOpenPlace={onOpenPlace}
               ghost={ghostIds?.has(item.id) ?? false} disabled={disabled || (ghostIds?.has(item.id) ?? false)}
@@ -127,8 +140,11 @@ function Lane({ id, label, plenary = false, children }: {
   );
 }
 
-function PlanCard({ item, day, lang, color, warnings, onOpenPlace, ghost, disabled, dragDisabled, dimmed }: {
-  item: PlanItem; day: PlanDay; lang: string; color?: string; warnings: PlanWarning[];
+const FULL_WIDTH: LaneSlot = { column: 0, columns: 1 };
+const CARD_GAP_PX = 4;
+
+function PlanCard({ item, day, lang, slot, color, warnings, onOpenPlace, ghost, disabled, dragDisabled, dimmed }: {
+  item: PlanItem; day: PlanDay; lang: string; slot: LaneSlot; color?: string; warnings: PlanWarning[];
   onOpenPlace: (item: PlanItem) => void; ghost: boolean; disabled: boolean; dragDisabled: boolean; dimmed: boolean;
 }) {
   const { t } = useTranslation();
@@ -139,12 +155,20 @@ function PlanCard({ item, day, lang, color, warnings, onOpenPlace, ghost, disabl
     attributes: { roleDescription: t("movable item") },
   });
   const { top, height } = displayRange(item, day);
-  const style: CSSProperties = { top, height };
+  const style: CSSProperties = {
+    top,
+    height,
+    left: `calc(${(slot.column * 100) / slot.columns}% + ${CARD_GAP_PX}px)`,
+    width: `calc(${100 / slot.columns}% - ${2 * CARD_GAP_PX}px)`,
+  };
   const texts = warningTexts(warnings, t);
   const title = planItemTitle(item, lang);
+  // Side by side the card is narrow: the "Schedule…" button wraps below the text instead of squeezing it.
+  const narrow = slot.columns > 1;
   return (
     <div ref={setNodeRef} style={style}
-         className={`pointer-events-auto absolute inset-x-1 z-10 flex overflow-hidden rounded-md border text-xs shadow-sm ${
+         className={`pointer-events-auto absolute z-10 flex overflow-hidden rounded-md border text-xs shadow-sm ${
+           narrow ? "flex-wrap content-start" : ""} ${
            item.kind === "break"
              ? "border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
              : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950"} ${
@@ -152,7 +176,7 @@ function PlanCard({ item, day, lang, color, warnings, onOpenPlace, ghost, disabl
       <span aria-hidden className={`w-1.5 shrink-0 ${color ? TRACK_SWATCH[color as TrackColor] ?? "bg-slate-400" : "bg-transparent"}`} />
       <div ref={setActivatorNodeRef} id={`plan-item-${item.id}`} {...attributes} {...listeners} tabIndex={0}
            aria-label={[title, timeRange(item), ...texts].join(", ")}
-           className={`min-w-0 flex-1 px-1.5 py-0.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 ${
+           className={`${narrow ? "min-w-[4.5rem]" : "min-w-0"} flex-1 px-1.5 py-0.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 ${
              disabled ? "" : "cursor-grab touch-none"}`}>
         <div className="flex items-start gap-1">
           {texts.length > 0 && (

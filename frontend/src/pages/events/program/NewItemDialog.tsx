@@ -33,16 +33,23 @@ export function NewItemDialog({ eventId, kind, plan, onDone, onClose }: {
   const [room, setRoom] = useState(PLENARY);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // Our own "required" message only after a submit attempt (the field itself already marks it).
+  const [attempted, setAttempted] = useState(false);
   const fields = errorFields(error);
 
   const day = plan.days.find((d) => d.date === date);
   const times = day ? timeOptions(day, plan.snap_minutes) : [];
   const selectedTime = times.includes(time) ? time : (times[0] ?? "");
-  const titleError = [fieldError(fields, "title_de", t), fieldError(fields, "title_en", t)].filter(Boolean).join(" ");
+  const titleMissing = attempted && form.title_de.trim() === "";
+  const titleError = titleMissing
+    ? t("The German title is required.")
+    : [fieldError(fields, "title_de", t), fieldError(fields, "title_en", t)].filter(Boolean).join(" ");
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
+    setAttempted(true);
+    if (form.title_de.trim() === "") return;
     setSaving(true);
     let created;
     try {
@@ -78,13 +85,12 @@ export function NewItemDialog({ eventId, kind, plan, onDone, onClose }: {
         <ErrorNote error={error} shownFields={["title_de", "title_en", "duration_minutes"]} />
         <div>
           <TranslatableField label={t("Title")} required labelClassName={labelClass}
-                             hint={t("The German title is required.")}
                              values={{ de: form.title_de, en: form.title_en }}
                              onChange={(l, value) => setForm((f) => ({ ...f, [`title_${l}`]: value }))} />
           {titleError && <span role="alert" className={errorClass}>{titleError}</span>}
         </div>
         <Field label={t("Duration (minutes)")} error={fieldError(fields, "duration_minutes", t)}>
-          <TextInput type="number" min={1} max={600} value={form.duration}
+          <TextInput type="number" min={1} max={600} value={form.duration} aria-label={t("Duration (minutes)")}
                      onChange={(e) => setForm((f) => ({ ...f, duration: e.target.value }))} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">

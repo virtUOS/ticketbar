@@ -84,9 +84,73 @@ export function keyboardStep(
   }
 }
 
-/** All times from the day's start to its end (both included) on the grid. */
+/** All grid times within the day (both ends included). The grid counts from midnight
+ *  (`minutes % step == 0`), not from the day's start: a day from 09:15 with step 10 starts at 09:20. */
 export function timeOptions(day: PlanDay, step: number): string[] {
   const out: string[] = [];
-  for (let m = toMinutes(day.start); m <= toMinutes(day.end); m += step) out.push(fromMinutes(m));
+  for (let m = Math.ceil(toMinutes(day.start) / step) * step; m <= toMinutes(day.end); m += step) out.push(fromMinutes(m));
   return out;
+}
+
+/** Grid time closest to `time` (ties go to the earlier one). */
+export function nearestGridTime(time: string, step: number): string {
+  return fromMinutes(Math.floor((toMinutes(time) + (step - 1) / 2) / step) * step);
+}
+
+/** A stored start if it lies on the current grid, else the nearest grid time (the grid may have
+ *  changed since the item was placed; saving an off-grid time would fail with `off_grid`). */
+export function startOnGrid(start: string | null, step: number): string | null {
+  if (start === null) return null;
+  return toMinutes(start) % step === 0 ? start : nearestGridTime(start, step);
+}
+
+export interface LaneSlot {
+  /** 0-based column of the item inside its lane. */
+  column: number;
+  /** Number of columns the lane is split into while this item is shown. */
+  columns: number;
+}
+
+/** Side-by-side layout of the cards in one lane, like a calendar's day view: items that overlap
+ *  (directly or through others) form a group; each item takes the first column free at its start,
+ *  and every item of a group shares the group's column count. Items without a time are left out.
+ *  `range` gives an item's [start, end) in any unit; by default its minutes (the grid passes the
+ *  drawn pixel range, since items outside the day's hours are drawn at the edge). */
+export function laneColumns(
+  items: PlanItem[],
+  range: (item: PlanItem) => [number, number] = (i) => {
+    const start = toMinutes(i.start_time as string);
+    return [start, start + i.duration_minutes];
+  },
+): Map<number, LaneSlot> {
+  const timed = items
+    .filter((i) => i.start_time !== null)
+    .map((i) => {
+      const [start, end] = range(i);
+      return { id: i.id, start, end: Math.max(end, start + 1) };
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end || a.id - b.id);
+  const result = new Map<number, LaneSlot>();
+  let group: { id: number; column: number }[] = [];
+  let columnEnds: number[] = [];
+  let groupEnd = -Infinity;
+  const close = () => {
+    for (const g of group) result.set(g.id, { column: g.column, columns: columnEnds.length });
+    group = [];
+    columnEnds = [];
+  };
+  for (const entry of timed) {
+    if (entry.start >= groupEnd) close();
+    let column = columnEnds.findIndex((end) => end <= entry.start);
+    if (column < 0) {
+      column = columnEnds.length;
+      columnEnds.push(entry.end);
+    } else {
+      columnEnds[column] = entry.end;
+    }
+    group.push({ id: entry.id, column });
+    groupEnd = Math.max(groupEnd, entry.end);
+  }
+  close();
+  return result;
 }

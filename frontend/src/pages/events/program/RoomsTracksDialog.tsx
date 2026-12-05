@@ -54,7 +54,10 @@ export function RoomsTracksDialog({ eventId, plan, onPlan, onClose }: {
     patch: (id, f) => patchRoom(eventId, id, { name_de: f.name_de, name_en: f.name_en }),
     order: (ids) => orderRooms(eventId, ids),
     remove: async (room) => {
-      const count = plan.items.filter((i) => i.room === room.id && isPlaced(i)).length;
+      // Count from a fresh plan: the page's plan can be stale (others plan at the same time).
+      const fresh = await getPlan(eventId);
+      onPlan(fresh);
+      const count = fresh.items.filter((i) => i.room === room.id && isPlaced(i)).length;
       const ok = await confirm({
         title: t("Delete the room \"{{name}}\"?", { name: localized(room.name_de, room.name_en, lang) }),
         body: count > 0
