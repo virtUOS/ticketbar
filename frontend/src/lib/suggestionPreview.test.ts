@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Plan, PlanItem, Suggestion } from "../api/types";
-import { previewItems } from "./suggestionPreview";
+import { mergePreview, previewItems } from "./suggestionPreview";
 
 const item = (id: number, over: Partial<PlanItem> = {}): PlanItem => ({
   id, kind: "session", title_de: "", title_en: "", duration_minutes: 30, track: null,
@@ -35,5 +35,20 @@ describe("previewItems", () => {
     ], unplaced: [] };
     expect(previewItems(plan([original]), s).map((i) => i.id)).toEqual([1]);
     expect(original.start_time).toBeNull();
+  });
+});
+
+describe("mergePreview", () => {
+  const placed = item(1, { date: "2027-10-05", start_time: "09:00", room: 7 });
+  const s: Suggestion = { placements: [{ id: 2, version: 1, date: "2027-10-05", start_time: "10:00", room: 8 }], unplaced: [3] };
+  const merged = mergePreview(plan([placed, item(2), item(3)]), s);
+  it("keeps placed items and puts the proposed ones at their proposed place", () => {
+    expect(merged.items.map((i) => i.id)).toEqual([1, 2, 3]);
+    expect(merged.items[0]).toBe(placed);
+    expect(merged.items[1]).toMatchObject({ start_time: "10:00", room: 8 });
+    expect(merged.items[2].start_time).toBeNull();
+  });
+  it("marks only the proposed ids as ghosts", () => {
+    expect([...merged.ghostIds]).toEqual([2]);
   });
 });

@@ -13,3 +13,10 @@ export function previewItems(plan: Plan, s: Suggestion): PlanItem[] {
     return item ? [{ ...item, date: p.date, start_time: p.start_time, room: p.room, plenary: false }] : [];
   });
 }
+
+/** Items for the grid while a suggestion is shown: every plan item, the suggested ones at their
+ *  proposed place, plus the ids of the proposed ones (drawn as ghosts). */
+export function mergePreview(plan: Plan, s: Suggestion): { items: PlanItem[]; ghostIds: Set<number> } {
+  const proposed = new Map(previewItems(plan, s).map((i) => [i.id, i]));
+  return { items: plan.items.map((i) => proposed.get(i.id) ?? i), ghostIds: new Set(proposed.keys()) };
+}

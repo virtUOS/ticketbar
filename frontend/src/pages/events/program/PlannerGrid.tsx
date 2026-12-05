@@ -4,7 +4,7 @@
 /** Grid of one plan day: a time axis from `day.start` to `day.end`, the lane "Plenary (all rooms)"
  *  and one column per room. Plenary items span the plenary lane and all room columns. Lanes are
  *  drop targets of the surrounding `DndContext` (in `EventProgram`); placed cards can be dragged
- *  with the pointer and the keyboard. With `preview`, those items are shown instead, read-only. */
+ *  with the pointer and the keyboard. Items in `ghostIds` (the suggestion preview) are drawn dashed. */
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
@@ -43,8 +43,8 @@ export interface PlannerGridProps {
   warnings: Map<number, PlanWarning[]>;
   /** Opens the dialog "Schedule…" (Task 9). */
   onOpenPlace: (item: PlanItem) => void;
-  /** Items to show instead of `items`, read-only (the suggestion preview, Task 10). */
-  preview?: PlanItem[];
+  /** Ids of proposed items (the suggestion preview, Task 10): drawn dashed; `items` already holds their proposed places. */
+  ghostIds?: ReadonlySet<number>;
   /** No dragging and no buttons (read-only event). */
   disabled?: boolean;
   /** A move is being saved: no dragging, buttons stay. */
@@ -54,14 +54,14 @@ export interface PlannerGridProps {
 }
 
 export function PlannerGrid({
-  day, rooms, tracks, items, warnings, onOpenPlace, preview, disabled = false, busy = false, activeId = null,
+  day, rooms, tracks, items, warnings, onOpenPlace, ghostIds, disabled = false, busy = false, activeId = null,
 }: PlannerGridProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const dayStart = toMinutes(day.start);
   const dayEnd = toMinutes(day.end);
   const height = (dayEnd - dayStart) * PX_PER_MINUTE;
-  const { plenary, byRoom } = itemsOfDay(preview ?? items, day.date);
+  const { plenary, byRoom } = itemsOfDay(items, day.date);
   const trackById = new Map(tracks.map((tr) => [tr.id, tr]));
   const columns = `${TIME_AXIS} ${PLENARY_LANE} ${rooms.map(() => ROOM_LANE).join(" ")}`.trim();
   const hours: number[] = [];
@@ -71,7 +71,7 @@ export function PlannerGrid({
     <PlanCard key={item.id} item={item} day={day} lang={lang}
               color={item.track === null ? undefined : trackById.get(item.track)?.color}
               warnings={warnings.get(item.id) ?? []} onOpenPlace={onOpenPlace}
-              ghost={preview !== undefined} disabled={disabled || preview !== undefined}
+              ghost={ghostIds?.has(item.id) ?? false} disabled={disabled || (ghostIds?.has(item.id) ?? false)}
               dragDisabled={busy}
               dimmed={activeId === item.id} />
   );

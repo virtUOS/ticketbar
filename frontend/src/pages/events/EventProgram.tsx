@@ -21,7 +21,7 @@ import { useConfirm } from "../../components/ConfirmProvider";
 import { Badge, Button, EmptyState, ErrorNote, PageHeader, Segmented, Select } from "../../components/ui";
 import { localized } from "../../lib/i18nFields";
 import { warningsByItem } from "../../lib/planner";
-import { previewItems } from "../../lib/suggestionPreview";
+import { mergePreview } from "../../lib/suggestionPreview";
 import { useApi } from "../../lib/useApi";
 import { useEventContext } from "./EventEditor";
 import {
@@ -85,7 +85,8 @@ export function EventProgram() {
   const day: PlanDay | undefined = plan?.days.find((d) => d.date === dayDate) ?? plan?.days[0];
   const step = plan?.snap_minutes ?? 15;
   const warnings = useMemo(() => warningsByItem(plan?.warnings ?? []), [plan]);
-  const preview = useMemo(() => (plan && suggestion ? previewItems(plan, suggestion) : undefined), [plan, suggestion]);
+  const preview = useMemo(() => (plan && suggestion ? mergePreview(plan, suggestion) : undefined), [plan, suggestion]);
+  const shownItems = preview?.items ?? plan?.items ?? [];
 
   useEffect(() => {
     if (!focusId) return;
@@ -315,9 +316,9 @@ export function EventProgram() {
               {SNAP_OPTIONS.map((m) => <option key={m} value={m}>{t("{{count}} minutes", { count: m })}</option>)}
             </Select>
           </label>
-          <Button disabled={readOnly || busy || plan.days.length === 0} onClick={() => setNewKind("break")}>{t("Add break")}</Button>
-          <Button disabled={readOnly || busy} onClick={() => setNewKind("session")}>{t("New session")}</Button>
-          <Button disabled={readOnly || busy} onClick={() => setRoomsOpen(true)}>{t("Rooms & tracks")}</Button>
+          <Button disabled={readOnly || busy || suggestion !== null || plan.days.length === 0} onClick={() => setNewKind("break")}>{t("Add break")}</Button>
+          <Button disabled={readOnly || busy || suggestion !== null} onClick={() => setNewKind("session")}>{t("New session")}</Button>
+          <Button disabled={readOnly || busy || suggestion !== null} onClick={() => setRoomsOpen(true)}>{t("Rooms & tracks")}</Button>
           <Button disabled={readOnly || busy || suggestion !== null || plan.days.length === 0 || plan.rooms.length === 0}
                   onClick={() => void suggest()}>{t("Suggest a schedule")}</Button>
           <Badge tone={plan.published ? "ok" : "muted"}>{plan.published ? t("Published") : t("Not published")}</Badge>
@@ -383,7 +384,7 @@ export function EventProgram() {
                     </p>
                   )}
                   {day && (
-                    <PlannerGrid day={day} rooms={plan.rooms} tracks={plan.tracks} items={plan.items} preview={preview}
+                    <PlannerGrid day={day} rooms={plan.rooms} tracks={plan.tracks} items={shownItems} ghostIds={preview?.ghostIds}
                                  warnings={warnings} onOpenPlace={setPlacing} disabled={disabled} busy={busy}
                                  activeId={dragging?.id ?? null} />
                   )}
@@ -391,7 +392,7 @@ export function EventProgram() {
               )}
             </div>
             <aside className="w-full shrink-0 lg:w-72">
-              <UnscheduledList items={plan.items} tracks={plan.tracks} filter={trackFilter} onFilter={setTrackFilter}
+              <UnscheduledList items={shownItems} tracks={plan.tracks} filter={trackFilter} onFilter={setTrackFilter}
                                onOpenPlace={setPlacing} disabled={disabled || plan.days.length === 0} busy={busy} />
             </aside>
           </div>
