@@ -104,6 +104,17 @@ class PublicProgramTests(TestCase):
         for item in cases.values():
             self.assertEqual(item in visible, is_publicly_visible(item), item.title)
 
+    def test_placed_needs_room_or_plenary(self):
+        orphan = self.item("Ohne Raum", room=None, plenary=False)
+        self.assertFalse(is_publicly_visible(orphan))
+        self.assertNotIn(orphan, set(visible_items(self.event)))
+
+    def test_days_in_local_time(self):
+        self.item()
+        (day, *_) = self.get().json()["days"]
+        self.assertEqual(day["start"], localtime(self.event.starts_at).strftime("%H:%M"))
+        self.assertNotEqual(day["start"], self.event.starts_at.strftime("%H:%M"))
+
     def test_item_keys_exact(self):
         item = self.item()
         Contributor.objects.create(item=item, name="Ada", affiliation="Uni")
