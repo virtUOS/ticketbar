@@ -151,13 +151,17 @@ def track_entry(track):
 
 
 def pending_schedule_notifications(event, *, lock=False):
-    """Accepted, placed items whose submitter (active) has not been told the
-    current placement yet."""
+    """Accepted, placed items whose submitter (active) has already been told
+    the decision but not the current placement yet.
+
+    A schedule mail never precedes the (reversible) acceptance mail, so items
+    whose decision has not been communicated do not count."""
     qs = Item.objects.filter(
         event=event,
         status=Item.Status.ACCEPTED,
         submitted_by__isnull=False,
         submitted_by__status__in=NOTIFIABLE,
+        decision_notified_at__isnull=False,
     ).select_related("submitted_by", "room")
     if lock:
         qs = qs.select_for_update(of=("self",))

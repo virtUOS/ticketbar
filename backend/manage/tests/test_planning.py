@@ -8,6 +8,7 @@ from django.core import mail
 from django.utils import timezone
 
 from events.models import Event, EventDay
+from events.testing import make_event
 from manage.tests.test_events import EventSetup, add_registration
 from program import planning
 from program.models import Contributor, Item, Room, Track
@@ -615,6 +616,26 @@ class SuggestApiTests(PlanningSetup):
             self.assertEqual(resp.status_code, 400, junk)
         self.assertEqual(self.snapshot(), before)
 
+    def test_apply_with_item_of_other_event_is_404(self):
+        a = self.session("A")
+        other_event = make_event(self.hoi, title_de="Andere")
+        foreign = Item.objects.create(
+            event=other_event, title_de="Fremd", duration_minutes=30, status="accepted"
+        )
+        base = {"version": 1, "date": "2027-10-06", "start_time": "10:00", "room": self.room_a.pk}
+        before = self.snapshot()
+        resp = self.as_user(self.member).post(
+            self.apply_url(),
+            {"placements": [{**base, "id": a.pk}, {**base, "id": foreign.pk, "start_time": "11:00"}]},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 404, resp.content)
+        self.assertEqual(self.snapshot(), before)
+        a.refresh_from_db()
+        foreign.refresh_from_db()
+        self.assertFalse(a.is_placed)
+        self.assertEqual((foreign.date, foreign.version), (None, 1))
+
     def test_apply_rejects_empty_list(self):
         for body in ({"placements": []}, {}, {"placements": "x"}):
             resp = self.as_user(self.member).post(self.apply_url(), body, format="json")
@@ -678,6 +699,12 @@ class ScheduleNotifyTests(PlanningSetup):
     def setUp(self):
         super().setUp()
         self.reg = add_registration(self.event, self.quota, "confirmed")
+
+    def session(self, title="Talk", *, reg=None, **kw):
+        # Submitted items count only once their decision has been communicated.
+        if reg is not None:
+            kw.setdefault("decision_notified_at", timezone.now())
+        return super().session(title, reg=reg, **kw)
 
     def placed(self, title="Talk", reg=None, **kw):
         item = self.session(title, reg=reg or self.reg, **kw)
@@ -765,7 +792,8 @@ class ScheduleNotifyTests(PlanningSetup):
         self.assertEqual(self.client.get(self.notify_url()).status_code, 405)
 
     def test_unplaced_by_decision_is_not_pending(self):
-        item = self.placed()
+        # A communicated decision cannot be taken back, so the decision is still open here.
+        item = self.placed(decision_notified_at=None)
         resp = self.as_user(self.member).post(
             self.url(suffix=f"items/{item.pk}/decide/"), {"decision": "submitted"}, format="json"
         )
@@ -774,3 +802,26 @@ class ScheduleNotifyTests(PlanningSetup):
         self.assertFalse(item.is_placed)
         self.assertEqual(self.pending(), 0)
         self.assertEqual(self.as_user(self.member).post(self.notify_url()).json(), {"sent": 0})
+
+    def test_decision_not_yet_notified_is_not_pending(self):
+        item = self.placed("Fresh", decision_notified_at=None)
+        self.assertTrue(item.is_placed)
+        self.assertEqual(self.pending(), 0)
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.as_user(self.member).post(self.notify_url())
+        self.assertEqual(resp.json(), {"sent": 0})
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(self.reg.timeline.filter(kind="contribution_scheduled").exists())
+
+        resp = self.client.post(self.url(suffix="items/notify/"), {}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json(), {"sent": 1})
+        self.assertEqual(self.pending(), 1)
+        self.assertEqual(self.client.post(self.notify_url()).json(), {"sent": 1})
+        self.assertEqual(self.reg.timeline.filter(kind="contribution_scheduled").count(), 1)
+
+    def test_read_only_member_cannot_notify(self):
+        self.placed()
+        Event.objects.filter(pk=self.event.pk).update(locked_by_admin=True)
+        self.assertEqual(self.as_user(self.member).post(self.notify_url()).status_code, 403)
+        self.assertFalse(self.reg.timeline.filter(kind="contribution_scheduled").exists())
