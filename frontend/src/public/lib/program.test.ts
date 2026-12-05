@@ -136,6 +136,8 @@ describe("dayGrid", () => {
     const grid = dayGrid(items, [A, B, C], range("09:00", "14:00"));
     const total = grid.columns.reduce((s, c) => s + c.span, 0);
     expect(grid.cells.flatMap((c) => c.items).length).toBe(items.length);
+    // The 11:00 break overlaps the 11:20 talk in A: both end up in one full-width cell.
+    expect(grid.cells.find((c) => c.items.some((i) => i.plenary))?.items).toHaveLength(2);
     for (const c of grid.cells) {
       expect(c.rowEnd).toBeGreaterThan(c.rowStart);
       expect(c.colStart + c.colSpan - 1).toBeLessThanOrEqual(total);

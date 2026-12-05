@@ -45,7 +45,8 @@ type Lookup = {
   track: (id: number | null) => { name: string; dot: string } | null;
 };
 
-export function ProgramPage({ slug, variant }: { slug: string; variant: "page" | "embed" }) {
+/** `back` (embed only): a link shown above the tabs, e.g. back to the organizer list. */
+export function ProgramPage({ slug, variant, back }: { slug: string; variant: "page" | "embed"; back?: ReactNode }) {
   const t = useT();
   const lang = useLang();
   const embed = variant === "embed";
@@ -107,10 +108,20 @@ export function ProgramPage({ slug, variant }: { slug: string; variant: "page" |
     embed ? <EmbedLayout>{children}</EmbedLayout> : <PageLayout>{children}</PageLayout>;
 
   if (missing) {
-    return wrap(<h1 className="text-2xl font-semibold">{t("Program not found")}</h1>);
+    return wrap(
+      <>
+        {back}
+        <h1 className="text-2xl font-semibold">{t("Program not found")}</h1>
+      </>,
+    );
   }
   if (!data) {
-    return wrap(loadError ? <p role="alert">{loadError}</p> : <p role="status">{t("Loading …")}</p>);
+    return wrap(
+      <>
+        {back}
+        {loadError ? <p role="alert">{loadError}</p> : <p role="status">{t("Loading …")}</p>}
+      </>,
+    );
   }
 
   const hasItems = data.published && data.items.length > 0;
@@ -118,9 +129,16 @@ export function ProgramPage({ slug, variant }: { slug: string; variant: "page" |
 
   return wrap(
     <>
+      {back}
       <EventTabs slug={data.event.slug} pages={data.pages} active="program" embed={embed} program={hasItems} />
       <h1 className="text-2xl font-semibold">{t("Program")}</h1>
       <p className="mt-1 text-slate-600 dark:text-slate-300">{data.event.title}</p>
+      {/* A failed reload (e.g. after a language switch) keeps the last program visible. */}
+      {loadError && (
+        <p role="alert" className={notice}>
+          {loadError}
+        </p>
+      )}
       {!data.published ? (
         <p className={notice}>{t("The program has not been published yet.")}</p>
       ) : !hasItems ? (
@@ -181,10 +199,18 @@ function DayTabs({
   const t = useT();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKeyDown = (e: KeyboardEvent, index: number) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
+    const next =
+      e.key === "ArrowRight"
+        ? (index + 1) % days.length
+        : e.key === "ArrowLeft"
+          ? (index - 1 + days.length) % days.length
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? days.length - 1
+              : -1;
+    if (next < 0) return;
     e.preventDefault();
-    const next = (index + step + days.length) % days.length;
     onSelect(days[next]);
     refs.current[next]?.focus();
   };
@@ -225,9 +251,6 @@ function DayView({ data, date, track, lookup }: { data: ProgramData; date: strin
   const t = useT();
   const items = itemsOfDay(data, date, track);
   const day = data.days.find((d) => d.date === date)!;
-  const sorted = [...items].sort(
-    (a, b) => toMinutes(a.start) - toMinutes(b.start) || toMinutes(a.end) - toMinutes(b.end) || a.id - b.id,
-  );
   if (items.length === 0) {
     return (
       <p className="text-slate-600 dark:text-slate-300">
@@ -235,8 +258,26 @@ function DayView({ data, date, track, lookup }: { data: ProgramData; date: strin
       </p>
     );
   }
+  const sorted = [...items].sort(
+    (a, b) => toMinutes(a.start) - toMinutes(b.start) || toMinutes(a.end) - toMinutes(b.end) || a.id - b.id,
+  );
+  // In the grid a track is only a coloured dot: name the colours of this day's tracks.
+  const legend = data.tracks.filter((tr) => items.some((i) => i.track === tr.id));
   return (
     <>
+      {legend.length > 0 && (
+        <ul aria-hidden="true" className="mb-2 hidden flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700 md:flex dark:text-slate-300">
+          {legend.map((tr) => {
+            const info = lookup.track(tr.id)!;
+            return (
+              <li key={tr.id} className="flex items-center gap-1.5">
+                <span className={`inline-block h-2.5 w-2.5 rounded-full ${info.dot}`} />
+                {info.name}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <div className="hidden md:block">
         <Grid items={items} day={day} data={data} lookup={lookup} />
       </div>
