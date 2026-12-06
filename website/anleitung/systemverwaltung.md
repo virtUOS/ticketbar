@@ -1,12 +1,12 @@
 ---
 title: Systemverwaltung
-description: Veranstalter anlegen, ihre Admins benennen, Löschfristen festlegen und Fragenvorlagen für alle Teams pflegen.
+description: Veranstalter anlegen, in Ordnern ordnen, ihre Admins benennen, Löschfristen festlegen und Fragenvorlagen für alle Teams pflegen.
 ---
 
 # Systemverwaltung
 
 Dieses Kapitel ist für Systemadmins: Mitglieder der Admin-Gruppe im Identity
-Provider. Sie sehen im Menü zusätzlich **Admin** und **Fragenvorlagen** und
+Provider. Sie sehen im Menü zusätzlich **Admin**, **Ordner** und **Fragenvorlagen** und
 können überall eingreifen, wo Admins einer Einrichtung es können.
 
 ## Veranstalter
@@ -46,6 +46,55 @@ Orten und Gruppen des Veranstalters.
 Ein Veranstalter mit Veranstaltungen lässt sich nicht löschen. Beim Löschen
 eines Veranstalters ohne Veranstaltungen verschwinden auch seine ungenutzten
 Orte, Mitglieder und Gruppenfreigaben.
+
+## Ordner
+
+Ordner sortieren die Veranstalter auf der öffentlichen Startseite, etwa
+Universität › Fachbereich › Institut. Sie haben keine Rechte und keine
+Einstellungen; sie dienen nur der Übersicht. **Ordner** im Menü öffnet die
+Liste in der Reihenfolge des Baums.
+
+**Neuer Ordner** fragt nach:
+
+Name
+:   Wie der Ordner auf der Startseite heißt.
+
+Kürzel
+:   Kleinbuchstaben, Ziffern und Bindestriche. Beim Anlegen folgt es dem
+    Namen. Es bildet die Webadresse der Ordnerseite (`/f/<Kürzel>`). Sie
+    können es später ändern; Links auf die alte Adresse funktionieren dann
+    nicht mehr, und die Seite warnt davor.
+
+Oberordner
+:   Der Ordner, in dem dieser liegt, oder **Kein Oberordner** für die oberste
+    Ebene.
+
+- Es gibt höchstens **drei Ordnerebenen**. Die Einrichtung selbst zählt dabei
+  nicht mit.
+- Ein Ordner lässt sich nur **löschen, wenn er leer ist**: ohne Unterordner und
+  ohne Veranstalter. Sonst erscheint eine Fehlermeldung.
+- Die Zuordnung geschieht im Dialog des Veranstalters (**Admin**, dann
+  bearbeiten): Im Feld **Ordner** wählen Sie den Ordner oder **Kein Ordner
+  (oberste Ebene)**. Nur die Systemverwaltung setzt diese Zuordnung.
+
+## Die öffentliche Startseite
+
+Gäste sehen auf der Startseite (`/`) unter der Anmeldekarte **Aktuelle
+Veranstaltungen**: die oberste Ebene der Ordner und Einrichtungen, jeweils mit
+der Zahl der aktuellen Veranstaltungen.
+
+- `/f/<Kürzel>` zeigt einen Ordner mit Brotkrumenpfad und seinen Inhalten, je
+  mit Zahl.
+- `/o/<Kürzel>` zeigt einen Veranstalter mit der Liste seiner Veranstaltungen.
+
+Gezählt wird eine Veranstaltung, wenn sie veröffentlicht oder pausiert ist,
+nicht von der Systemverwaltung gesperrt wurde, noch nicht vorbei ist und **In
+Listen zeigen** eingeschaltet hat ([Einstellungen](einstellungen.md#sichtbarkeit)).
+Ausgebuchte Veranstaltungen und solche mit beendeter Anmeldung zählen mit.
+
+Ordner und Veranstalter ohne aktuelle Veranstaltung sind für Gäste
+unsichtbar. Ein Veranstalter, der leer ausgeht, taucht also erst auf, wenn
+eine Veranstaltung die Bedingungen erfüllt.
 
 ## Fragenvorlagen
 

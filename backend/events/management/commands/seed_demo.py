@@ -13,7 +13,7 @@ from django.utils import timezone, translation
 
 from events import codes, schedule
 from events.models import Event, InviteCode, Question, QuestionTemplate, Quota, TeamMember
-from organizers.models import GroupGrant, Membership, Organizer
+from organizers.models import GroupGrant, Membership, Organizer, OrganizerFolder
 from program.models import Item, Room, Track
 from registrations import services
 from venues.models import Venue
@@ -43,6 +43,16 @@ class Command(BaseCommand):
             },
         )
         GroupGrant.objects.get_or_create(organizer=organizer, group="*")
+        uos, _ = OrganizerFolder.objects.get_or_create(
+            slug="uos", defaults={"name": "Universität Osnabrück"}
+        )
+        OrganizerFolder.objects.get_or_create(
+            slug="wiwi",
+            defaults={"name": "Fachbereich Wirtschaftswissenschaften", "parent": uos},
+        )
+        if organizer.folder_id is None:
+            organizer.folder = uos
+            organizer.save(update_fields=["folder"])
         venue = (
             Venue.objects.filter(organizer=organizer)
             .filter(Q(name_de="House of Innovation") | Q(name_en="House of Innovation"))

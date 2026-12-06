@@ -49,7 +49,9 @@ den Inhalt anpasst. Er sieht etwa so aus:
 - **Liste aller Veranstaltungen:** Ein Klick öffnet die Veranstaltung im
   selben Rahmen, mit **Zurück zu allen Veranstaltungen**. Die Liste zeigt je
   Veranstaltung „Anmeldung möglich“, „Nachrückerliste“, „Ausgebucht“ oder
-  „Anmeldung beendet“.
+  „Anmeldung beendet“. Veranstaltungen, bei denen **In Listen zeigen** in den
+  [Einstellungen](einstellungen.md#sichtbarkeit) ausgeschaltet ist, fehlen in
+  dieser Liste; ihr eigener Einbettungscode funktioniert weiterhin.
 - **Sprache:** `lang=de` oder `lang=en`. Ohne Angabe nimmt die Seite die
   Sprache des Browsers. Binden Sie auf der englischen Seite der Website den
   englischen Code ein und übersetzen Sie dort auch den `title`.
