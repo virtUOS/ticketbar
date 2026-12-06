@@ -19,15 +19,19 @@ from rest_framework.views import APIView, exception_handler
 
 from common.throttling import PublicReadThrottle, PublicWriteThrottle
 from events import codes
-from events.models import Event
 from mailing.ics import ICS_FILENAME, build_ics
 from organizers.models import Organizer
 from registrations import services
+from registrations.directory import (
+    _public_events,
+    build_directory,
+    folder_path,
+    listed_events,
+)
 from registrations.engine.status import CONFIRMED, PENDING
 from registrations.models import Registration
 from registrations.serializers import (
     LANGUAGES,
-    PUBLIC_EVENT_STATUSES,
     AnswerInputSerializer,
     RegistrationInputSerializer,
     my_registration,
@@ -56,12 +60,6 @@ def error_response(exc):
     if getattr(exc, "fields", None):
         body["fields"] = exc.fields
     return Response(body, status=status)
-
-
-def _public_events():
-    return Event.objects.select_related("venue", "organizer").filter(
-        status__in=PUBLIC_EVENT_STATUSES, locked_by_admin=False
-    )
 
 
 def _request_language(request):
@@ -108,24 +106,35 @@ class PublicEventView(_PublicView):
             return Response(public_event(event))
 
 
+class DirectoryView(_PublicView):
+    def get(self, request):
+        return Response(build_directory(timezone.now()))
+
+
 class OrganizerEventsView(_PublicView):
     LIMIT = 50
 
     def get(self, request, slug):
-        organizer = Organizer.objects.filter(slug=slug).first()
+        organizer = (
+            Organizer.objects.select_related("folder__parent__parent").filter(slug=slug).first()
+        )
         if organizer is None:
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         now = timezone.now()
         events = (
-            _public_events()
+            listed_events(now)
             .prefetch_related("days")
-            .filter(organizer=organizer, ends_at__gt=now)
+            .filter(organizer=organizer)
             .order_by("starts_at", "id")[: self.LIMIT]
         )
         with translation.override(_request_language(request)):
             return Response(
                 {
-                    "organizer": {"slug": organizer.slug, "name": organizer.name},
+                    "organizer": {
+                        "slug": organizer.slug,
+                        "name": organizer.name,
+                        "folders": folder_path(organizer),
+                    },
                     "events": [public_event_list_item(e, now) for e in events],
                 }
             )

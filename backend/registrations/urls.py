@@ -15,6 +15,7 @@ from program.public_program import PublicProgramView
 from registrations import api
 
 urlpatterns = [
+    path("directory/", api.DirectoryView.as_view()),
     path("organizers/<slug:slug>/events/", api.OrganizerEventsView.as_view()),
     path("events/<slug:slug>/", api.PublicEventView.as_view()),
     path("events/<slug:slug>/program/", PublicProgramView.as_view()),
