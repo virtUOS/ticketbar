@@ -27,6 +27,9 @@ import type {
   MessageInput,
   MessageList,
   MembersPage,
+  Folder,
+  FolderInput,
+  FolderPatch,
   Organizer,
   OrganizerInvitation,
   OrganizerMember,
@@ -79,6 +82,14 @@ function query(params: object): string {
   const s = search.toString();
   return s ? `?${s}` : "";
 }
+
+// --- Folders ----------------------------------------------------------------------
+
+export const listFolders = () => request<Folder[]>(`${BASE}/folders/`);
+export const createFolder = (data: FolderInput) => request<Folder>(`${BASE}/folders/`, json("POST", data));
+export const patchFolder = (id: number, data: FolderPatch) =>
+  request<Folder>(`${BASE}/folders/${id}/`, json("PATCH", data));
+export const deleteFolder = (id: number) => request<void>(`${BASE}/folders/${id}/`, json("DELETE"));
 
 // --- Organizers -------------------------------------------------------------------
 

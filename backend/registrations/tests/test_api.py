@@ -14,7 +14,8 @@ from rest_framework.test import APIClient
 
 from events.codes import generate
 from events.models import Event, EventDay, InviteCode, Question, Quota
-from events.testing import make_event, make_quota
+from events.testing import make_event, make_organizer, make_quota
+from organizers.models import OrganizerFolder
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
 from registrations.models import Message, Registration
 from registrations.services import cancel, register, verify
@@ -64,7 +65,9 @@ class OrganizerListTests(ApiTestCase):
                             starts_at=t + timedelta(days=1), ends_at=t + timedelta(days=1, hours=1))
         make_event(slug="fremd")
         body = self.client.get(self.url()).json()
-        self.assertEqual(body["organizer"], {"slug": org.slug, "name": org.name})
+        self.assertEqual(
+            body["organizer"], {"slug": org.slug, "name": org.name, "folders": []}
+        )
         self.assertEqual(
             [e["slug"] for e in body["events"]], ["pausiert", "sommerfest", "spaet"]
         )
@@ -77,6 +80,35 @@ class OrganizerListTests(ApiTestCase):
         self.assertEqual((item["registration_open"], item["state"]), (False, "closed"))
         self.assertEqual(paused.slug, item["slug"])
         self.assertEqual(later.slug, body["events"][2]["slug"])
+
+    def test_organizer_events_skip_unlisted(self):
+        make_event(self.ev.organizer, slug="versteckt", listed=False)
+        slugs = [e["slug"] for e in self.client.get(self.url()).json()["events"]]
+        self.assertEqual(slugs, ["sommerfest"])
+
+    def test_organizer_events_have_folder_path(self):
+        uos = OrganizerFolder.objects.create(name="Uni", slug="uos")
+        wiwi = OrganizerFolder.objects.create(name="WiWi", slug="wiwi", parent=uos)
+        org = self.ev.organizer
+        org.folder = wiwi
+        org.save()
+        body = self.client.get(self.url()).json()
+        self.assertEqual(
+            body["organizer"]["folders"],
+            [{"slug": "uos", "name": "Uni"}, {"slug": "wiwi", "name": "WiWi"}],
+        )
+
+    def test_organizer_without_folder_has_empty_path(self):
+        self.assertEqual(self.client.get(self.url()).json()["organizer"]["folders"], [])
+
+    def test_organizer_without_events_is_200_empty(self):
+        other = make_organizer(slug="leer")
+        r = self.client.get(self.url(other.slug))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["events"], [])
+
+    def test_unknown_organizer_is_404(self):
+        self.assertEqual(self.client.get(self.url("gibt-es-nicht")).status_code, 404)
 
     def test_public_list_has_days(self):
         day = self.ev.days.get()

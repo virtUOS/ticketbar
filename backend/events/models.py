@@ -91,6 +91,8 @@ class Event(models.Model):
         choices=[(m, str(m)) for m in PROGRAM_SNAP_CHOICES], default=15
     )
     program_published = models.BooleanField(default=False)
+    # False hides a published event from the public start page and folders.
+    listed = models.BooleanField(default=True)
 
     def __str__(self):
         return self.title

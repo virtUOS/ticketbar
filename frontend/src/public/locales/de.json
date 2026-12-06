@@ -193,5 +193,10 @@
   "Show details": "Details anzeigen",
   "Hide details": "Details ausblenden",
   "No program items on this day.": "An diesem Tag gibt es keine Programmpunkte.",
-  "No items of this track on this day.": "An diesem Tag gibt es keine Punkte dieses Tracks."
+  "No items of this track on this day.": "An diesem Tag gibt es keine Punkte dieses Tracks.",
+  "Breadcrumb": "Navigationspfad",
+  "{{count}} event": "{{count}} Veranstaltung",
+  "{{count}} events": "{{count}} Veranstaltungen",
+  "This organizer has no upcoming events at the moment.": "Diese Einrichtung hat zurzeit keine kommenden Veranstaltungen.",
+  "Nothing to show here at the moment.": "Zurzeit gibt es hier nichts anzuzeigen."
 }

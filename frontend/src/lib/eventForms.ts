@@ -53,6 +53,7 @@ export function overviewPatch(initial: OverviewForm, form: OverviewForm): EventP
 }
 
 export type SettingsForm = {
+  listed: boolean;
   require_email_verification: boolean;
   verification_hours: string;
   max_companions: string;
@@ -77,6 +78,7 @@ export type SettingsForm = {
   submission_hint_en: string;
 };
 export const SETTINGS_FIELDS: (keyof SettingsForm)[] = [
+  "listed",
   "require_email_verification", "verification_hours", "max_companions", "promote_until_hours_before",
   "reminder_days", "attendance_enabled", "attendance_request_days", "attendance_deadline_days",
   "contact_email", "registration_opens_at", "registration_closes_at",
@@ -86,6 +88,7 @@ export const SETTINGS_FIELDS: (keyof SettingsForm)[] = [
 
 export function settingsForm(e: Event): SettingsForm {
   return {
+    listed: e.listed,
     require_email_verification: e.require_email_verification,
     verification_hours: String(e.verification_hours),
     max_companions: String(e.max_companions),
@@ -113,6 +116,7 @@ const num = (v: string) => (v.trim() === "" ? v : Number(v));
 export function settingsPatch(initial: SettingsForm, form: SettingsForm): EventPatch {
   const c = changedFields(initial, form);
   const patch: Record<string, unknown> = {};
+  if (c.listed !== undefined) patch.listed = c.listed;
   if (c.require_email_verification !== undefined) patch.require_email_verification = c.require_email_verification;
   if (c.verification_hours !== undefined) patch.verification_hours = num(c.verification_hours);
   if (c.max_companions !== undefined) patch.max_companions = num(c.max_companions);

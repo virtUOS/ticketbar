@@ -74,6 +74,17 @@ In der Teilnehmerliste filtern Sie unter **Zusage** nach **Zusage offen** und
 **Zugesagt**. Hat jemand auf anderem Weg zugesagt, etwa telefonisch, tragen
 Sie das in den Details mit **Zusage eintragen** ein.
 
+## Sichtbarkeit
+
+Mit **In Listen zeigen** (voreingestellt an) erscheint die Veranstaltung auf der
+öffentlichen Startseite, auf der Seite ihres Veranstalters und in der
+eingebetteten Liste aller Veranstaltungen. Schalten Sie es aus, wenn die
+Veranstaltung nur Eingeladene erreichen soll.
+
+Die Veranstaltung bleibt über ihren Link erreichbar. Auch das Einbetten der
+einzelnen Veranstaltung, die Infoseiten und das Programm funktionieren
+weiter.
+
 ## Kontakt
 
 Kontaktadresse für Rückfragen

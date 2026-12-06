@@ -9,6 +9,8 @@ import { InfoRoute, ParticipantInfoRoute } from "./pages/InfoPage";
 import { LegalPage } from "./pages/LegalPage";
 import { EmbedPage } from "./pages/EmbedPage";
 import { ProgramRoute } from "./pages/ProgramPage";
+import { FolderRoute } from "./pages/FolderPage";
+import { OrganizerRoute } from "./pages/OrganizerList";
 
 function Root() {
   return (
@@ -38,6 +40,8 @@ export const routes: RouteObject[] = [
       { path: "/e/:slug/:page", element: <InfoRoute /> },
       { path: "/r/:token", element: <MyRegistrationRoute /> },
       { path: "/r/:token/:page", element: <ParticipantInfoRoute /> },
+      { path: "/f/:slug", element: <FolderRoute /> },
+      { path: "/o/:slug", element: <OrganizerRoute /> },
       { path: "/embed", element: <EmbedPage /> },
       { path: "/datenschutz", element: <LegalPage doc="datenschutz" /> },
       { path: "/barrierefreiheit", element: <LegalPage doc="barrierefreiheit" /> },

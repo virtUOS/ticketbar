@@ -3,7 +3,7 @@
 
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, Membership, Organizer
+from organizers.models import GroupGrant, Membership, Organizer, OrganizerFolder
 from venues.models import Venue
 
 
@@ -103,6 +103,34 @@ class OrganizerDetailTests(OrganizerSetup):
         self.hoi.refresh_from_db()
         self.assertEqual(self.hoi.name, "HOI neu")
         self.assertEqual(self.hoi.slug, "hoi")  # slug is fixed after creation
+
+    def test_system_admin_sets_folder(self):
+        folder = OrganizerFolder.objects.create(name="Uni", slug="uni")
+        url = "/api/manage/organizers/hoi/"
+        resp = self.as_user(self.sysadmin).patch(url, {"folder": folder.pk}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["folder"], folder.pk)
+        self.hoi.refresh_from_db()
+        self.assertEqual(self.hoi.folder, folder)
+        resp = self.as_user(self.sysadmin).patch(url, {"folder": None}, format="json")
+        self.assertIsNone(resp.json()["folder"])
+
+    def test_org_admin_cannot_set_folder(self):
+        folder = OrganizerFolder.objects.create(name="Uni", slug="uni")
+        resp = self.as_user(self.hoi_admin).patch(
+            "/api/manage/organizers/hoi/", {"folder": folder.pk, "name": "Neu"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.hoi.refresh_from_db()
+        self.assertEqual(self.hoi.name, "HOI")
+        self.assertIsNone(self.hoi.folder)
+
+    def test_org_admin_patch_without_folder_still_works(self):
+        resp = self.as_user(self.hoi_admin).patch(
+            "/api/manage/organizers/hoi/", {"name": "Neu"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("folder", resp.json())
 
     def test_delete_only_system_admin_and_not_in_use(self):
         url = "/api/manage/organizers/hoi/"

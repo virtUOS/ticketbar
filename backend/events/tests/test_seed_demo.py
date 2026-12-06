@@ -135,3 +135,31 @@ class SeedDemoProgramTests(TestCase):
         self.assertEqual(items.count(), 4)  # one break, three sessions
         self.assertEqual(Room.objects.filter(event=event).count(), 2)
         self.assertEqual(planning.plan_payload(event)["warnings"], [])
+
+
+class SeedDemoFoldersTests(TestCase):
+    @override_settings(DEBUG=True)
+    def test_folders_seeded_idempotent(self):
+        from organizers.models import Organizer, OrganizerFolder
+
+        call_command("seed_demo", stdout=StringIO())
+        call_command("seed_demo", stdout=StringIO())
+
+        self.assertEqual(OrganizerFolder.objects.count(), 2)
+        uos = OrganizerFolder.objects.get(slug="uos")
+        wiwi = OrganizerFolder.objects.get(slug="wiwi")
+        self.assertEqual(uos.name, "Universität Osnabrück")
+        self.assertIsNone(uos.parent)
+        self.assertEqual(wiwi.name, "Fachbereich Wirtschaftswissenschaften")
+        self.assertEqual(wiwi.parent, uos)
+        self.assertEqual(Organizer.objects.get(slug="hoi").folder, uos)
+
+    @override_settings(DEBUG=True)
+    def test_existing_folder_of_hoi_is_kept(self):
+        from organizers.models import Organizer, OrganizerFolder
+
+        call_command("seed_demo", stdout=StringIO())
+        wiwi = OrganizerFolder.objects.get(slug="wiwi")
+        Organizer.objects.filter(slug="hoi").update(folder=wiwi)
+        call_command("seed_demo", stdout=StringIO())
+        self.assertEqual(Organizer.objects.get(slug="hoi").folder, wiwi)

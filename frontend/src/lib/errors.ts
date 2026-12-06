@@ -27,6 +27,9 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   query_too_short: "Please enter at least 3 characters.",
   // Organizers, venues, members, team
   organizer_in_use: "The organizer still has events (or venues used by events) and cannot be deleted.",
+  folder_not_empty: "The folder still contains subfolders or organizers and cannot be deleted.",
+  folder_too_deep: "At most three folder levels are possible.",
+  folder_cycle: "A folder cannot be moved into itself or one of its subfolders.",
   venue_in_use: "The venue is still used by events and cannot be deleted. You can deactivate it instead.",
   last_admin: "The last admin cannot be removed or changed. Please make someone else an admin first.",
   already_member: "This address already belongs to a member.",

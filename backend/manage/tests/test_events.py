@@ -325,6 +325,15 @@ class EventDetailTests(EventSetup):
         resp = self.client.patch(self.url(), {"summary_de": "Neu"}, format="json")
         self.assertEqual(resp.status_code, 200, resp.content)
 
+    def test_listed_can_be_switched_off(self):
+        self.as_user(self.member)
+        self.assertTrue(self.client.get(self.url()).json()["listed"])
+        resp = self.client.patch(self.url(), {"listed": False}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertFalse(resp.json()["listed"])
+        self.event.refresh_from_db()
+        self.assertFalse(self.event.listed)
+
     def _published_with_registration(self):
         self.event.status = Event.Status.PUBLISHED
         self.event.save()
@@ -788,6 +797,14 @@ class CopyTests(EventSetup):
         q = Event.objects.get(pk=resp.json()["id"]).questions.get()
         self.assertEqual((q.hint_de, q.hint_en), ("Bitte wählen", "Please pick"))
         self.assertEqual(q.options_en, ["x", "y"])
+
+    def test_copy_keeps_listed(self):
+        self.event.listed = False
+        self.event.save()
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertFalse(Event.objects.get(pk=resp.json()["id"]).listed)
 
     def test_copy_event(self):
         self.event.summary_en = "Short"

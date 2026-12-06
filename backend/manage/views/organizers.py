@@ -77,6 +77,9 @@ class OrganizerDetailView(ManageAPIView):
 
     def patch(self, request, slug):
         organizer = get_organizer_for_admin(request.user, slug)
+        # Only the system administration files organizers into folders.
+        if "folder" in request.data:
+            require_system_admin(request.user)
         serializer = OrganizerUpdateSerializer(
             organizer,
             data=request.data,

@@ -36,6 +36,11 @@ export function Nav({ whoami }: { whoami: Whoami }) {
         </NavLink>
       )}
       {whoami.is_system_admin && (
+        <NavLink to="/admin/ordner" className={link}>
+          {t("Folders")}
+        </NavLink>
+      )}
+      {whoami.is_system_admin && (
         <NavLink to="/admin/fragenvorlagen" className={link}>
           {t("Question templates")}
         </NavLink>

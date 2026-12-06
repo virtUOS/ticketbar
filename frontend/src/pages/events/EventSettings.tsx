@@ -73,6 +73,17 @@ export function EventSettings() {
           </Field>
         </Card>
         <Card className="space-y-4">
+          <h2 className="text-base font-semibold">{t("Visibility")}</h2>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={form.listed}
+                   onChange={(e) => set({ listed: e.target.checked })} />
+            <span>{t("Show in lists")}</span>
+          </label>
+          <p className="text-xs text-slate-500">
+            {t("The event appears on the start page and in the list of all events of the organizer. It stays reachable through its link.")}
+          </p>
+        </Card>
+        <Card className="space-y-4">
           <h2 className="text-base font-semibold">{t("E-mail confirmation")}</h2>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5" checked={form.require_email_verification}

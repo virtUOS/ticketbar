@@ -13,6 +13,9 @@ import {
 } from "@basicbar/ui";
 import i18n from "./i18n";
 import { api, loginUrl } from "./api";
+import { GuestDirectory } from "./components/GuestDirectory";
+import { showGuestDirectory } from "./lib/guestDirectory";
+import { Logo } from "./components/Logo";
 import { ConfirmProvider } from "./components/ConfirmProvider";
 import { Nav } from "./components/Nav";
 import { UserMenu } from "./components/UserMenu";
@@ -31,20 +34,23 @@ export function Home() {
   if (session.state === "loading") return null;
   if (session.state === "user") return <Navigate to="/veranstaltungen" replace />;
   return (
-    <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-8 text-center dark:border-slate-800">
-      <h1 className="text-3xl font-bold">
-        {"ticketBAR"}
-      </h1>
-      <p className="mt-3 text-slate-500 dark:text-slate-400">
-        {"Anmeldung zu Veranstaltungen"}
-      </p>
-      <a
-        href={loginUrl}
-        className="mt-6 inline-block rounded-full bg-brand-600 px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
-      >
-        {t("Sign in")}
-      </a>
-    </div>
+    <>
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-8 text-center dark:border-slate-800">
+        <h1 className="text-3xl font-bold">
+          <Logo />
+        </h1>
+        <p className="mt-3 text-slate-500 dark:text-slate-400">
+          {"Anmeldung zu Veranstaltungen"}
+        </p>
+        <a
+          href={loginUrl}
+          className="mt-6 inline-block rounded-full bg-brand-600 px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+        >
+          {t("Sign in")}
+        </a>
+      </div>
+      {showGuestDirectory(session.state) && <GuestDirectory />}
+    </>
   );
 }
 
@@ -76,7 +82,7 @@ export default function App() {
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                 <Link to="/" className="text-lg font-bold">
-                  {"ticketBAR"}
+                  <Logo />
                 </Link>
                 {session.state === "user" && <Nav whoami={session.whoami} />}
               </div>

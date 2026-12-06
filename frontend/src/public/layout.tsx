@@ -85,7 +85,9 @@ export function PageLayout({ organizer, children }: { organizer?: string; childr
       <header className="border-b border-slate-200 dark:border-slate-800">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <p className="flex items-baseline gap-3">
-            <span className="text-lg font-bold tracking-tight text-brand-700 dark:text-brand-300">ticketBAR</span>
+            <span className="text-lg font-bold tracking-tight">
+              ticket<span className="text-brand-600 dark:text-brand-400">BAR</span>
+            </span>
             {organizer && <span className="text-sm text-slate-600 dark:text-slate-300">{organizer}</span>}
           </p>
           <LanguageSwitch />

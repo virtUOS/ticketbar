@@ -11,6 +11,26 @@ from django.db import models
 from django.utils import timezone
 
 
+class OrganizerFolder(models.Model):
+    """A folder grouping organizers on the public start page (max. 3 levels)."""
+
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(unique=True)
+    parent = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="children",
+    )
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Organizer(models.Model):
     name = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
@@ -20,6 +40,14 @@ class Organizer(models.Model):
     # Personal data of an event is deleted this many days after it ends.
     retention_days = models.PositiveIntegerField(
         default=180, validators=[MinValueValidator(30), MaxValueValidator(3650)]
+    )
+
+    folder = models.ForeignKey(
+        OrganizerFolder,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="organizers",
     )
 
     class Meta:
