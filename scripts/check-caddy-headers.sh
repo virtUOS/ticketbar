@@ -61,7 +61,7 @@ for p in /embed /embed/x; do
   expect "$p" X-Frame-Options ABSENT
   common "$p"
 done
-for p in /e/x /e/x/y /r/x /r/x/y / /datenschutz /barrierefreiheit /irgendwas; do
+for p in /e/x /e/x/y /r/x /r/x/y /f/x /o/x / /datenschutz /barrierefreiheit /irgendwas; do
   expect "$p" Content-Security-Policy "frame-ancestors 'none'"
   expect "$p" X-Frame-Options DENY
   common "$p"
@@ -78,7 +78,7 @@ expect /embed-resizer.js Access-Control-Allow-Origin "*"
 expect /embed-resizer.js X-Frame-Options DENY
 common /embed-resizer.js
 # Weiterleitung auf die richtige Datei (Stub-Inhalt).
-for pair in "/e/x:public.html" "/e/x/y:public.html" "/r/x:public.html" "/r/x/y:public.html" "/embed:public.html" "/datenschutz:public.html" "/:index.html" "/foo:index.html"; do
+for pair in "/e/x:public.html" "/e/x/y:public.html" "/r/x:public.html" "/r/x/y:public.html" "/f/x:public.html" "/o/x:public.html" "/embed:public.html" "/datenschutz:public.html" "/:index.html" "/foo:index.html"; do
   p="${pair%%:*}"; f="${pair##*:}"
   body="$(curl -s "http://localhost:$PORT$p")"
   if [ "$body" = "stub $f" ]; then echo "ok    $p  -> $f"

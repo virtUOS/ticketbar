@@ -2,9 +2,11 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { PublicError, listOrganizerEvents } from "../api";
-import { EmbedLayout, useLang, useT } from "../layout";
+import { organizerNotice } from "../../lib/directory";
+import { Breadcrumbs } from "../components/Breadcrumbs";
+import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
 import { formatDateTime, formatEventShort } from "../lib/format";
 import type { EventState } from "../lib/form";
@@ -21,7 +23,10 @@ type ListItem = {
   state: EventState;
   opens_at: string | null;
 };
-type OrganizerEvents = { organizer: { slug: string; name: string }; events: ListItem[] };
+type OrganizerEvents = {
+  organizer: { slug: string; name: string; folders?: { slug: string; name: string }[] };
+  events: ListItem[];
+};
 
 function StatusText({ item }: { item: ListItem }) {
   const t = useT();
@@ -40,8 +45,15 @@ function StatusText({ item }: { item: ListItem }) {
   }
 }
 
-/** Embed: upcoming events of an organizer; a click opens the event in the same frame. */
-export function OrganizerList({ slug }: { slug: string }) {
+/** `/o/:slug`: the organizer's page. */
+export function OrganizerRoute() {
+  const { slug = "" } = useParams();
+  return <OrganizerList key={slug} slug={slug} variant="page" />;
+}
+
+/** Upcoming events of an organizer. `embed`: a click opens the event in the same
+ *  frame; `page`: own page with breadcrumbs, links go to `/e/<slug>`. */
+export function OrganizerList({ slug, variant }: { slug: string; variant: "page" | "embed" }) {
   const t = useT();
   const lang = useLang();
   const [data, setData] = useState<OrganizerEvents | null>(null);
@@ -72,6 +84,7 @@ export function OrganizerList({ slug }: { slug: string }) {
     document.title = data ? t("Events: {{name}}", { name: data.organizer.name }) : t("Events");
   }, [data?.organizer.name, t]);
 
+  const page = variant === "page";
   let body;
   if (loadError && !data) {
     body = <p role="alert">{loadError}</p>;
@@ -80,9 +93,18 @@ export function OrganizerList({ slug }: { slug: string }) {
   } else {
     body = (
       <>
+        {page && (
+          <Breadcrumbs
+            items={[
+              { label: "ticketBAR", href: "/" },
+              ...(data.organizer.folders ?? []).map((f) => ({ label: f.name, href: `/f/${encodeURIComponent(f.slug)}` })),
+              { label: data.organizer.name },
+            ]}
+          />
+        )}
         <h1 className="text-2xl font-semibold">{t("Events: {{name}}", { name: data.organizer.name })}</h1>
-        {data.events.length === 0 ? (
-          <p className="mt-3">{t("There are no upcoming events at the moment.")}</p>
+        {organizerNotice(data.events) === "empty" ? (
+          <p className="mt-3">{t("This organizer has no upcoming events at the moment.")}</p>
         ) : (
           <ul className="mt-4 space-y-3">
             {data.events.map((item) => (
@@ -90,7 +112,11 @@ export function OrganizerList({ slug }: { slug: string }) {
                 <p className="text-sm text-slate-700">{formatEventShort(item, lang)}</p>
                 <h2 className="text-lg font-semibold">
                   <Link
-                    to={`/embed?${new URLSearchParams({ event: item.slug, organizer: slug, lang })}`}
+                    to={
+                      page
+                        ? `/e/${encodeURIComponent(item.slug)}?${new URLSearchParams({ lang })}`
+                        : `/embed?${new URLSearchParams({ event: item.slug, organizer: slug, lang })}`
+                    }
                     className="text-brand-700 underline underline-offset-2 focus:outline-none"
                   >
                     {item.title}
@@ -108,5 +134,6 @@ export function OrganizerList({ slug }: { slug: string }) {
       </>
     );
   }
+  if (page) return <PageLayout organizer={data?.organizer.name}>{body}</PageLayout>;
   return <EmbedLayout>{body}</EmbedLayout>;
 }

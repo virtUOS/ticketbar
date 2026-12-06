@@ -37,7 +37,7 @@ export function EmbedPage() {
     if (view === "program") return <ProgramPage key={event} slug={event} variant="embed" back={back} />;
     return <EventPage key={event} slug={event} variant="embed" back={back} />;
   }
-  if (organizer) return <OrganizerList slug={organizer} />;
+  if (organizer) return <OrganizerList slug={organizer} variant="embed" />;
   return (
     <EmbedLayout>
       <h1 className="text-2xl font-semibold">{t("Embedding ticketBAR")}</h1>

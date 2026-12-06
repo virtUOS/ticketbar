@@ -103,7 +103,7 @@
 
 	# Public pages (registration form, own registration, statements): second
 	# entry public.html of the same build, not frameable.
-	@public path /e/* /r/* /datenschutz /datenschutz/ /barrierefreiheit /barrierefreiheit/
+	@public path /e/* /r/* /f/* /o/* /datenschutz /datenschutz/ /barrierefreiheit /barrierefreiheit/
 	handle @public {
 		header Content-Security-Policy "frame-ancestors 'none'"
 		header X-Frame-Options "DENY"
