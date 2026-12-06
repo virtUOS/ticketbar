@@ -67,7 +67,7 @@ export function Folders() {
             {rows.map(({ folder: f, depth }) => (
               <tr key={f.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/50"
                   onClick={() => setEditing(f)}>
-                <td className="py-2 pr-3 font-medium" style={{ paddingLeft: `${0.75 + depth * 1.5}rem` }}>{f.name}</td>
+                <td className="py-2 pr-3 font-medium" style={{ paddingLeft: `${0.75 + (depth - 1) * 1.5}rem` }}>{f.name}</td>
                 <td className="px-3 py-2 font-mono text-xs text-slate-500">{f.slug}</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
                   {t("{{subfolders}}, {{organizers}}", {

@@ -7,7 +7,7 @@ export type FolderOption = { id: number; label: string; depth: number };
 
 /** Folders in tree order (parents before children, siblings by name) with their path as label
  *  ("A › B › C"). `exclude` drops that folder and its subtree (parent choice when moving);
- *  `maxDepth` drops folders deeper than that (root = 0). */
+ *  `maxDepth` drops folders deeper than that (root = 1, like the backend). */
 export function folderOptions(folders: Folder[], opts: { exclude?: number; maxDepth?: number } = {}): FolderOption[] {
   const byParent = new Map<number | null, Folder[]>();
   for (const f of folders) {
@@ -26,6 +26,6 @@ export function folderOptions(folders: Folder[], opts: { exclude?: number; maxDe
       walk(f.id, depth + 1, names);
     }
   };
-  walk(null, 0, []);
+  walk(null, 1, []);
   return out;
 }

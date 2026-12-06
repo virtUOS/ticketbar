@@ -102,7 +102,7 @@ function OrganizerDialog({ organizer, onClose, onSaved }: {
     slug: organizer.slug, name: organizer.name, contact_email: organizer.contact_email, consent_label: organizer.consent_label,
     retention_days: organizer.retention_days, folder: organizer.folder,
   } : EMPTY);
-  const { data: folders } = useApi(listFolders, []);
+  const { data: folders, error: foldersError } = useApi(listFolders, []);
   // While creating, the slug follows the name until it is edited by hand.
   const [slugTouched, setSlugTouched] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -160,9 +160,10 @@ function OrganizerDialog({ organizer, onClose, onSaved }: {
           <TextInput required type="number" min={30} max={3650} value={form.retention_days}
                      onChange={(e) => set({ retention_days: Number(e.target.value) })} />
         </Field>
+        <ErrorNote error={foldersError} />
         <Field label={t("Folder")} error={fieldError(fields, "folder", t)}
                hint={t("Where the organizer appears in the directory on the public start page.")}>
-          <Select value={form.folder ?? ""}
+          <Select value={form.folder ?? ""} disabled={!folders}
                   onChange={(e) => set({ folder: e.target.value === "" ? null : Number(e.target.value) })}>
             <option value="">{t("No folder (top level)")}</option>
             {folderOptions(folders ?? []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}

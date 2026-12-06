@@ -15,7 +15,7 @@ describe("folderOptions", () => {
   it("orders parents before children and labels with the path", () => {
     const opts = folderOptions(folders);
     expect(opts.map((o) => o.label)).toEqual(["A", "A › B", "A › B › C", "X"]);
-    expect(opts.map((o) => o.depth)).toEqual([0, 1, 2, 0]);
+    expect(opts.map((o) => o.depth)).toEqual([1, 2, 3, 1]);
     expect(opts.map((o) => o.id)).toEqual([1, 2, 3, 4]);
   });
   it("sorts siblings by name", () => {
@@ -26,7 +26,7 @@ describe("folderOptions", () => {
     expect(folderOptions(folders, { exclude: 2 }).map((o) => o.label)).toEqual(["A", "X"]);
   });
   it("leaves out folders deeper than maxDepth", () => {
-    expect(folderOptions(folders, { maxDepth: 2 }).map((o) => o.label)).toEqual(["A", "A › B", "A › B › C", "X"]);
-    expect(folderOptions(folders, { maxDepth: 1 }).map((o) => o.label)).toEqual(["A", "A › B", "X"]);
+    expect(folderOptions(folders, { maxDepth: 2 }).map((o) => o.label)).toEqual(["A", "A › B", "X"]);
+    expect(folderOptions(folders, { maxDepth: 1 }).map((o) => o.label)).toEqual(["A", "X"]);
   });
 });
