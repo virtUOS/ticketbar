@@ -325,6 +325,15 @@ class EventDetailTests(EventSetup):
         resp = self.client.patch(self.url(), {"summary_de": "Neu"}, format="json")
         self.assertEqual(resp.status_code, 200, resp.content)
 
+    def test_listed_can_be_switched_off(self):
+        self.as_user(self.member)
+        self.assertTrue(self.client.get(self.url()).json()["listed"])
+        resp = self.client.patch(self.url(), {"listed": False}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertFalse(resp.json()["listed"])
+        self.event.refresh_from_db()
+        self.assertFalse(self.event.listed)
+
     def _published_with_registration(self):
         self.event.status = Event.Status.PUBLISHED
         self.event.save()

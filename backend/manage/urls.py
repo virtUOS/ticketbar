@@ -17,6 +17,7 @@ from manage.views.events import (
     QuotaDetailView,
     QuotaListView,
 )
+from manage.views.folders import FolderDetailView, FolderListView
 from manage.views.inquiries import InquiryListView
 from manage.views.members import (
     MemberDetailView,
@@ -86,6 +87,8 @@ urlpatterns = [
     ),
     path("organizers/<slug:slug>/grants/", GroupGrantListView.as_view()),
     path("organizers/<slug:slug>/grants/<int:pk>/", GroupGrantDetailView.as_view()),
+    path("folders/", FolderListView.as_view()),
+    path("folders/<int:pk>/", FolderDetailView.as_view()),
     path("venues/", VenueListView.as_view()),
     path("venues/<int:pk>/", VenueDetailView.as_view()),
     path("question-templates/", QuestionTemplateListView.as_view()),

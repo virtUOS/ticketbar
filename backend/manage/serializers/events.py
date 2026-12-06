@@ -168,6 +168,7 @@ class EventSerializer(TranslatedColumnsMixin, serializers.ModelSerializer):
             "organizer",
             "status",
             "locked_by_admin",
+            "listed",
             "ics_sequence",
             *_columns(("title", "summary", "description")),
             "venue",
