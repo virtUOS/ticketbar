@@ -941,6 +941,7 @@ def _translated(*fields):
 
 # What copy_event carries over (status, lock, ics_sequence, slug are fresh).
 EVENT_COPY_FIELDS = (
+    "listed",
     *_translated("title", "summary", "description"),
     "organizer_id",
     "starts_at",

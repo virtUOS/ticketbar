@@ -789,6 +789,14 @@ class CopyTests(EventSetup):
         self.assertEqual((q.hint_de, q.hint_en), ("Bitte wählen", "Please pick"))
         self.assertEqual(q.options_en, ["x", "y"])
 
+    def test_copy_keeps_listed(self):
+        self.event.listed = False
+        self.event.save()
+        TeamMember.objects.create(event=self.event, user=self.creator)
+        resp = self.as_user(self.creator).post(self.url(suffix="copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertFalse(Event.objects.get(pk=resp.json()["id"]).listed)
+
     def test_copy_event(self):
         self.event.summary_en = "Short"
         self.event.description_de = "<p>Beschreibung</p>"

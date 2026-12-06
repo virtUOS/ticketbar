@@ -5,10 +5,19 @@ from datetime import timedelta
 
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
+from django.db.models import ProtectedError
 from django.test import TestCase, TransactionTestCase
 
 from accounts.testing import make_user
-from organizers.models import GroupGrant, Membership, Organizer, OrganizerInvitation
+from events.testing import make_organizer
+from organizers.folders import check_parent, depth, height
+from organizers.models import (
+    GroupGrant,
+    Membership,
+    Organizer,
+    OrganizerFolder,
+    OrganizerInvitation,
+)
 
 
 class OrganizerModelTests(TestCase):
@@ -157,3 +166,50 @@ class PurgeOldInvitationsTests(TestCase):
             set(SentMail.objects.values_list("key", flat=True)),
             {f"org-invite:{live.pk}", f"org-invite:{live.pk}:1", "other:1"},
         )
+
+
+class FolderDepthTests(TestCase):
+    def folder(self, name, parent=None):
+        return OrganizerFolder.objects.create(name=name, slug=name, parent=parent)
+
+    def chain(self):
+        a = self.folder("a")
+        b = self.folder("b", a)
+        c = self.folder("c", b)
+        return a, b, c
+
+    def test_depth_and_height(self):
+        a, b, c = self.chain()
+        self.assertEqual((depth(None), depth(a), depth(c)), (0, 1, 3))
+        self.assertEqual((height(a), height(c)), (3, 1))
+
+    def test_new_folder_under_level_three_is_too_deep(self):
+        _a, b, c = self.chain()
+        self.assertEqual(check_parent(None, c), "folder_too_deep")
+        self.assertIsNone(check_parent(None, b))
+
+    def test_moving_subtree_counts_its_height(self):
+        _a, b, _c = self.chain()
+        x = self.folder("x")
+        y = self.folder("y", x)
+        self.assertIsNone(check_parent(b, x))  # 1 + 2
+        self.assertEqual(check_parent(b, y), "folder_too_deep")  # 2 + 2
+
+    def test_cycle(self):
+        a, _b, c = self.chain()
+        self.assertEqual(check_parent(a, c), "folder_cycle")
+        self.assertEqual(check_parent(a, a), "folder_cycle")
+
+    def test_no_parent_is_fine(self):
+        a, _b, _c = self.chain()
+        self.assertIsNone(check_parent(a, None))
+        self.assertIsNone(check_parent(None, None))
+
+    def test_protect(self):
+        a, b, _c = self.chain()
+        with self.assertRaises(ProtectedError):
+            a.delete()
+        lone = self.folder("lone")
+        make_organizer(folder=lone)
+        with self.assertRaises(ProtectedError):
+            lone.delete()
