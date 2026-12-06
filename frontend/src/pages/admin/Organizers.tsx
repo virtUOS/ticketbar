@@ -6,22 +6,23 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Settings, UserCog } from "lucide-react";
-import { createOrganizer, deleteOrganizer, listOrganizers, patchOrganizer } from "../../api/manage";
+import { createOrganizer, deleteOrganizer, listFolders, listOrganizers, patchOrganizer } from "../../api/manage";
 import type { Organizer } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { Dialog } from "../../components/Dialog";
 import { KebabMenu } from "../../components/KebabMenu";
 import { RowActions } from "../../components/RowActions";
 import {
-  AddLabel, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Table, TextInput,
+  AddLabel, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Table, TextInput,
 } from "../../components/ui";
 import { errorFields, fieldError } from "../../lib/errors";
+import { folderOptions } from "../../lib/folders";
 import { slugify } from "../../lib/slug";
 import { useApi } from "../../lib/useApi";
 
-type Form = { slug: string; name: string; contact_email: string; consent_label: string; retention_days: number };
-const EMPTY: Form = { slug: "", name: "", contact_email: "", consent_label: "", retention_days: 180 };
-const FORM_FIELDS = ["slug", "name", "contact_email", "consent_label", "retention_days"];
+type Form = { slug: string; name: string; contact_email: string; consent_label: string; retention_days: number; folder: number | null };
+const EMPTY: Form = { slug: "", name: "", contact_email: "", consent_label: "", retention_days: 180, folder: null };
+const FORM_FIELDS = ["slug", "name", "contact_email", "consent_label", "retention_days", "folder"];
 
 export function Organizers() {
   const { t } = useTranslation();
@@ -99,8 +100,9 @@ function OrganizerDialog({ organizer, onClose, onSaved }: {
   const { t } = useTranslation();
   const [form, setForm] = useState<Form>(organizer ? {
     slug: organizer.slug, name: organizer.name, contact_email: organizer.contact_email, consent_label: organizer.consent_label,
-    retention_days: organizer.retention_days,
+    retention_days: organizer.retention_days, folder: organizer.folder,
   } : EMPTY);
+  const { data: folders } = useApi(listFolders, []);
   // While creating, the slug follows the name until it is edited by hand.
   const [slugTouched, setSlugTouched] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -157,6 +159,14 @@ function OrganizerDialog({ organizer, onClose, onSaved }: {
                hint={t("Personal data of an event is deleted this many days after it ends (30 to 3650). Only anonymous counts remain.")}>
           <TextInput required type="number" min={30} max={3650} value={form.retention_days}
                      onChange={(e) => set({ retention_days: Number(e.target.value) })} />
+        </Field>
+        <Field label={t("Folder")} error={fieldError(fields, "folder", t)}
+               hint={t("Where the organizer appears in the directory on the public start page.")}>
+          <Select value={form.folder ?? ""}
+                  onChange={(e) => set({ folder: e.target.value === "" ? null : Number(e.target.value) })}>
+            <option value="">{t("No folder (top level)")}</option>
+            {folderOptions(folders ?? []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </Select>
         </Field>
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t("Cancel")}</Button>

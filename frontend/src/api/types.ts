@@ -54,12 +54,26 @@ export interface Organizer {
   consent_label: string;
   retention_days: number;
   is_admin: boolean;
+  /** Folder on the public start page; null = top level. Writable by system admins only. */
+  folder: number | null;
   /** The user's level (system admins without a membership: "admin"); null e.g. for group-only access. */
   role: MemberRole | null;
 }
 export type OrganizerInput = Pick<Organizer, "slug" | "name"> &
-  Partial<Pick<Organizer, "contact_email" | "consent_label" | "retention_days">>;
-export type OrganizerPatch = Partial<Pick<Organizer, "name" | "contact_email" | "consent_label" | "retention_days">>;
+  Partial<Pick<Organizer, "contact_email" | "consent_label" | "retention_days" | "folder">>;
+export type OrganizerPatch = Partial<Pick<Organizer, "name" | "contact_email" | "consent_label" | "retention_days" | "folder">>;
+
+/** Folder of the public start page (sorts organizers; no rights or settings). */
+export interface Folder {
+  id: number;
+  name: string;
+  slug: string;
+  parent: number | null;
+  children_count: number;
+  organizers_count: number;
+}
+export type FolderInput = Pick<Folder, "name" | "slug" | "parent">;
+export type FolderPatch = Partial<FolderInput>;
 
 /** Member of an organizer; `name`/`email` are masked for non-admins (except the own entry). */
 export interface OrganizerMember {
@@ -156,6 +170,8 @@ export interface Event {
   organizer: OrganizerRef;
   status: EventStatus;
   locked_by_admin: boolean;
+  /** Shown on the start page and in the organizer's list (stays reachable by link either way). */
+  listed: boolean;
   ics_sequence: number;
   title_de: string;
   title_en: string;

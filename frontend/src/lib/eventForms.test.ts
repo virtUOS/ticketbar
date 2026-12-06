@@ -13,7 +13,7 @@ const event = {
   days: [{ date: "2027-02-12", start_time: "14:07", duration_minutes: 100 }],
   venue: 3, location_text: "", online_url: "",
   registration_opens_at: null, registration_closes_at: "2027-02-10T12:00:00Z",
-  require_email_verification: true, verification_hours: 24, max_companions: 0,
+  listed: true, require_email_verification: true, verification_hours: 24, max_companions: 0,
   promote_until_hours_before: null, contact_email: "",
   submissions_enabled: false, submissions_open_at: null, submissions_close_at: null,
   submission_durations: [20, 45], submission_limit: null, submission_hint_de: "", submission_hint_en: "",
@@ -93,5 +93,14 @@ describe("isEmptyRichText", () => {
     ["<p>x</p>", false], ['<p><img src="/media/a.png"></p>', false],
   ])("%s → %s", (html, empty) => {
     expect(isEmptyRichText(html)).toBe(empty);
+  });
+});
+
+describe("listed switch", () => {
+  it("is part of the settings form and patch", () => {
+    const f = settingsForm(event);
+    expect(f.listed).toBe(true);
+    expect(settingsPatch(f, { ...f })).toEqual({});
+    expect(settingsPatch(f, { ...f, listed: false })).toEqual({ listed: false });
   });
 });
