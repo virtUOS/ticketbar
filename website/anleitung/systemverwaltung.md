@@ -59,9 +59,9 @@ Liste in der Reihenfolge des Baums.
 Name
 :   Wie der Ordner auf der Startseite heißt.
 
-Kürzel
+Kurzname
 :   Kleinbuchstaben, Ziffern und Bindestriche. Beim Anlegen folgt es dem
-    Namen. Es bildet die Webadresse der Ordnerseite (`/f/<Kürzel>`). Sie
+    Namen. Es bildet die Webadresse der Ordnerseite (`/f/<Kurzname>`). Sie
     können es später ändern; Links auf die alte Adresse funktionieren dann
     nicht mehr, und die Seite warnt davor.
 
@@ -83,14 +83,17 @@ Gäste sehen auf der Startseite (`/`) unter der Anmeldekarte **Aktuelle
 Veranstaltungen**: die oberste Ebene der Ordner und Einrichtungen, jeweils mit
 der Zahl der aktuellen Veranstaltungen.
 
-- `/f/<Kürzel>` zeigt einen Ordner mit Brotkrumenpfad und seinen Inhalten, je
+- `/f/<Kurzname>` zeigt einen Ordner mit Brotkrumenpfad und seinen Inhalten, je
   mit Zahl.
-- `/o/<Kürzel>` zeigt einen Veranstalter mit der Liste seiner Veranstaltungen.
+- `/o/<Kurzname>` zeigt einen Veranstalter mit der Liste seiner Veranstaltungen.
 
 Gezählt wird eine Veranstaltung, wenn sie veröffentlicht oder pausiert ist,
 nicht von der Systemverwaltung gesperrt wurde, noch nicht vorbei ist und **In
 Listen zeigen** eingeschaltet hat ([Einstellungen](einstellungen.md#sichtbarkeit)).
 Ausgebuchte Veranstaltungen und solche mit beendeter Anmeldung zählen mit.
+
+Angemeldete Personen sehen die Übersicht nicht; sie landen wie bisher bei
+**Veranstaltungen**.
 
 Ordner und Veranstalter ohne aktuelle Veranstaltung sind für Gäste
 unsichtbar. Ein Veranstalter, der leer ausgeht, taucht also erst auf, wenn
