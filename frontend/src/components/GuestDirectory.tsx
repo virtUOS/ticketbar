@@ -13,7 +13,7 @@ export function GuestDirectory() {
   const [entries, setEntries] = useState<DirEntry[]>([]);
   useEffect(() => {
     let cancelled = false;
-    void loadDirectory(fetch).then((e) => {
+    void loadDirectory((url, init) => fetch(url, init)).then((e) => {
       if (!cancelled) setEntries(e);
     });
     return () => {

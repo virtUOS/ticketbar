@@ -14,6 +14,7 @@ import {
 import i18n from "./i18n";
 import { api, loginUrl } from "./api";
 import { GuestDirectory } from "./components/GuestDirectory";
+import { showGuestDirectory } from "./lib/guestDirectory";
 import { Logo } from "./components/Logo";
 import { ConfirmProvider } from "./components/ConfirmProvider";
 import { Nav } from "./components/Nav";
@@ -48,7 +49,7 @@ export function Home() {
           {t("Sign in")}
         </a>
       </div>
-      <GuestDirectory />
+      {showGuestDirectory(session.state) && <GuestDirectory />}
     </>
   );
 }
