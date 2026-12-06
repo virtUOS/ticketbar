@@ -13,9 +13,9 @@ const isDirectory = (d: unknown): d is Directory =>
   typeof d === "object" && d !== null && Array.isArray((d as Directory).folders) && Array.isArray((d as Directory).organizers);
 
 /** Top-level entries of the public directory; [] on any fetch, HTTP or JSON error. */
-export async function loadDirectory(fetchFn: FetchLike): Promise<DirEntry[]> {
+export async function loadDirectory(fetchFn: FetchLike, base: string): Promise<DirEntry[]> {
   try {
-    const res = await fetchFn("/api/public/directory/", { credentials: "omit" });
+    const res = await fetchFn(`${base}/api/public/directory/`, { credentials: "omit" });
     if (!res.ok) return [];
     const data = await res.json();
     return isDirectory(data) ? entriesIn(data, null) : [];

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DirEntry } from "../lib/directory";
+import { API_BASE } from "../api/client";
 import { loadDirectory } from "../lib/guestDirectory";
 
 /** Overview of organizers with current events for guests; renders nothing when empty or on error.
@@ -13,7 +14,7 @@ export function GuestDirectory() {
   const [entries, setEntries] = useState<DirEntry[]>([]);
   useEffect(() => {
     let cancelled = false;
-    void loadDirectory((url, init) => fetch(url, init)).then((e) => {
+    void loadDirectory((url, init) => fetch(url, init), API_BASE).then((e) => {
       if (!cancelled) setEntries(e);
     });
     return () => {

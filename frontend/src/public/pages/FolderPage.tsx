@@ -46,7 +46,12 @@ export function FolderPage({ slug }: { slug: string }) {
   const view = useMemo(() => (dir ? folderView(dir, slug) : null), [dir, slug]);
 
   useEffect(() => {
-    document.title = view?.kind === "folder" ? `${view.name} – ticketBAR` : `${t("Page not found")} – ticketBAR`;
+    document.title =
+      view?.kind === "folder"
+        ? `${view.name} – ticketBAR`
+        : view?.kind === "missing"
+          ? `${t("Page not found")} – ticketBAR`
+          : "ticketBAR";
   }, [view, t]);
 
   let body;

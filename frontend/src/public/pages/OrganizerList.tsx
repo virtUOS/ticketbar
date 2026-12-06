@@ -58,6 +58,7 @@ export function OrganizerList({ slug, variant }: { slug: string; variant: "page"
   const lang = useLang();
   const [data, setData] = useState<OrganizerEvents | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -66,10 +67,12 @@ export function OrganizerList({ slug, variant }: { slug: string; variant: "page"
         if (!alive) return;
         setData(d);
         setLoadError(null);
+        setNotFound(false);
       },
       (err: unknown) => {
         if (!alive) return;
         const code = err instanceof PublicError ? err.code : "network";
+        setNotFound(err instanceof PublicError && err.code === "not_found");
         setLoadError(publicErrorText(code, t, err instanceof PublicError ? err.retryAfter : undefined));
       },
     );
@@ -81,12 +84,25 @@ export function OrganizerList({ slug, variant }: { slug: string; variant: "page"
   }, [slug, lang]);
 
   useEffect(() => {
-    document.title = data ? t("Events: {{name}}", { name: data.organizer.name }) : t("Events");
-  }, [data?.organizer.name, t]);
+    const base = data ? t("Events: {{name}}", { name: data.organizer.name }) : t("Events");
+    document.title = variant === "page" ? `${base} – ticketBAR` : base;
+  }, [data?.organizer.name, variant, t]);
 
   const page = variant === "page";
   let body;
-  if (loadError && !data) {
+  if (notFound && !data) {
+    body = (
+      <>
+        <h1 className="text-2xl font-semibold">{t("Page not found")}</h1>
+        <p className="mt-2 text-slate-600 dark:text-slate-300">{t("The page you are looking for does not exist.")}</p>
+        <p className="mt-3">
+          <a href={`/?lang=${lang}`} className="text-brand-700 underline underline-offset-2 dark:text-brand-300">
+            ticketBAR
+          </a>
+        </p>
+      </>
+    );
+  } else if (loadError && !data) {
     body = <p role="alert">{loadError}</p>;
   } else if (!data) {
     body = <p role="status">{t("Loading …")}</p>;
@@ -104,12 +120,12 @@ export function OrganizerList({ slug, variant }: { slug: string; variant: "page"
         )}
         <h1 className="text-2xl font-semibold">{t("Events: {{name}}", { name: data.organizer.name })}</h1>
         {organizerNotice(data.events) === "empty" ? (
-          <p className="mt-3">{t("This organizer has no upcoming events at the moment.")}</p>
+          <p className="mt-3">{page ? t("This organizer has no upcoming events at the moment.") : t("There are no upcoming events at the moment.")}</p>
         ) : (
           <ul className="mt-4 space-y-3">
             {data.events.map((item) => (
               <li key={item.slug} className="rounded-md border border-slate-300 p-3 focus-within:ring-2 focus-within:ring-brand-600">
-                <p className="text-sm text-slate-700">{formatEventShort(item, lang)}</p>
+                <p className="text-sm text-slate-700 dark:text-slate-300">{formatEventShort(item, lang)}</p>
                 <h2 className="text-lg font-semibold">
                   <Link
                     to={
@@ -117,14 +133,14 @@ export function OrganizerList({ slug, variant }: { slug: string; variant: "page"
                         ? `/e/${encodeURIComponent(item.slug)}?${new URLSearchParams({ lang })}`
                         : `/embed?${new URLSearchParams({ event: item.slug, organizer: slug, lang })}`
                     }
-                    className="text-brand-700 underline underline-offset-2 focus:outline-none"
+                    className="text-brand-700 underline underline-offset-2 dark:text-brand-300 focus:outline-none"
                   >
                     {item.title}
                   </Link>
                 </h2>
-                {item.location_line && <p className="text-sm text-slate-700 whitespace-pre-line">{item.location_line}</p>}
+                {item.location_line && <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">{item.location_line}</p>}
                 {item.summary && <p className="mt-1">{item.summary}</p>}
-                <p className="mt-1 text-sm font-medium">
+                <p className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-300">
                   <StatusText item={item} />
                 </p>
               </li>

@@ -60,9 +60,9 @@ Name
 :   Wie der Ordner auf der Startseite heißt.
 
 Kurzname
-:   Kleinbuchstaben, Ziffern und Bindestriche. Beim Anlegen folgt es dem
-    Namen. Es bildet die Webadresse der Ordnerseite (`/f/<Kurzname>`). Sie
-    können es später ändern; Links auf die alte Adresse funktionieren dann
+:   Kleinbuchstaben, Ziffern und Bindestriche. Beim Anlegen folgt er dem
+    Namen. Er bildet die Webadresse der Ordnerseite (`/f/<Kurzname>`). Sie
+    können ihn später ändern; Links auf die alte Adresse funktionieren dann
     nicht mehr, und die Seite warnt davor.
 
 Oberordner
@@ -95,8 +95,9 @@ Ausgebuchte Veranstaltungen und solche mit beendeter Anmeldung zählen mit.
 Angemeldete Personen sehen die Übersicht nicht; sie landen wie bisher bei
 **Veranstaltungen**.
 
-Ordner und Veranstalter ohne aktuelle Veranstaltung sind für Gäste
-unsichtbar. Ein Veranstalter, der leer ausgeht, taucht also erst auf, wenn
+Ordner und Veranstalter ohne aktuelle Veranstaltung erscheinen nicht in
+der Übersicht (die Seite `/o/<Kurzname>` bleibt erreichbar und meldet, dass
+es keine kommenden Veranstaltungen gibt). Ein Veranstalter, der leer ausgeht, taucht also erst auf, wenn
 eine Veranstaltung die Bedingungen erfüllt.
 
 ## Fragenvorlagen

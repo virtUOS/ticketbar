@@ -13,21 +13,21 @@ const ok = (data: unknown) => vi.fn().mockResolvedValue({ ok: true, json: () => 
 describe("loadDirectory", () => {
   it("returns top-level entries with hrefs and counts", async () => {
     const f = ok(body);
-    const entries = await loadDirectory(f);
+    const entries = await loadDirectory(f, "http://api.test");
     expect(entries.map((e) => [e.href, e.count])).toEqual([
       ["/f/uos", 5],
       ["/o/vhs", 2],
     ]);
-    expect(f).toHaveBeenCalledWith("/api/public/directory/", { credentials: "omit" });
+    expect(f).toHaveBeenCalledWith("http://api.test/api/public/directory/", { credentials: "omit" });
   });
   it("returns [] for an empty directory", async () => {
-    expect(await loadDirectory(ok({ folders: [], organizers: [] }))).toEqual([]);
+    expect(await loadDirectory(ok({ folders: [], organizers: [] }), "")).toEqual([]);
   });
   it("returns [] on fetch rejection, HTTP error and bad JSON", async () => {
-    expect(await loadDirectory(vi.fn().mockRejectedValue(new Error("x")))).toEqual([]);
-    expect(await loadDirectory(vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve(body) }))).toEqual([]);
-    expect(await loadDirectory(vi.fn().mockResolvedValue({ ok: true, json: () => Promise.reject(new Error("x")) }))).toEqual([]);
-    expect(await loadDirectory(ok({ nope: 1 }))).toEqual([]);
+    expect(await loadDirectory(vi.fn().mockRejectedValue(new Error("x")), "")).toEqual([]);
+    expect(await loadDirectory(vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve(body) }), "")).toEqual([]);
+    expect(await loadDirectory(vi.fn().mockResolvedValue({ ok: true, json: () => Promise.reject(new Error("x")) }), "")).toEqual([]);
+    expect(await loadDirectory(ok({ nope: 1 }), "")).toEqual([]);
   });
 });
 

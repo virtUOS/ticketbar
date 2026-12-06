@@ -102,3 +102,27 @@ class FolderTests(OrganizerSetup):
         resp = self.as_user(self.sysadmin).delete(f"{URL}{a.pk}/")
         self.assertEqual(resp.status_code, 204)
         self.assertFalse(OrganizerFolder.objects.filter(pk=a.pk).exists())
+
+    def test_unknown_pk_is_404(self):
+        client = self.as_user(self.sysadmin)
+        self.assertEqual(client.patch(f"{URL}99999/", {"name": "x"}, format="json").status_code, 404)
+        self.assertEqual(client.delete(f"{URL}99999/").status_code, 404)
+
+    def test_org_admin_cannot_change_or_delete(self):
+        a = folder("A")
+        client = self.as_user(self.hoi_admin)
+        self.assertEqual(client.patch(f"{URL}{a.pk}/", {"name": "x"}, format="json").status_code, 403)
+        self.assertEqual(client.delete(f"{URL}{a.pk}/").status_code, 403)
+        self.assertTrue(OrganizerFolder.objects.filter(pk=a.pk).exists())
+
+    def test_move_subtree_under_level_two_rejected(self):
+        a = folder("A")
+        b = folder("B", a)
+        x = folder("X")
+        folder("Y", x)
+        client = self.as_user(self.sysadmin)
+        resp = client.patch(f"{URL}{x.pk}/", {"parent": b.pk}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"parent": ["folder_too_deep"]})
+        x.refresh_from_db()
+        self.assertIsNone(x.parent)
