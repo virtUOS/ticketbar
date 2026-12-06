@@ -864,5 +864,8 @@
   "{{count}} subfolders_one": "{{count}} Unterordner",
   "{{count}} subfolders_other": "{{count}} Unterordner",
   "{{count}} organizers_one": "{{count}} Einrichtung",
-  "{{count}} organizers_other": "{{count}} Einrichtungen"
+  "{{count}} organizers_other": "{{count}} Einrichtungen",
+  "Current events": "Aktuelle Veranstaltungen",
+  "{{count}} events_one": "{{count}} Veranstaltung",
+  "{{count}} events_other": "{{count}} Veranstaltungen"
 }

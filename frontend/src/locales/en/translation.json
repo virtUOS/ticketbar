@@ -8,5 +8,7 @@
   "{{count}} subfolders_one": "{{count}} subfolder",
   "{{count}} subfolders_other": "{{count}} subfolders",
   "{{count}} organizers_one": "{{count}} organizer",
-  "{{count}} organizers_other": "{{count}} organizers"
+  "{{count}} organizers_other": "{{count}} organizers",
+  "{{count}} events_one": "{{count}} event",
+  "{{count}} events_other": "{{count}} events"
 }
