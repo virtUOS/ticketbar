@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduleLimits } from "../api/types";
 import {
-  durationOptions, endTime, formatDuration, nextDay, sameDays, timeOptions, tomorrow, validateDays, type DayForm,
+  combineDuration, endTime, formatDuration, hourOptions, minuteOptions, nextDay, sameDays, timeOptions, tomorrow, validateDays, type DayForm,
 } from "./schedule";
 
 const limits: ScheduleLimits = { start_hour_min: 6, start_hour_max: 22, step_minutes: 15, max_duration_minutes: 720, max_days: 14 };
@@ -23,10 +23,20 @@ describe("options", () => {
     expect(o).toHaveLength(53);
     expect([o[0], o[o.length - 1]]).toEqual(["07:00", "20:00"]);
   });
-  it("durations 15…720", () => {
-    const o = durationOptions(limits);
-    expect(o).toHaveLength(48);
-    expect([o[0], o[o.length - 1]]).toEqual([15, 720]);
+});
+
+describe("hours and minutes", () => {
+  it("hourOptions 0…12", () => expect(hourOptions(limits)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
+  it("minuteOptions per hour", () => {
+    expect(minuteOptions(limits, 0)).toEqual([15, 30, 45]);
+    expect(minuteOptions(limits, 5)).toEqual([0, 15, 30, 45]);
+    expect(minuteOptions(limits, 12)).toEqual([0]);
+  });
+  it("combineDuration clamps to the nearest allowed value", () => {
+    expect(combineDuration(limits, 12, 30)).toBe(720);
+    expect(combineDuration(limits, 0, 0)).toBe(15);
+    expect(combineDuration(limits, 2, 30)).toBe(150);
+    expect(combineDuration(limits, 1, 50)).toBe(105);
   });
 });
 

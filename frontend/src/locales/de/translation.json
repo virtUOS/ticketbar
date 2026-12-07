@@ -500,6 +500,8 @@
   "Open preview": "Vorschau öffnen",
   "opens in a new tab": "öffnet in einem neuen Tab",
   "Duration": "Dauer",
+  "Hours": "Stunden",
+  "Minutes": "Minuten",
   "previous": "bisher",
   "until {{time}}": "bis {{time}}",
   "until {{time}} (next day)": "bis {{time}} (Folgetag)",

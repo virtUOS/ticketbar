@@ -8,7 +8,7 @@ import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ScheduleLimits } from "../api/types";
 import {
-  durationOptions, endTime, formatDuration, nextDay, timeOptions, type DayForm,
+  combineDuration, endTime, formatDuration, hourOptions, minuteOptions, nextDay, timeOptions, type DayForm,
 } from "../lib/schedule";
 import { Button, Select, TextInput } from "./ui";
 
@@ -25,7 +25,7 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
 }) {
   const { t } = useTranslation();
   const times = timeOptions(limits);
-  const durations = durationOptions(limits);
+  const hours = hourOptions(limits);
   const baseId = useId();
   const hintId = `${baseId}-hint`;
   const errorId = `${baseId}-error`;
@@ -72,7 +72,13 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
       {days.map((day, i) => {
         const end = endTime(day);
         const startOff = !times.includes(day.start_time);
-        const durationOff = !durations.includes(day.duration_minutes);
+        // The selects are derived from the stored value, so an off-grid legacy duration
+        // stays visible (extra "(bisher)" option) and is saved unchanged until touched.
+        const h = Math.floor(day.duration_minutes / 60);
+        const m = day.duration_minutes % 60;
+        const minutes = minuteOptions(limits, h);
+        const setDuration = (nh: number, nm: number) =>
+          update(i, { duration_minutes: combineDuration(limits, nh, nm) });
         return (
           <div key={rowIds.current[i]} role="group" aria-label={t("Day {{n}}", { n: i + 1 })}
                className="flex flex-wrap items-end gap-3">
@@ -89,18 +95,26 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
                 {times.map((v) => <option key={v} value={v}>{v}</option>)}
               </Select>
             </label>
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">{t("Duration")}</span>
-              <Select value={day.duration_minutes} aria-invalid={invalid} disabled={disabled}
-                      onChange={(e) => update(i, { duration_minutes: Number(e.target.value) })}>
-                {durationOff && (
-                  <option value={day.duration_minutes}>
-                    {`${formatDuration(day.duration_minutes)} (${t("previous")})`}
-                  </option>
-                )}
-                {durations.map((v) => <option key={v} value={v}>{formatDuration(v)}</option>)}
-              </Select>
-            </label>
+            <div role="group" aria-label={t("Duration")} className="flex gap-3">
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{t("Hours")}</span>
+                <Select value={h} aria-invalid={invalid} disabled={disabled}
+                        onChange={(e) => setDuration(Number(e.target.value), m)}>
+                  {!hours.includes(h) && <option value={h}>{h}</option>}
+                  {hours.map((v) => <option key={v} value={v}>{v}</option>)}
+                </Select>
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{t("Minutes")}</span>
+                <Select value={m} aria-invalid={invalid} disabled={disabled}
+                        onChange={(e) => setDuration(h, Number(e.target.value))}>
+                  {!minutes.includes(m) && (
+                    <option value={m}>{`${formatDuration(day.duration_minutes)} (${t("previous")})`}</option>
+                  )}
+                  {minutes.map((v) => <option key={v} value={v}>{String(v).padStart(2, "0")}</option>)}
+                </Select>
+              </label>
+            </div>
             <span className="pb-2 text-sm text-slate-600 dark:text-slate-300">
               {end.nextDay ? t("until {{time}} (next day)", { time: end.time }) : t("until {{time}}", { time: end.time })}
             </span>
