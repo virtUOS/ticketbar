@@ -11,6 +11,7 @@ from manage.views.events import (
     EventDetailView,
     EventListView,
     EventLockView,
+    EventPreviewTokenView,
     EventStatusView,
     QuestionDetailView,
     QuestionListView,
@@ -96,6 +97,7 @@ urlpatterns = [
     path("users/", UserSearchView.as_view()),
     path("events/", EventListView.as_view()),
     path("events/<int:pk>/", EventDetailView.as_view()),
+    path("events/<int:pk>/preview-token/", EventPreviewTokenView.as_view()),
     *[
         path(f"events/<int:pk>/{name}/", EventStatusView.as_view(transition=name))
         for name in ("publish", "pause", "resume", "end")

@@ -35,6 +35,7 @@ from program.planning import placed_by_date
 from registrations import services
 from registrations.inquiries import answered_count
 from registrations.models import Registration
+from registrations.preview import make_preview_token
 from registrations.queries import quota_usage
 
 DAYS_IN_ORDER = Prefetch("days", queryset=EventDay.objects.order_by("date"))
@@ -106,6 +107,14 @@ class EventDetailView(ManageAPIView):
             event, actor=request.user, confirm_title=request.data.get("confirm_title")
         )
         return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class EventPreviewTokenView(ManageAPIView):
+    """Short-lived key for the public form preview; same access as reading."""
+
+    def get(self, request, pk):
+        event = get_managed_event(request.user, pk)
+        return Response({"token": make_preview_token(event.pk)})
 
 
 class EventStatusView(ManageAPIView):
