@@ -6,7 +6,7 @@ description: Zusätzliche Fragen für das Anmeldeformular anlegen, Fragenvorlage
 # Fragen im Anmeldeformular
 
 Name und E-Mail-Adresse fragt ticketBAR immer ab. Weitere Fragen legen Sie im
-Reiter **Fragen** an, z. B. nach Ernährungswünschen oder dem Studienfach.
+Reiter **Fragen** (**Einrichten › Fragen**) an, z. B. nach Ernährungswünschen oder dem Studienfach.
 Fragen Sie nur, was Sie wirklich brauchen: Jede Frage verlängert das
 Formular.
 

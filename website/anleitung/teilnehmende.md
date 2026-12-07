@@ -5,7 +5,7 @@ description: Die Teilnehmerliste mit Filtern und Sammelaktionen, die Details ein
 
 # Teilnehmende verwalten
 
-Der Reiter **Teilnehmende** zeigt alle Anmeldungen der Veranstaltung mit
+Der Reiter **Teilnehmende** (**Durchführen › Teilnehmende**) zeigt alle Anmeldungen der Veranstaltung mit
 **Name**, **E-Mail**, **Status**, **Kontingent**, **Begleitpersonen**, Platz
 auf der **Nachrückerliste** und dem Datum der Anmeldung. Alle im Team sehen
 dieselbe Liste.

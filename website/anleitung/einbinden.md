@@ -12,7 +12,7 @@ zu verlassen.
 
 ## Den Code holen
 
-Im Veranstaltungseditor, Reiter **Übersicht**, steht unten die Karte
+Im Veranstaltungseditor, Reiter **Einrichten › Übersicht**, steht unten die Karte
 **Einbinden**:
 
 1. Wählen, was erscheinen soll: **Diese Veranstaltung** oder **Alle

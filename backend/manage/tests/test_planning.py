@@ -7,7 +7,7 @@ from unittest import mock
 from django.core import mail
 from django.utils import timezone
 
-from events.models import Event, EventDay
+from events.models import Event, EventDay, TeamMember
 from events.testing import make_event
 from manage.tests.test_events import EventSetup, add_registration
 from program import planning
@@ -123,6 +123,16 @@ class PlanPayloadTests(PlanningSetup):
         EventDay.objects.filter(event=self.event).delete()
         body = self.as_user(self.member).get(self.program_url()).json()
         self.assertEqual(body["days"], [{"date": "2027-10-06", "start": "09:00", "end": "17:30"}])
+
+    def test_plan_for_dateless_draft_has_no_days(self):
+        event = Event.objects.create(
+            organizer=self.hoi, slug="ohne-termin", title="Ohne Termin",
+            status=Event.Status.DRAFT,
+        )
+        TeamMember.objects.create(event=event, user=self.member)
+        resp = self.as_user(self.member).get(self.url(event, "program/"))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["days"], [])
 
     def test_warnings_in_payload(self):
         reg = add_registration(self.event, self.quota, "confirmed")

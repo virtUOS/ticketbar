@@ -194,16 +194,33 @@ class EventCreateTests(EventSetup):
         self.assertEqual(body["ics_sequence"], 0)
         self.assertEqual(event.days.count(), 2)
 
-    def test_create_without_days_400(self):
-        data = self.new_event_data()
-        del data["days"]
+    def test_create_without_days_is_dateless_draft(self):
+        data = {"organizer": "hoi", "title_de": "X"}
         resp = self.as_user(self.creator).post(BASE, data, format="json")
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(
-            resp.json(), {"code": "invalid", "fields": {"days": ["required"]}}
+        self.assertEqual(resp.status_code, 201, resp.content)
+        body = resp.json()
+        self.assertIsNone(body["starts_at"])
+        self.assertIsNone(body["ends_at"])
+        self.assertEqual(body["days"], [])
+        self.assertEqual(body["status"], "draft")
+        event = Event.objects.get(pk=body["id"])
+        self.assertIsNone(event.starts_at)
+        self.assertEqual(event.days.count(), 0)
+        self.assertEqual(body["ics_sequence"], 0)
+
+    def test_create_with_empty_days_is_dateless_draft(self):
+        resp = self.as_user(self.creator).post(
+            BASE, self.new_event_data(days=[]), format="json"
         )
-        resp = self.client.post(BASE, self.new_event_data(days=[]), format="json")
-        self.assertEqual(resp.json()["fields"], {"days": ["required"]})
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["days"], [])
+        self.assertIsNone(resp.json()["starts_at"])
+
+    def test_create_with_days_still_works(self):
+        resp = self.as_user(self.creator).post(BASE, self.new_event_data(), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["days"], [DAY])
+        self.assertIsNotNone(resp.json()["starts_at"])
 
     def test_create_rejects_date_out_of_range(self):
         bad = {**DAY, "date": "9999-12-31"}
@@ -1132,3 +1149,82 @@ class EventReminderSettingsTests(EventSetup):
              copy.attendance_deadline_days),
             ([2], True, 9, 4),
         )
+
+
+class DatelessDraftTests(EventSetup):
+    def make_dateless(self, **overrides):
+        event = Event.objects.create(
+            organizer=self.hoi, slug="ohne-termin", title="Ohne Termin",
+            status=Event.Status.DRAFT, **overrides,
+        )
+        TeamMember.objects.create(event=event, user=self.member)
+        return event
+
+    def test_publish_dateless_draft_is_not_publishable(self):
+        event = self.make_dateless()
+        make_quota(event)
+        resp = self.as_user(self.member).post(self.url(event, "publish/"), format="json")
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(
+            resp.json(), {"code": "not_publishable", "fields": {"days": ["required"]}}
+        )
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.DRAFT)
+
+    def test_publish_dateless_draft_without_quota_lists_both(self):
+        event = self.make_dateless()
+        resp = self.as_user(self.member).post(self.url(event, "publish/"), format="json")
+        self.assertEqual(
+            resp.json()["fields"], {"quotas": ["required"], "days": ["required"]}
+        )
+
+    def test_patch_days_empty_after_set_is_invalid(self):
+        resp = self.as_user(self.member).patch(self.url(), {"days": []}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["code"], "invalid")
+        self.assertIn("required", resp.json()["fields"]["days"])
+
+    def test_patch_first_days_on_dateless_draft_sets_bounds(self):
+        event = self.make_dateless()
+        resp = self.as_user(self.member).patch(
+            self.url(event), {"days": [DAY]}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        body = resp.json()
+        self.assertIsNotNone(body["starts_at"])
+        self.assertEqual(body["days"], [DAY])
+        event.refresh_from_db()
+        self.assertEqual(
+            localtime(event.starts_at).strftime("%Y-%m-%d %H:%M"), "2030-06-03 10:00"
+        )
+
+    def test_patch_other_fields_on_dateless_draft(self):
+        event = self.make_dateless()
+        resp = self.as_user(self.member).patch(
+            self.url(event), {"title_de": "Neu"}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertIsNone(resp.json()["starts_at"])
+
+    def test_list_puts_dateless_drafts_last(self):
+        dateless = self.make_dateless()
+        later = make_event(self.hoi, title_de="Später")
+        ids = [e["id"] for e in self.as_user(self.hoi_admin).get(BASE).json()]
+        self.assertEqual(ids[-1], dateless.pk)
+        self.assertIn(self.event.pk, ids)
+        self.assertIn(later.pk, ids)
+
+    def test_copy_dateless_draft(self):
+        event = self.make_dateless()
+        make_quota(event)
+        resp = self.as_user(self.hoi_admin).post(self.url(event, "copy/"), format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertIsNone(resp.json()["starts_at"])
+        self.assertEqual(resp.json()["days"], [])
+        self.assertEqual(resp.json()["status"], "draft")
+
+    def test_detail_of_dateless_draft_is_readable_and_closed_for_registration(self):
+        event = self.make_dateless()
+        resp = self.as_user(self.member).get(self.url(event))
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(event.is_open_for_registration(now()))

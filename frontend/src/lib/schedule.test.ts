@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduleLimits } from "../api/types";
 import {
-  durationOptions, endTime, formatDuration, nextDay, sameDays, timeOptions, tomorrow, validateDays, type DayForm,
+  combineDuration, endTime, formatDuration, hourOptions, minuteOptions, nextDay, sameDays, timeOptions, tomorrow, validateDays, type DayForm,
 } from "./schedule";
 
 const limits: ScheduleLimits = { start_hour_min: 6, start_hour_max: 22, step_minutes: 15, max_duration_minutes: 720, max_days: 14 };
@@ -23,10 +23,20 @@ describe("options", () => {
     expect(o).toHaveLength(53);
     expect([o[0], o[o.length - 1]]).toEqual(["07:00", "20:00"]);
   });
-  it("durations 15…720", () => {
-    const o = durationOptions(limits);
-    expect(o).toHaveLength(48);
-    expect([o[0], o[o.length - 1]]).toEqual([15, 720]);
+});
+
+describe("hours and minutes", () => {
+  it("hourOptions 0…12", () => expect(hourOptions(limits)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
+  it("minuteOptions per hour", () => {
+    expect(minuteOptions(limits, 0)).toEqual([15, 30, 45]);
+    expect(minuteOptions(limits, 5)).toEqual([0, 15, 30, 45]);
+    expect(minuteOptions(limits, 12)).toEqual([0]);
+  });
+  it("combineDuration clamps to the nearest allowed value", () => {
+    expect(combineDuration(limits, 12, 30)).toBe(720);
+    expect(combineDuration(limits, 0, 0)).toBe(15);
+    expect(combineDuration(limits, 2, 30)).toBe(150);
+    expect(combineDuration(limits, 1, 50)).toBe(105);
   });
 });
 
@@ -51,6 +61,9 @@ describe("endTime", () => {
 });
 
 describe("nextDay", () => {
+  it("starts tomorrow 10:00 for 2 hours without days", () => {
+    expect(nextDay([], new Date("2027-03-10T12:00:00Z"))).toEqual(day("2027-03-11", "10:00", 120));
+  });
   it("takes the day after the last, with its start and duration", () => {
     expect(nextDay([day("2027-03-10", "09:00", 60), day("2027-03-11", "14:30", 180)])).toEqual(day("2027-03-12", "14:30", 180));
   });
@@ -67,6 +80,11 @@ describe("tomorrow", () => {
     expect(tomorrow(new Date("2027-12-31T23:30:00Z"))).toBe("2028-01-02"); // already 1 Jan in Berlin
     expect(tomorrow(new Date("2027-07-01T21:59:00Z"))).toBe("2027-07-02"); // still 1 Jul in Berlin
   });
+});
+
+describe("sameDays", () => {
+  it("two empty lists are the same", () => expect(sameDays([], [])).toBe(true));
+  it("empty differs from a day", () => expect(sameDays([], [day("2027-01-01")])).toBe(false));
 });
 
 describe("validateDays", () => {

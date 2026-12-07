@@ -10,7 +10,7 @@ allgemein und eine Reserve für eingeladene Gäste. Die Gesamtkapazität ist die
 Summe aller Kontingente. Eine Veranstaltung braucht mindestens ein
 Kontingent, um veröffentlicht zu werden.
 
-Sie finden die Kontingente im Reiter **Kontingente & Codes**. Die Tabelle
+Sie finden die Kontingente im Reiter **Einrichten › Kontingente & Codes**. Die Tabelle
 zeigt je Kontingent die Auslastung („18 von 20 Plätzen belegt“, bestätigt,
 vorläufig, auf der Nachrückerliste) und die Regeln.
 

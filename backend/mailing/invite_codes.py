@@ -28,7 +28,9 @@ def send_invite_code(invite, sender):
     with translation.override(_language(sender)):
         context = {
             "title": event.title,
-            "starts_at": timezone.localtime(event.starts_at),
+            "starts_at": (
+                timezone.localtime(event.starts_at) if event.starts_at else None
+            ),
             "days": mail_days(event),
             "location": event.location_line(),
             "code": invite.code,

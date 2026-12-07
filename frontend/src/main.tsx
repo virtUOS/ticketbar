@@ -25,7 +25,6 @@ import { EventEditor, EventOverview } from "./pages/events/EventEditor";
 import { EventMessages, MessageDetailPage } from "./pages/events/EventMessages";
 import { EventParticipants } from "./pages/events/EventParticipants";
 import { EventList } from "./pages/events/EventList";
-import { EventNew } from "./pages/events/EventNew";
 import { EventContributions } from "./pages/events/EventContributions";
 import { EventProgram } from "./pages/events/EventProgram";
 import { EventPages } from "./pages/events/EventPages";
@@ -44,7 +43,7 @@ const router = createBrowserRouter([
       // "login", not "organizer": team members (by invitation) have no creation
       // right but manage their events; the list is simply empty for others.
       { path: "veranstaltungen", element: <RequireRole role="login"><EventList /></RequireRole> },
-      { path: "veranstaltungen/neu", element: <RequireRole role="organizer"><EventNew /></RequireRole> },
+      { path: "veranstaltungen/neu", element: <Navigate to="/veranstaltungen" replace /> },
       {
         path: "veranstaltungen/:id",
         element: <RequireRole role="login"><EventEditor /></RequireRole>,

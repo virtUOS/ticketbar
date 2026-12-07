@@ -12,9 +12,9 @@ from django.utils import translation
 from django.utils.formats import date_format
 from django.utils.timezone import now
 
-from events.models import EventDay, InviteCode
+from events.models import Event, EventDay, InviteCode
 from events.schedule import day_bounds
-from events.testing import make_event, make_organizer
+from events.testing import make_event, make_organizer, make_quota
 from mailing import notify
 from mailing.invite_codes import send_invite_code
 from mailing.models import SentMail
@@ -511,6 +511,22 @@ class MultiDayTests(TestCase):
             self.assertIn(expected, body)
         self.assertIn("Raum 1", body)
         self.assertIn("Hinterhof", body)
+
+    def test_invite_code_of_dateless_draft(self):
+        ev = Event.objects.create(
+            organizer=make_organizer(), slug="ohne-termin", title="Ohne Termin",
+            status=Event.Status.DRAFT,
+        )
+        quota = make_quota(ev)
+        invite = InviteCode.objects.create(
+            quota=quota, code="ABC123", email="g@x.de", kind=InviteCode.Kind.PERSONAL,
+        )
+        send_invite_code(invite, None)
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        self.assertIn("ABC123", body)
+        self.assertNotIn("Wann:", body)
+        self.assertNotIn("Termine:", body)
 
     def test_invite_code_lists_days(self):
         ev = make_event()

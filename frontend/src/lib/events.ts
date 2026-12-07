@@ -4,6 +4,7 @@
 /** Event status names, the lifecycle actions per status and form helpers. */
 import type { EventStatus } from "../api/types";
 import { fieldError, type Translate } from "./errors";
+import { formatDateRange } from "./format";
 import { localized } from "./i18nFields";
 
 export type EventAction = "publish" | "pause" | "resume" | "end" | "cancel";
@@ -52,6 +53,7 @@ export function lifecycleActions(status: EventStatus): EventAction[] {
 /** `not_publishable` (field, code) pairs → what is missing. */
 const PUBLISH_PROBLEMS: Record<string, string> = {
   "quotas:required": "Add at least one quota.",
+  "days:required": "Set the date and time.",
   "starts_at:in_past": "The start lies in the past. Please choose a future date.",
 };
 
@@ -65,6 +67,13 @@ export function publishProblems(fields: Record<string, string[]> | undefined, t:
     }
   }
   return out;
+}
+
+/** Date range of an event, or "Date open" for a draft without days. */
+export function eventDateLabel(
+  e: { starts_at: string | null; ends_at: string | null }, lang: string, t: Translate,
+): string {
+  return e.starts_at && e.ends_at ? formatDateRange(e.starts_at, e.ends_at, lang) : t("Date open");
 }
 
 /** Keys of `current` whose value differs from `initial` (for PATCH). */

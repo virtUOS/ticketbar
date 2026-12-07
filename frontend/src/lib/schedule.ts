@@ -31,11 +31,25 @@ export function timeOptions(limits: ScheduleLimits): string[] {
   return out;
 }
 
-/** Durations in minutes from one step up to `max_duration_minutes`. */
-export function durationOptions(limits: ScheduleLimits): number[] {
+/** Whole hours from 0 up to `max_duration_minutes` (0…12 today). */
+export function hourOptions(limits: ScheduleLimits): number[] {
+  return Array.from({ length: Math.floor(limits.max_duration_minutes / 60) + 1 }, (_, h) => h);
+}
+
+/** Minutes (multiples of the step, below 60) that make an allowed duration with `hours`. */
+export function minuteOptions(limits: ScheduleLimits, hours: number): number[] {
   const out: number[] = [];
-  for (let d = limits.step_minutes; d <= limits.max_duration_minutes; d += limits.step_minutes) out.push(d);
+  for (let m = 0; m < 60; m += limits.step_minutes) {
+    const total = hours * 60 + m;
+    if (total >= limits.step_minutes && total <= limits.max_duration_minutes) out.push(m);
+  }
   return out;
+}
+
+/** Hours and minutes → duration, snapped to the grid and clamped to [step, max]. */
+export function combineDuration(limits: ScheduleLimits, hours: number, minutes: number): number {
+  const snapped = Math.round((hours * 60 + minutes) / limits.step_minutes) * limits.step_minutes;
+  return Math.min(Math.max(snapped, limits.step_minutes), limits.max_duration_minutes);
 }
 
 /** 210 → "3:30". */
@@ -86,7 +100,8 @@ export function endTime(
 }
 
 /** The day after the latest date, with start time and duration of the last day in the list. */
-export function nextDay(days: DayForm[]): DayForm {
+export function nextDay(days: DayForm[], now: Date = new Date()): DayForm {
+  if (days.length === 0) return { date: tomorrow(now), start_time: "10:00", duration_minutes: 120 };
   const last = days[days.length - 1];
   const latest = days.reduce((a, d) => (d.date > a ? d.date : a), days[0].date);
   const [y, m, d] = latest.split("-").map(Number);

@@ -68,7 +68,7 @@ export function ParticipantDetail() {
 }
 
 function Registration({ registration: r, readOnly, mayNote, eventId, eventStartsAt, lang, onChanged, onStatusChanged }: {
-  registration: RegistrationDetail; readOnly: boolean; mayNote: boolean; eventId: number; eventStartsAt: string; lang: string;
+  registration: RegistrationDetail; readOnly: boolean; mayNote: boolean; eventId: number; eventStartsAt: string | null; lang: string;
   onChanged: () => void; onStatusChanged: () => void;
 }) {
   const { t } = useTranslation();

@@ -45,7 +45,7 @@ Gruppenfreigabe
 
 Team einer Veranstaltung
 :   Wer eine Veranstaltung anlegt, ist in ihrem Team. Weitere Personen kommen
-    über den Reiter **Team** dazu ([Team](team.md)). Alle im Team haben
+    über den Reiter **Team** (**Einrichten › Team**) dazu ([Team](team.md)). Alle im Team haben
     dieselben Rechte an der Veranstaltung: Inhalte, Kontingente, Fragen,
     Teilnehmende, Mitteilungen. Die Admins des Veranstalters können jede
     seiner Veranstaltungen verwalten, auch ohne im Team zu sein.

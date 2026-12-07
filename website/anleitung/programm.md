@@ -5,7 +5,7 @@ description: Angenommene Sessions und Pausen im Planer auf Tage, Räume und Uhrz
 
 # Programm planen
 
-Im Reiter **Programm** des Veranstaltungseditors legen Sie angenommene Sessions
+Im Reiter **Programm** (**Durchführen › Programm**) des Veranstaltungseditors legen Sie angenommene Sessions
 und Pausen auf Tage, Räume und Uhrzeiten. Die Beiträge selbst sammeln und
 entscheiden Sie im Reiter **Beiträge** ([Beiträge einreichen und auswählen](beitraege.md)).
 Der Planer zeigt immer einen Tag als Raster: die Räume sind die Spalten, die

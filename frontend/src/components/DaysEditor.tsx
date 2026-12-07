@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
-/** The days of an event: per day a date, a start time and a duration on the
- *  15-minute grid, plus the computed end. A stored value off the grid (legacy
+/** The days of an event: per day a date, a start time (15-minute grid) and a
+ *  duration in hours and minutes, plus the computed end. With no days (draft,
+ *  date still open) only "Add day" is shown; such a draft may drop its last day again (`minDays` 0). A stored value off the grid (legacy
  *  data) is kept as an extra marked option, so nothing changes silently. */
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { ScheduleLimits } from "../api/types";
 import {
-  durationOptions, endTime, formatDuration, nextDay, timeOptions, type DayForm,
+  combineDuration, endTime, formatDuration, hourOptions, minuteOptions, nextDay, timeOptions, type DayForm,
 } from "../lib/schedule";
 import { Button, Select, TextInput } from "./ui";
 
-export function DaysEditor({ label, hint, error, days, onChange, limits, disabled = false, allowAdd = true }: {
+export function DaysEditor({ label, hint, error, days, onChange, limits, disabled = false, minDays = 1 }: {
   /** Group label; hint and error are shown below (not a Field: it would nest labels). */
   label: string;
   hint?: string;
@@ -21,11 +22,12 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
   onChange: (days: DayForm[]) => void;
   limits: ScheduleLimits;
   disabled?: boolean;
-  allowAdd?: boolean;
+  /** How many days must stay: 1 normally, 0 for a draft that had no days (date still open). */
+  minDays?: number;
 }) {
   const { t } = useTranslation();
   const times = timeOptions(limits);
-  const durations = durationOptions(limits);
+  const hours = hourOptions(limits);
   const baseId = useId();
   const hintId = `${baseId}-hint`;
   const errorId = `${baseId}-error`;
@@ -72,7 +74,13 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
       {days.map((day, i) => {
         const end = endTime(day);
         const startOff = !times.includes(day.start_time);
-        const durationOff = !durations.includes(day.duration_minutes);
+        // The selects are derived from the stored value, so an off-grid legacy duration
+        // stays visible (extra "(bisher)" option) and is saved unchanged until touched.
+        const h = Math.floor(day.duration_minutes / 60);
+        const m = day.duration_minutes % 60;
+        const minutes = minuteOptions(limits, h);
+        const setDuration = (nh: number, nm: number) =>
+          update(i, { duration_minutes: combineDuration(limits, nh, nm) });
         return (
           <div key={rowIds.current[i]} role="group" aria-label={t("Day {{n}}", { n: i + 1 })}
                className="flex flex-wrap items-end gap-3">
@@ -89,22 +97,30 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
                 {times.map((v) => <option key={v} value={v}>{v}</option>)}
               </Select>
             </label>
-            <label className="block text-sm">
-              <span className="mb-1 block font-medium">{t("Duration")}</span>
-              <Select value={day.duration_minutes} aria-invalid={invalid} disabled={disabled}
-                      onChange={(e) => update(i, { duration_minutes: Number(e.target.value) })}>
-                {durationOff && (
-                  <option value={day.duration_minutes}>
-                    {`${formatDuration(day.duration_minutes)} (${t("previous")})`}
-                  </option>
-                )}
-                {durations.map((v) => <option key={v} value={v}>{formatDuration(v)}</option>)}
-              </Select>
-            </label>
+            <div role="group" aria-label={t("Duration")} className="flex gap-3">
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{t("Hours")}</span>
+                <Select value={h} aria-invalid={invalid} disabled={disabled}
+                        onChange={(e) => setDuration(Number(e.target.value), m)}>
+                  {!hours.includes(h) && <option value={h}>{h}</option>}
+                  {hours.map((v) => <option key={v} value={v}>{v}</option>)}
+                </Select>
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{t("Minutes")}</span>
+                <Select value={m} aria-invalid={invalid} disabled={disabled}
+                        onChange={(e) => setDuration(h, Number(e.target.value))}>
+                  {!minutes.includes(m) && (
+                    <option value={m}>{`${formatDuration(day.duration_minutes)} (${t("previous")})`}</option>
+                  )}
+                  {minutes.map((v) => <option key={v} value={v}>{String(v).padStart(2, "0")}</option>)}
+                </Select>
+              </label>
+            </div>
             <span className="pb-2 text-sm text-slate-600 dark:text-slate-300">
               {end.nextDay ? t("until {{time}} (next day)", { time: end.time }) : t("until {{time}}", { time: end.time })}
             </span>
-            {days.length > 1 && !disabled && (
+            {days.length > minDays && !disabled && (
               <Button variant="danger" ref={(el) => { removeRefs.current.set(rowIds.current[i], el); }} aria-label={t("Remove day {{date}}", { date: day.date })}
                       onClick={() => remove(i)}>
                 {t("Remove")}
@@ -113,7 +129,7 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
           </div>
         );
       })}
-      {allowAdd && !disabled && days.length < limits.max_days && days.length > 0 && (
+      {!disabled && days.length < limits.max_days && (
         <Button ref={addRef} onClick={add}>{t("Add day")}</Button>
       )}
       {hint && !error && <p id={hintId} className="text-xs text-slate-500">{hint}</p>}

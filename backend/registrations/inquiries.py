@@ -28,7 +28,7 @@ def send_inquiry(event, question, *, author, audience, statuses=None, ids=None, 
     now = now or timezone.now()
     with transaction.atomic():
         locked = Event.objects.select_for_update().get(pk=event.pk)
-        if now >= locked.starts_at:
+        if locked.starts_at is not None and now >= locked.starts_at:
             raise RegistrationError("event_started")
         recipients = eligible_registrations(locked).exclude(
             answers__has_key=str(question.pk)

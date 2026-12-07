@@ -116,6 +116,15 @@ class InquiryApiTests(ManageTestCase):
         self.assertEqual(res.status_code, 409)
         self.assertEqual(res.json(), {"code": "event_started"})
 
+    def test_dateless_draft_409_no_recipients(self):
+        self.event.starts_at = None
+        self.event.ends_at = None
+        self.event.save()
+        res = self.post({"audience": "statuses", "statuses": ["confirmed"]})
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.json(), {"code": "no_recipients"})
+        self.assertFalse(Inquiry.objects.exists())
+
     def test_invalid_input_400(self):
         res = self.post({"audience": "statuses", "statuses": ["cancelled"]})
         self.assertEqual(res.status_code, 400)

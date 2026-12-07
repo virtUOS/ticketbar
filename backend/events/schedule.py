@@ -97,7 +97,8 @@ def day_bounds(day):
 
 def event_day_bounds(event):
     """(start, end) of each of the event's days in date order (uses a
-    prefetched ``days``); an event without days counts as one day."""
+    prefetched ``days``); an event without days counts as one day, unless
+    its date is still open (then there are none)."""
     days = [
         day_bounds(
             {
@@ -108,6 +109,8 @@ def event_day_bounds(event):
         )
         for d in event.days.all()
     ]
+    if not days and event.starts_at is None:
+        return []
     if len(days) <= 1:
         # Legacy single-day events: starts_at/ends_at are exact (seconds).
         return [(event.starts_at, event.ends_at)]
