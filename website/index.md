@@ -1,6 +1,6 @@
 ---
 title: Anmeldung zu Veranstaltungen
-description: ticketBAR organisiert die Anmeldung zu kostenlosen Veranstaltungen — mit Kontingenten, Nachrückerliste, Bestätigungsmail samt Kalendereintrag, Zusage vor dem Termin und Einbettung in die eigene Website. Open Source von virtUOS, Universität Osnabrück.
+description: ticketBAR organisiert die Anmeldung zu kostenlosen Veranstaltungen — mit Kontingenten, Warteliste, Bestätigungsmail samt Kalendereintrag, Zusage vor dem Termin und Einbettung in die eigene Website. Open Source von virtUOS, Universität Osnabrück.
 hide:
   - navigation
   - toc
@@ -29,7 +29,7 @@ sind — ganz ohne Konto.
 
 </div>
 
-<div class="tb-art" role="img" aria-label="Darstellung: eine Eintrittskarte mit Status „Bestätigt“ und Kalender-Knöpfen, dahinter die Auslastung zweier Kontingente mit Nachrückerliste">
+<div class="tb-art" role="img" aria-label="Darstellung: eine Eintrittskarte mit Status „Bestätigt“ und Kalender-Knöpfen, dahinter die Auslastung zweier Kontingente mit Warteliste">
 <div class="tb-ticket">
 <div class="tb-ticket__body">
 <p class="tb-ticket__kicker">Workshop · 2 Tage</p>
@@ -47,7 +47,7 @@ sind — ganz ohne Konto.
 <div class="tb-quota__bar"><span style="width:90%"></span></div>
 <p class="tb-quota__label"><span>Allgemein</span><span>40 von 40</span></p>
 <div class="tb-quota__bar"><span style="width:100%"></span></div>
-<p class="tb-quota__wait">3 auf der Nachrückerliste</p>
+<p class="tb-quota__wait">3 auf der Warteliste</p>
 </div>
 </div>
 
@@ -55,7 +55,7 @@ sind — ganz ohne Konto.
 
 <ul class="tb-facts">
   <li><strong>Kontingente</strong><span>Frühbuchung, allgemein, Reserve per Einladungscode</span></li>
-  <li><strong>Nachrückerliste</strong><span>freie Plätze gehen automatisch weiter</span></li>
+  <li><strong>Warteliste</strong><span>freie Plätze gehen automatisch weiter</span></li>
   <li><strong>Mails mit Kalender</strong><span>Bestätigung, Erinnerung, Änderungen</span></li>
   <li><strong>Zusage</strong><span>„Kommen Sie?“ vor dem Termin, sonst rückt jemand nach</span></li>
   <li><strong>Einbetten</strong><span>Formular direkt auf der Website der Einrichtung</span></li>
@@ -72,7 +72,7 @@ sind — ganz ohne Konto.
 
     Kontingente mit eigenen Zeitfenstern, automatische Annahme, Annahme nach
     Prüfung oder „Automatisch bis N, danach Prüfung“. Ist ein Kontingent voll,
-    geht es auf die Nachrückerliste — oder die Anmeldung schließt. Ein Klick
+    geht es auf die Warteliste — oder die Anmeldung schließt. Ein Klick
     auf „Anmeldung stoppen (Not-Aus)“ hält alles an.
 
 -   :material-email-check-outline: __Klare Mails__

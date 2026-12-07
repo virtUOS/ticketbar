@@ -58,7 +58,7 @@ Zeit; auch eine Mail zur Zeit schickt das Team erst später ([Programm planen](p
 | **Bestätigt** | Ihr Platz ist sicher. |
 | **Bestätigt – Zusage ausstehend bis …** | Bitte sagen Sie bis zum genannten Zeitpunkt zu. |
 | **Bestätigt – Teilnahme zugesagt** | Sie haben zugesagt. |
-| **Nachrückerliste (Platz n)** | Sie warten auf einen freien Platz. |
+| **Warteliste (Platz n)** | Sie warten auf einen freien Platz. |
 | **Abgelehnt** | Das Team konnte Ihnen keinen Platz geben. |
 | **Abgesagt** | Sie oder das Team haben abgesagt, oder die Veranstaltung fällt aus. |
 
@@ -89,7 +89,7 @@ Manche Teams bitten einige Tage vor der Veranstaltung um eine Zusage. Die Mail
 - **Ich kann nicht** öffnet „Meine Anmeldung“ mit der Rückfrage zur Absage.
 
 Ohne Zusage bis zur Frist gibt ticketBAR den Platz frei, und die nächste Person
-von der Nachrückerliste rückt nach. Kurz vor der Frist kommt eine Erinnerung.
+von der Warteliste rückt nach. Kurz vor der Frist kommt eine Erinnerung.
 
 ## Absagen
 
@@ -116,7 +116,7 @@ auch den Titel der Veranstaltung.
 | Bitte bestätigen Sie Ihre Anmeldung | nach der Anmeldung, wenn die Mailadresse bestätigt werden muss |
 | Anmeldung bestätigt | wenn Ihr Platz sicher ist, mit Kalendereintrag im Anhang |
 | Anmeldung eingegangen | wenn das Team die Anmeldung erst prüft |
-| Nachrückerliste | wenn die Veranstaltung voll ist |
+| Warteliste | wenn die Veranstaltung voll ist |
 | Anmeldung abgelehnt / Anmeldung abgesagt | nach einer Entscheidung des Teams oder Ihrer Absage |
 | Beitrag eingegangen | nach dem Einreichen eines Beitrags |
 | Beitrag angenommen / Beitrag nicht angenommen | wenn das Team die Entscheidungen mitteilt, ggf. mit Begleittext |

@@ -32,12 +32,12 @@ auf „Meine Anmeldung“ bestätigt hat.
 
 Frist zur Bestätigung (Stunden)
 :   1 bis 168 Stunden. Unbestätigte Anmeldungen belegen bis dahin einen Platz
-    und verfallen danach; der Platz geht an die Nachrückerliste.
+    und verfallen danach; der Platz geht an die Warteliste.
 
 In der Liste der Teilnehmenden tragen solche Anmeldungen den Status **Mail
 unbestätigt**.
 
-## Nachrückerliste
+## Warteliste
 
 Automatisch nachrücken bis … Stunden vor Beginn
 :   Bis zu diesem Zeitpunkt rückt bei einem freien Platz automatisch die

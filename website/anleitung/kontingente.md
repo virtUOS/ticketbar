@@ -1,6 +1,6 @@
 ---
 title: Kontingente und Codes
-description: Plätze auf Kontingente aufteilen, Annahmeregeln und Nachrückerliste festlegen, freie Plätze weitergeben und Einladungscodes erzeugen und verschicken.
+description: Plätze auf Kontingente aufteilen, Annahmeregeln und Warteliste festlegen, freie Plätze weitergeben und Einladungscodes erzeugen und verschicken.
 ---
 
 # Kontingente und Codes
@@ -12,7 +12,7 @@ Kontingent, um veröffentlicht zu werden.
 
 Sie finden die Kontingente im Reiter **Einrichten › Kontingente & Codes**. Die Tabelle
 zeigt je Kontingent die Auslastung („18 von 20 Plätzen belegt“, bestätigt,
-vorläufig, auf der Nachrückerliste) und die Regeln.
+vorläufig, auf der Warteliste) und die Regeln.
 
 ## Kontingent anlegen
 
@@ -42,8 +42,8 @@ Annahme
     Sie unter **Automatisch bis (N)** ein.
 
 Wenn voll
-:   **Nachrückerliste** — weitere Anmeldungen kommen auf die
-    Nachrückerliste. **Geschlossen** — keine weiteren Anmeldungen.
+:   **Warteliste** — weitere Anmeldungen kommen auf die
+    Warteliste. **Geschlossen** — keine weiteren Anmeldungen.
 
 Freie Plätze weitergeben
 :   Optional: Unter **Freie Plätze übergeben an …** ein anderes Kontingent
@@ -60,8 +60,8 @@ Kontingente mit Anmeldungen lassen sich nicht löschen.
   **zuerst ausläuft** und noch genug Plätze hat — Frühbuchung also vor
   allgemein. Wer einen Code einlöst, landet im Kontingent des Codes.
 - Begleitpersonen belegen Plätze im selben Kontingent. Reichen die freien
-  Plätze nicht für die ganze Anmeldung, kommt sie auf die Nachrückerliste.
-- Es gibt **eine Nachrückerliste je Veranstaltung**; jeder Eintrag merkt sich
+  Plätze nicht für die ganze Anmeldung, kommt sie auf die Warteliste.
+- Es gibt **eine Warteliste je Veranstaltung**; jeder Eintrag merkt sich
   sein Kontingent.
 - Wird ein Platz frei (Absage, Ablehnung, verfallene Mailbestätigung,
   fehlende Zusage), rücken zuerst Wartende aus **demselben Kontingent** nach;

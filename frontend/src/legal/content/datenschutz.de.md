@@ -14,7 +14,7 @@ Für die einzelne Veranstaltung ist die jeweilige Einrichtung zuständig, die au
 
 ## Welche Daten wir verarbeiten
 
-- Name und E-Mail-Adresse
+- Name (Titel, Vor- und Nachname) und E-Mail-Adresse
 - Antworten auf die Fragen der Einrichtung
 - Angaben zu Begleitpersonen
 - Der Verlauf Ihrer Anmeldung (angemeldet, bestätigt, Warteliste, abgesagt, eingecheckt) mit Zeitpunkten

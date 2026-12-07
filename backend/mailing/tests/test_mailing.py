@@ -209,7 +209,7 @@ class NotifyTests(TestCase):
         a = self.register(ev, "a@x.de")
         self.register(ev, "b@x.de")
         self.register(ev, "c@x.de", language="en")
-        self.assertIn("Nachrückerliste (Platz 1)", mail.outbox[1].body)
+        self.assertIn("Warteliste (Platz 1)", mail.outbox[1].body)
         self.assertIn("Waiting list (position 2)", mail.outbox[2].body)
         mail.outbox.clear()
         with self.captureOnCommitCallbacks(execute=True):

@@ -48,7 +48,7 @@ den Inhalt anpasst. Er sieht etwa so aus:
 
 - **Liste aller Veranstaltungen:** Ein Klick öffnet die Veranstaltung im
   selben Rahmen, mit **Zurück zu allen Veranstaltungen**. Die Liste zeigt je
-  Veranstaltung „Anmeldung möglich“, „Nachrückerliste“, „Ausgebucht“ oder
+  Veranstaltung „Anmeldung möglich“, „Warteliste“, „Ausgebucht“ oder
   „Anmeldung beendet“. Veranstaltungen, bei denen **In Listen zeigen** in den
   [Einstellungen](einstellungen.md#sichtbarkeit) ausgeschaltet ist, fehlen in
   dieser Liste; ihr eigener Einbettungscode funktioniert weiterhin.

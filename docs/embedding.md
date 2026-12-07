@@ -19,7 +19,7 @@ Eine Veranstaltung:
 <script src="https://<host>/embed-resizer.js" async></script>
 ```
 
-Alle kommenden Veranstaltungen eines Veranstalters (ein Klick öffnet die Veranstaltung
+Alle kommenden Veranstaltungen einer Einrichtung (ein Klick öffnet die Veranstaltung
 im selben `iframe`, mit Link zurück zur Liste):
 
 ```html

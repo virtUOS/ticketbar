@@ -17,7 +17,7 @@ was mitzubringen ist oder ein Hinweis auf die Unterlagen.
 
 1. Im Reiter **Mitteilungen** (**Informieren › Mitteilungen**) **Neue Mitteilung** wählen.
 2. Unter **Empfangende** die Gruppen ankreuzen: **Bestätigt**, **Vorläufig**,
-   **Nachrückerliste** — mit der Zahl der Personen dahinter.
+   **Warteliste** — mit der Zahl der Personen dahinter.
 3. **Betreff** und **Text** eintragen, auf Deutsch (Pflicht) und optional
    Englisch. Jede Person bekommt die Fassung in ihrer Sprache.
 4. **An … Personen senden** wählen und die Rückfrage bestätigen.

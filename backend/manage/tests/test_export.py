@@ -79,7 +79,7 @@ class ExportTests(ManageTestCase):
         self.assertEqual(rows[0][9:11], ["", "Nein"])
         self.assertEqual(rows[2][4], "Mail unbestätigt")
         self.assertEqual(rows[2][-1], "Nein")
-        self.assertEqual(rows[3][4:7], ["Nachrückerliste (Platz 1)", "", "VIP"])
+        self.assertEqual(rows[3][4:7], ["Warteliste (Platz 1)", "", "VIP"])
         self.assertEqual([r[4] for r in rows[4:]], ["Abgelehnt", "Abgesagt"])
         header_en, rows_en = exports.rows(self.event, "en")
         self.assertEqual(

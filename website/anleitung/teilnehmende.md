@@ -7,14 +7,14 @@ description: Die Liste der Teilnehmenden mit Filtern und Sammelaktionen, die Det
 
 Der Reiter **Teilnehmende** (**Durchführen › Teilnehmende**) zeigt alle Anmeldungen der Veranstaltung mit
 **Name**, **E-Mail**, **Status**, **Kontingent**, **Begleitpersonen**, Platz
-auf der **Nachrückerliste** und dem Datum der Anmeldung. Alle im Team sehen
+auf der **Warteliste** und dem Datum der Anmeldung. Alle im Team sehen
 dieselbe Liste.
 
 ## Suchen und filtern
 
 - **Suche:** nach Name oder E-Mail.
 - **Status:** z. B. nur **Vorläufig**, um offene Prüfungen abzuarbeiten,
-  oder nur **Nachrückerliste**.
+  oder nur **Warteliste**.
 - **Zusage:** **Zusage offen** oder **Zugesagt**, wenn die Veranstaltung um
   Zusage bittet.
 - **Kontingent:** nur ein Kontingent.
@@ -31,7 +31,7 @@ Jede Entscheidung bekommt die Person per Mail.
 | **Annehmen** | Vorläufig | Der Platz ist bestätigt. |
 | **Ablehnen** | Vorläufig | Die Anmeldung ist abgelehnt, der Platz wird frei. |
 | **Absagen** | aktive Anmeldungen | Die Anmeldung ist abgesagt, der Platz wird frei und jemand kann nachrücken. |
-| **Platz anbieten** | Nachrückerliste | Die Person rückt außer der Reihe nach, wenn ihr Kontingent einen freien Platz hat. Die Annahmeregel des Kontingents entscheidet, ob der Platz bestätigt oder vorläufig ist. |
+| **Platz anbieten** | Warteliste | Die Person rückt außer der Reihe nach, wenn ihr Kontingent einen freien Platz hat. Die Annahmeregel des Kontingents entscheidet, ob der Platz bestätigt oder vorläufig ist. |
 | **Zusage eintragen** | Zusage offen | Für Zusagen auf anderem Weg, etwa telefonisch. Der Platz bleibt erhalten. |
 
 **Platz anbieten** funktioniert auch nach der Grenze fürs automatische

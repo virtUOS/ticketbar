@@ -44,7 +44,7 @@ rechts.
 
 -   :material-chart-pie: __[Kontingente und Codes](kontingente.md)__
 
-    Plätze aufteilen, Annahmeregeln, Nachrückerliste, freie Plätze weitergeben
+    Plätze aufteilen, Annahmeregeln, Warteliste, freie Plätze weitergeben
     und Einladungscodes.
 
 -   :material-format-list-checks: __[Fragen](fragen.md)__
