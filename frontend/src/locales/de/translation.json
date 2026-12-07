@@ -251,7 +251,9 @@
   "Open from": "Offen ab",
   "Open until": "Offen bis",
   "Option {{n}}": "Option {{n}}",
-  "Optional, e.g. \"Foyer\".": "Optional, z. B. „Foyer“.",
+  "Optional, shown in addition to the venue details below, e.g. \"Foyer\".": "Optional, erscheint zusätzlich zu den Angaben des Orts unten, z. B. „Foyer“.",
+  "What participants learn about the venue": "Was Teilnehmende über den Ort erfahren",
+  "Only the name. Address, directions and accessibility are maintained under Setup → Venues.": "Nur den Namen. Adresse, Anfahrt und Barrierefreiheit pflegen Sie unter Einrichtung → Orte.",
   "Optional, e.g. a video conference link.": "Optional, z. B. ein Link zur Videokonferenz.",
   "Optional, e.g. the end of the early-bird phase.": "Optional, z. B. das Ende der Frühbuchungsphase.",
   "Optional.": "Optional.",
@@ -871,5 +873,16 @@
   "{{count}} organizers_other": "{{count}} Einrichtungen",
   "Current events": "Aktuelle Veranstaltungen",
   "{{count}} events_one": "{{count}} Veranstaltung",
-  "{{count}} events_other": "{{count}} Veranstaltungen"
+  "{{count}} events_other": "{{count}} Veranstaltungen",
+  "Show all fields in one language": "Alle Felder in einer Sprache zeigen",
+  "Show all fields in {{language}}": "Alle Felder auf {{language}} zeigen",
+  "Translate all fields": "Alle Felder übersetzen",
+  "Some fields could not be translated.": "Einige Felder ließen sich nicht übersetzen.",
+  "translated": "übersetzt",
+  "not translated": "nicht übersetzt",
+  "translation may be outdated": "Übersetzung evtl. veraltet",
+  "The other language was changed since this translation.": "Die andere Sprache wurde seit dieser Übersetzung geändert.",
+  "Mark as up to date": "Als aktuell markieren",
+  "Translate from {{language}}": "Aus {{language}} übersetzen",
+  "Translation failed.": "Übersetzung fehlgeschlagen."
 }
