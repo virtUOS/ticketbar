@@ -1223,7 +1223,7 @@ class DatelessDraftTests(EventSetup):
         self.assertEqual(resp.json()["days"], [])
         self.assertEqual(resp.json()["status"], "draft")
 
-    def test_detail_and_calendar_of_dateless_draft(self):
+    def test_detail_of_dateless_draft_is_readable_and_closed_for_registration(self):
         event = self.make_dateless()
         resp = self.as_user(self.member).get(self.url(event))
         self.assertEqual(resp.status_code, 200)

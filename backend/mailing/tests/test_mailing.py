@@ -523,7 +523,10 @@ class MultiDayTests(TestCase):
         )
         send_invite_code(invite, None)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("ABC123", mail.outbox[0].body)
+        body = mail.outbox[0].body
+        self.assertIn("ABC123", body)
+        self.assertNotIn("Wann:", body)
+        self.assertNotIn("Termine:", body)
 
     def test_invite_code_lists_days(self):
         ev = make_event()
