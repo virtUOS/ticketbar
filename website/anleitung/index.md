@@ -38,7 +38,7 @@ Erscheinungsbild wählen Sie in der Verwaltung im Kontomenü oben rechts.
 
 -   :material-calendar-plus: __[Anlegen und veröffentlichen](veranstaltung.md)__
 
-    Neue Veranstaltung, Tage und Ort, Veröffentlichen, Not-Aus, Beenden,
+    Neue Veranstaltung, Bereiche des Editors, Tage und Ort, Veröffentlichen, Not-Aus, Beenden,
     Absagen, Kopieren.
 
 -   :material-chart-pie: __[Kontingente und Codes](kontingente.md)__

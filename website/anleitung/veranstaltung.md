@@ -16,30 +16,41 @@ Veranstaltung.
 
 1. **Veranstaltungen → Neue Veranstaltung** wählen. Den Knopf sieht nur, wer
    für mindestens einen Veranstalter Veranstaltungen anlegen darf (siehe
-   [Zugang und Rollen](zugang.md)).
+   [Zugang und Rollen](zugang.md)). Direkt darunter klappt ein kleines Feld
+   auf; eine eigene Seite gibt es nicht.
 2. **Veranstalter** wählen, falls Sie für mehrere anlegen dürfen.
 3. **Titel (deutsch)** eintragen.
-4. Unter **Datum und Uhrzeit** den ersten Tag festlegen: Datum, Startzeit und
-   Dauer.
-5. **Entwurf anlegen** wählen.
+4. **Anlegen** wählen. Mit **Abbrechen** schließen Sie das Feld wieder.
 
 Die Veranstaltung entsteht als **Entwurf** und ist noch nicht öffentlich. Der
-Editor öffnet sich; dort ergänzen Sie alles Weitere.
+Editor öffnet sich unter **Einrichten › Übersicht**; dort ergänzen Sie alles
+Weitere, auch Datum und Uhrzeit. Ein Entwurf darf zunächst ohne Termin
+bleiben: Die Liste und der Kopf des Editors zeigen dann **Datum offen**.
 
 ## Der Veranstaltungseditor
 
-Oben stehen Titel, Status, Termin und Veranstalter, rechts die Aktionen für
-den Status. Darunter die Reiter:
+Oben stehen Titel, darunter gut sichtbar das Datum (oder **Datum offen**),
+Status und Veranstalter, rechts die Aktionen für den Status. Darunter folgen
+drei Bereiche und, darunter, die Reiter des gewählten Bereichs. Ein Klick auf
+einen Bereich öffnet dessen ersten Reiter.
 
-| Reiter | Inhalt |
-|---|---|
-| **Übersicht** | Titel, Kurztext, Beschreibung, Zeit und Ort, Einbettungscode |
-| **Teilnehmende** | alle Anmeldungen ([Teilnehmende](teilnehmende.md)) |
-| **Mitteilungen** | Hinweise an die Angemeldeten ([Mitteilungen und Nachfragen](mitteilungen.md)) |
-| **Kontingente & Codes** | Plätze und Einladungscodes ([Kontingente und Codes](kontingente.md)) |
-| **Fragen** | zusätzliche Fragen im Formular ([Fragen](fragen.md)) |
-| **Team** | wer die Veranstaltung mitverwaltet ([Team](team.md)) |
-| **Einstellungen** | Anmeldezeitraum, Bestätigung, Erinnerungen, Zusage, Kontakt ([Einstellungen](einstellungen.md)) |
+| Bereich | Reiter | Inhalt |
+|---|---|---|
+| **Einrichten** | **Übersicht** | Titel, Kurztext, Beschreibung, Zeit und Ort, Einbettungscode |
+| | **Kontingente & Codes** | Plätze und Einladungscodes ([Kontingente und Codes](kontingente.md)) |
+| | **Fragen** | zusätzliche Fragen im Formular ([Fragen](fragen.md)) |
+| | **Team** | wer die Veranstaltung mitverwaltet ([Team](team.md)) |
+| | **Einstellungen** | Anmeldezeitraum, Bestätigung, Erinnerungen, Zusage, Kontakt ([Einstellungen](einstellungen.md)) |
+| **Informieren** | **Seiten** | Hinweisseiten ([Hinweisseiten](seiten.md)) |
+| | **Mitteilungen** | Hinweise an die Angemeldeten ([Mitteilungen und Nachfragen](mitteilungen.md)) |
+| **Durchführen** | **Teilnehmende** | alle Anmeldungen ([Teilnehmende](teilnehmende.md)) |
+| | **Beiträge** | eingereichte Beiträge ([Beiträge](beitraege.md)) |
+| | **Programm** | Sessions auf Tage und Räume legen ([Programm](programm.md)) |
+
+Öffnen Sie eine Veranstaltung aus der Liste, landen Sie auf dem Reiter, den
+Sie in diesem Browser zuletzt für diese Veranstaltung benutzt haben, sonst auf
+**Übersicht**. Das Merken geschieht nur im Browser; ist der Speicher gesperrt,
+beginnt der Editor einfach immer bei **Übersicht**.
 
 Änderungen gelten, sobald Sie **Speichern** wählen.
 
@@ -57,13 +68,17 @@ fehlt es, sehen englischsprachige Teilnehmende den deutschen Text. Ist ein
 ### Tage
 
 Eine Veranstaltung hat **1 bis 14 Tage**. Die Anmeldung gilt für alle Tage
-gemeinsam; es gibt also nur eine Anmeldung je Person.
+gemeinsam; es gibt also nur eine Anmeldung je Person. Ein Entwurf darf noch
+keinen Tag haben: Dann ist das Feld leer, und **Tag hinzufügen** legt den
+ersten an. Sobald Tage existieren, muss mindestens einer bleiben.
 
 - **Datum:** jedes Datum nur einmal.
 - **Startzeit:** im 15-Minuten-Raster, standardmäßig zwischen 06:00 und
   22:00 Uhr.
-- **Dauer:** 15 Minuten bis 12 Stunden, in 15-Minuten-Schritten. Das Ende
-  ergibt sich daraus.
+- **Dauer:** zwei Auswahlfelder, **Stunden** (0 bis 12) und **Minuten**
+  (00, 15, 30, 45). Mindestens 15 Minuten, höchstens 12 Stunden. Das Ende
+  ergibt sich daraus. Stammt eine ältere Dauer nicht aus dem Raster, steht
+  sie als „(bisher)“ zur Auswahl.
 
 **Tag hinzufügen** ergänzt einen weiteren Tag. Jeder Tag erscheint als eigener
 Kalendereintrag.
@@ -91,8 +106,9 @@ Kalendereintrag.
 gemäß den Kontingenten und dem Anmeldezeitraum. Ein veröffentlichter Termin
 wird nicht wieder zum Entwurf.
 
-Zum Veröffentlichen braucht die Veranstaltung **mindestens ein Kontingent**,
-und der Beginn muss in der Zukunft liegen. Fehlt etwas, nennt ticketBAR es
+Zum Veröffentlichen braucht die Veranstaltung **mindestens ein Kontingent**
+und einen Termin, und der Beginn muss in der Zukunft liegen. Fehlt das Datum,
+steht dort „Legen Sie Datum und Uhrzeit fest.“ Fehlt etwas, nennt ticketBAR es
 unter „Die Veranstaltung kann noch nicht veröffentlicht werden. Es fehlt:“.
 
 ## Status und Aktionen

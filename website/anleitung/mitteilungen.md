@@ -15,7 +15,7 @@ an die Kontaktadresse der Veranstaltung.
 Eine Mitteilung ist ein kurzer Hinweis des Teams, z. B. eine Raumänderung,
 was mitzubringen ist oder ein Hinweis auf die Unterlagen.
 
-1. Im Reiter **Mitteilungen** **Neue Mitteilung** wählen.
+1. Im Reiter **Mitteilungen** (**Informieren › Mitteilungen**) **Neue Mitteilung** wählen.
 2. Unter **Empfänger** die Gruppen ankreuzen: **Bestätigt**, **Vorläufig**,
    **Nachrückerliste** — mit der Zahl der Personen dahinter.
 3. **Betreff** und **Text** eintragen, auf Deutsch (Pflicht) und optional

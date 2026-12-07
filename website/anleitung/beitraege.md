@@ -7,14 +7,14 @@ description: Angemeldete Personen reichen Beiträge ein, das Team wählt aus und
 
 Für Tagungen und Konferenzen können angemeldete Personen Beiträge einreichen,
 zum Beispiel Vorträge oder Workshops. Das Team sammelt sie im Reiter
-**Beiträge** des Veranstaltungseditors, entscheidet und teilt die
+**Beiträge** (**Durchführen › Beiträge**) des Veranstaltungseditors, entscheidet und teilt die
 Entscheidungen gesammelt mit. Öffentlich erscheint dabei zunächst nichts.
-Angenommene Beiträge legen Sie anschließend im Reiter **Programm** auf Tage,
+Angenommene Beiträge legen Sie anschließend im Reiter **Durchführen › Programm** auf Tage,
 Räume und Uhrzeiten, siehe [Programm planen](programm.md).
 
 ## Einstellungen
 
-Die Karte **Beiträge einreichen** im Reiter **Einstellungen** des Veranstaltungseditors enthält:
+Die Karte **Beiträge einreichen** im Reiter **Einrichten › Einstellungen** des Veranstaltungseditors enthält:
 
 Angemeldete Personen dürfen Beiträge einreichen
 :   Der Schalter für die ganze Funktion. Ohne ihn gibt es auf „Meine

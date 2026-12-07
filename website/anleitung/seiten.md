@@ -6,7 +6,7 @@ description: Eigene Informationsseiten zu einer Veranstaltung anlegen, öffentli
 # Hinweisseiten
 
 Neben der Anmeldung brauchen Veranstaltungen oft weitere Informationen:
-Anreise, Hinweise zum Ablauf, Hotels. Dafür legen Sie im Reiter **Seiten** des
+Anreise, Hinweise zum Ablauf, Hotels. Dafür legen Sie im Reiter **Seiten** (**Informieren › Seiten**) des
 Veranstaltungseditors eigene Hinweisseiten an. Jede Seite hat einen Titel und
 einen formatierten Text.
 
