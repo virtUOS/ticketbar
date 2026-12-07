@@ -14,7 +14,9 @@ import type {
   EventInput,
   EventPatch,
   EventTransition,
-  GroupGrant,
+  LoginRule,
+  LoginRuleInput,
+  LoginRuleList,
   InvitationInfo,
   InviteCode,
   InviteCodeInput,
@@ -118,12 +120,12 @@ export const withdrawOrganizerInvitation = (slug: string, id: number) =>
 export const resendOrganizerInvitation = (slug: string, id: number) =>
   request<OrganizerInvitation>(`${BASE}/organizers/${enc(slug)}/invitations/${id}/resend/`, json("POST", {}));
 
-export const listGroupGrants = (slug: string) =>
-  request<GroupGrant[]>(`${BASE}/organizers/${enc(slug)}/grants/`);
-export const createGroupGrant = (slug: string, group: string) =>
-  request<GroupGrant>(`${BASE}/organizers/${enc(slug)}/grants/`, json("POST", { group }));
-export const deleteGroupGrant = (slug: string, id: number) =>
-  request<void>(`${BASE}/organizers/${enc(slug)}/grants/${id}/`, json("DELETE"));
+export const listLoginRules = (slug: string) =>
+  request<LoginRuleList>(`${BASE}/organizers/${enc(slug)}/rules/`);
+export const createLoginRule = (slug: string, input: LoginRuleInput) =>
+  request<LoginRule>(`${BASE}/organizers/${enc(slug)}/rules/`, json("POST", input));
+export const deleteLoginRule = (slug: string, id: number) =>
+  request<void>(`${BASE}/organizers/${enc(slug)}/rules/${id}/`, json("DELETE"));
 
 // --- Users ------------------------------------------------------------------------
 

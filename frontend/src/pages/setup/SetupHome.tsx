@@ -30,7 +30,7 @@ export function SetupHome() {
     <>
       {anyAdmin
         ? <PageHeader title={t("Setup")}
-                      intro={t("Choose the organizer whose venues, groups and members you want to manage.")} />
+                      intro={t("Choose the organizer whose venues, members and rules you want to manage.")} />
         : <PageHeader title={t("My organizers")}
                       intro={t("Choose the organizer whose members you want to see. Members can add further people.")} />}
       <ErrorNote error={error} />
@@ -57,10 +57,7 @@ export function SetupHome() {
                   <td className="px-3 py-2 text-right text-sm">
                     <span className="inline-flex flex-wrap justify-end gap-3">
                       {o.is_admin && (
-                        <>
-                          <Link to={`${base}/orte`} className={linkClass}>{t("Venues")}</Link>
-                          <Link to={`${base}/gruppen`} className={linkClass}>{t("Groups")}</Link>
-                        </>
+                        <Link to={`${base}/orte`} className={linkClass}>{t("Venues")}</Link>
                       )}
                       <Link to={`${base}/mitglieder`} className={linkClass}>{t("Members")}</Link>
                     </span>

@@ -24,14 +24,15 @@ import { formatDateTime } from "../../lib/format";
 import { ROLE_LABELS, canRemove, effectiveRole, roleOptions } from "../../lib/members";
 import { useApi } from "../../lib/useApi";
 import { useSession } from "../../session";
+import { LoginRules } from "./LoginRules";
 import { SetupShell } from "./SetupShell";
 
-// t("Admins manage venues, groups and members and see all events of the organizer.")
-// t("The editorial team may additionally write messages to subscribers later.")
+// t("Admins manage venues, members and rules and see all events of the organizer.")
 // t("Members create events and can add further people.")
+// "editor" only for displaying legacy data; it is never offered.
 const ROLE_HINTS: Readonly<Record<MemberRole, string>> = {
-  admin: "Admins manage venues, groups and members and see all events of the organizer.",
-  editor: "The editorial team may additionally write messages to subscribers later.",
+  admin: "Admins manage venues, members and rules and see all events of the organizer.",
+  editor: "Members create events and can add further people.",
   member: "Members create events and can add further people.",
 };
 
@@ -134,7 +135,7 @@ export function Members() {
   return (
     <SetupShell
       title={t("Members")}
-      intro={t("Members create events and can add further people. The editorial team may additionally write messages to subscribers later. Admins manage venues, groups and members and see all events.")}
+      intro={t("Who may create events here: individual people, and everyone a login rule applies to. Members can add further people. Admins manage venues, members and rules and see all events.")}
       actions={data && (
         <>
           <Button onClick={() => { start(); setDialog("invite"); }}>{t("Invite by e-mail")}</Button>
@@ -150,6 +151,8 @@ export function Members() {
         {loading && !data && <p className="text-sm text-slate-500">{t("Loading…")}</p>}
         {data && (
           <>
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold">{t("People")}</h2>
             {data.members.length === 0 ? <EmptyState>{t("This organizer has no members yet.")}</EmptyState> : (
             <Card>
               <Table head={[t("Name"), t("E-mail"), t("Level"), t("Added"),
@@ -185,6 +188,7 @@ export function Members() {
               </Table>
             </Card>
             )}
+            </section>
             <section className="space-y-2">
               <h2 className="text-base font-semibold">{t("Open invitations")}</h2>
               {data.invitations.length === 0
@@ -216,6 +220,7 @@ export function Members() {
                   </Card>
                 )}
             </section>
+            <LoginRules org={org} isAdmin={isAdmin} />
           </>
         )}
       </div>
