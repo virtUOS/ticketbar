@@ -1029,18 +1029,23 @@ def _apply_days(event, days):
 def create_event(organizer, data, *, actor):
     """Create a draft event of ``organizer``; ``actor`` joins its team.
 
-    ``data["days"]`` (at least one day) defines the schedule."""
+    ``data["days"]`` defines the schedule; without days the draft has no date
+    yet (``starts_at``/``ends_at`` are None)."""
     data = dict(data)
     days = data.pop("days", None) or []
-    errors = schedule.validate_days(days)
-    if errors:
-        raise RegistrationError("invalid", {"days": errors})
-    data["starts_at"], data["ends_at"] = schedule.event_bounds(days)
+    if days:
+        errors = schedule.validate_days(days)
+        if errors:
+            raise RegistrationError("invalid", {"days": errors})
+        data["starts_at"], data["ends_at"] = schedule.event_bounds(days)
+    else:
+        data["starts_at"] = data["ends_at"] = None
     with transaction.atomic():
         event = Event(organizer=organizer, status=Event.Status.DRAFT, **data)
         event.full_clean(exclude=["slug"])
         _save_new_event(event)
-        _apply_days(event, days)
+        if days:
+            _apply_days(event, days)
         # A new event has no calendar history: set_days counted its first days.
         Event.objects.filter(pk=event.pk).update(ics_sequence=0)
         event.ics_sequence = 0
@@ -1153,7 +1158,9 @@ def change_event_status(event, action, *, actor, now=None):
             fields = {}
             if not locked.quotas.exists():
                 fields["quotas"] = ["required"]
-            if locked.starts_at <= now:
+            if locked.starts_at is None:
+                fields["days"] = ["required"]
+            elif locked.starts_at <= now:
                 fields["starts_at"] = ["in_past"]
             if fields:
                 raise RegistrationError("not_publishable", fields)

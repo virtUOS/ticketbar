@@ -9,7 +9,7 @@ actions (delete, lock, unlock) on a managed event answer 403.
 import copy
 
 from django.db import transaction
-from django.db.models import Max, Prefetch, Q
+from django.db.models import F, Max, Prefetch, Q
 from rest_framework import status as http
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
@@ -73,7 +73,7 @@ class EventListView(ManageAPIView):
         events = list(
             events.select_related("organizer")
             .prefetch_related(QUOTAS_IN_ORDER, DAYS_IN_ORDER)
-            .order_by("starts_at", "pk")
+            .order_by(F("starts_at").asc(nulls_last=True), "pk")
         )
         ids = [e.pk for e in events]
         context = {"usage": quota_usage(ids), "placed": placed_by_date(ids)}
@@ -85,8 +85,6 @@ class EventListView(ManageAPIView):
         if not creatable_organizers(request.user).filter(pk=organizer.pk).exists():
             raise PermissionDenied
         data = _validated(EventSerializer, request.data, organizer=organizer)
-        if "days" not in data:
-            return invalid({"days": ["required"]})
         event = services.create_event(organizer, data, actor=request.user)
         return _event_response(event, http.HTTP_201_CREATED)
 

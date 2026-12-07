@@ -47,8 +47,9 @@ class Event(models.Model):
     summary = models.TextField(blank=True)
     # Rich-text HTML; sanitised in save().
     description = models.TextField(blank=True)
-    starts_at = models.DateTimeField()
-    ends_at = models.DateTimeField()
+    # null = date still open (draft without days); derived from the days.
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
     venue = models.ForeignKey(
         Venue, on_delete=models.PROTECT, null=True, blank=True, related_name="events"
     )
@@ -104,7 +105,7 @@ class Event(models.Model):
             return False
         if self.registration_closes_at and now >= self.registration_closes_at:
             return False
-        return now < self.starts_at
+        return self.starts_at is not None and now < self.starts_at
 
     def clean(self):
         if (
