@@ -27,8 +27,10 @@ Liste mit 48 Einträgen. Das Datum im Kopf des Editors geht unter.
    - Barrierefreiheit: beide Ebenen sind `nav` mit eigenem Namen, der aktive
      Eintrag trägt `aria-current="page"`.
 2. **Zuletzt geöffneten Reiter merken.** Pro Veranstaltung im Browser
-   (`localStorage`, Schlüssel je Veranstaltungs-ID). Wer `/veranstaltungen/<id>`
-   ohne Reiter öffnet, landet auf dem gemerkten Reiter, sonst in der Übersicht.
+   (`localStorage`, Schlüssel je Veranstaltungs-ID). Wer eine Veranstaltung aus der
+   Liste (oder einem anderen Link der Verwaltung) öffnet, landet auf dem gemerkten
+   Reiter, sonst in der Übersicht. Ein Klick auf „Übersicht“ im Editor bleibt die
+   Übersicht (keine Umleitung).
    Fehlender oder gesperrter Speicher ändert nichts außer dem Merken.
    Gemerkt wird nur der Reiter, nicht Unterseiten.
 3. **Schlanker Anlegen-Dialog.** **Neue Veranstaltung** in der Liste klappt
