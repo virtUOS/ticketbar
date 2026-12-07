@@ -43,14 +43,14 @@ const ACCESS_HINT: Record<QuotaAccess, string> = {
 // t("Registrations are confirmed at once while seats are free.")
 // t("Registrations wait for a decision by the team. The person learns it by e-mail.")
 // t("The first N registrations are confirmed at once, all further ones wait for a decision by the team.")
-const ACCEPTANCE_HINT: Record<QuotaAcceptance, string> = {
+export const ACCEPTANCE_HINT: Record<QuotaAcceptance, string> = {
   auto: "Registrations are confirmed at once while seats are free.",
   review: "Registrations wait for a decision by the team. The person learns it by e-mail.",
   auto_until: "The first N registrations are confirmed at once, all further ones wait for a decision by the team.",
 };
 // t("Further registrations go on the waiting list and move up automatically when a seat becomes free.")
 // t("Once all seats are taken, this quota accepts no further registrations.")
-const WHEN_FULL_HINT: Record<QuotaWhenFull, string> = {
+export const WHEN_FULL_HINT: Record<QuotaWhenFull, string> = {
   waitlist: "Further registrations go on the waiting list and move up automatically when a seat becomes free.",
   closed: "Once all seats are taken, this quota accepts no further registrations.",
 };
@@ -87,7 +87,7 @@ export function EventQuotas() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageIntro>
-          {t("Quotas divide the seats: e.g. early bird, general and a reserve by invitation code. The total capacity is the sum of all quotas.")}
+          {t("Optional: quotas split the total seats, e.g. early bird, general and a reserve by invitation code. The total is the sum of all quotas.")}
         </PageIntro>
         {!readOnly && (
           <Button variant="primary" onClick={() => { setActionError(null); setEditing("new"); }}>

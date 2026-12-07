@@ -100,13 +100,37 @@ Kalendereintrag.
     bekommen alle bestätigten und vorläufig angemeldeten Personen eine Mail
     mit aktualisiertem Kalendereintrag.
 
+### Teilnahme
+
+Die Karte **Teilnahme** legt fest, wie viele Personen kommen können:
+
+- **Plätze insgesamt:** die Zahl der Plätze. Leer lassen, solange sie noch
+  nicht feststeht; ohne Plätze lässt sich die Veranstaltung nicht
+  veröffentlichen. Beim ersten Speichern legt ticketBAR dafür still ein
+  Kontingent „Allgemein“ an.
+- **Anmeldungen bestätigen:** **Automatisch** oder **Nach Prüfung durch das
+  Team**.
+- **Wenn alle Plätze vergeben sind:** **Warteliste** oder **Keine weiteren
+  Anmeldungen**.
+
+Wie bei den übrigen Feldern speichert **Speichern** die ganze Seite. Können
+die Plätze nicht gespeichert werden, etwa weil schon mehr Personen angemeldet
+sind, steht der Hinweis am Feld **Plätze insgesamt**; die übrigen Änderungen
+sind trotzdem gespeichert.
+
+Brauchen Sie Frühbuchung oder eine Reserve mit Einladungscodes, teilen Sie die
+Plätze unter **In Kontingente aufteilen** auf; mehr dazu bei
+[Kontingente und Codes](kontingente.md). Gibt es mehrere Kontingente, zeigt
+die Karte nur eine Zusammenfassung und verweist auf den Reiter
+**Kontingente & Codes**.
+
 ## Veröffentlichen
 
 **Veröffentlichen** macht die Veranstaltung sichtbar; die Anmeldung öffnet
 gemäß den Kontingenten und dem Anmeldezeitraum. Ein veröffentlichter Termin
 wird nicht wieder zum Entwurf.
 
-Zum Veröffentlichen braucht die Veranstaltung **mindestens ein Kontingent**
+Zum Veröffentlichen braucht die Veranstaltung **Plätze** (auf der Karte Teilnahme oder als Kontingent)
 und einen Termin, und der Beginn muss in der Zukunft liegen. Fehlt etwas,
 nennt ticketBAR es unter „Die Veranstaltung kann noch nicht veröffentlicht
 werden. Es fehlt:“. Fehlt das Datum, steht dort „Legen Sie Datum und Uhrzeit
