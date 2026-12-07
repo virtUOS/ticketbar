@@ -11,7 +11,7 @@ import { TranslatableField } from "@basicbar/ui";
 import { RichTextEditor } from "@basicbar/ui/rich-text-editor";
 import { ApiError } from "../../api/client";
 import { createQuota, getEvent, listQuotas, listVenues, patchEvent, patchQuota } from "../../api/manage";
-import type { Event, Venue, Whoami } from "../../api/types";
+import type { Event, Quota, Venue, Whoami } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { DaysEditor } from "../../components/DaysEditor";
 import { LifecycleActions } from "../../components/LifecycleActions";
@@ -200,19 +200,22 @@ export function EventOverview() {
   const [saved, setSaved] = useState(false);
   const venues = useApi(() => listVenues(event.organizer.slug), [event.organizer.slug]);
   const quotas = useApi(() => listQuotas(event.id), [event.id]);
-  const mode = quotas.data ? capacityMode(quotas.data) : null;
+  // After a save the fresh list replaces the loaded one at once, so mode, baseline and Save stay consistent.
+  const [freshQuotas, setFreshQuotas] = useState<Quota[] | null>(null);
+  const quotaList = freshQuotas ?? quotas.data;
+  const mode = quotaList ? capacityMode(quotaList) : null;
   const simpleQuota = mode?.kind === "simple" ? mode.quota : null;
   const [capInitial, setCapInitial] = useState<CapacityForm>(() => capacityForm(null));
   const [cap, setCap] = useState<CapacityForm>(capInitial);
   const [capError, setCapError] = useState<unknown>(null);
   // Baseline and form of the card follow the loaded quotas (after loading and after each save).
   useEffect(() => {
-    if (!quotas.data) return;
-    const m = capacityMode(quotas.data);
+    if (!quotaList) return;
+    const m = capacityMode(quotaList);
     const next = capacityForm(m.kind === "simple" ? m.quota : null);
     setCapInitial(next);
     setCap(next);
-  }, [quotas.data]);
+  }, [quotaList]);
   const session = useSession();
   const limits = session.state === "user" ? session.whoami.schedule : null;
   const fields = errorFields(error);
@@ -284,7 +287,7 @@ export function EventOverview() {
         if (input && simpleQuota) await patchQuota(event.id, simpleQuota.id, input);
         else if (input) await createQuota(event.id, input);
         if (input) {
-          quotas.reload();
+          setFreshQuotas(await listQuotas(event.id)); // before saving=false: no second create meanwhile
           reloadEvent(); // the utilisation in the header
         } else {
           setCapInitial(cap); // nothing to save (no seats given): just clear the changed marker
@@ -374,8 +377,8 @@ export function EventOverview() {
                      onChange={(e) => set({ online_url: e.target.value })} />
         </Field>
       </Card>
-      <CapacityCard quotas={quotas.data} loadError={quotas.error} form={cap} onChange={setCapacity}
-                    error={fieldError(capFields, "seats", t)} readOnly={readOnly} eventId={event.id} />
+      <CapacityCard quotas={quotaList} loadError={quotas.error} form={cap} onChange={setCapacity}
+                    error={fieldError(capFields, "seats", t)} readOnly={readOnly || saving} eventId={event.id} />
       {!readOnly && (
         <div className="flex items-center justify-end gap-3">
           <SavedNote show={saved && !dirty} />
