@@ -10,8 +10,8 @@ import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 
 import { TranslatableField } from "@basicbar/ui";
 import { RichTextEditor } from "@basicbar/ui/rich-text-editor";
 import { ApiError } from "../../api/client";
-import { getEvent, listVenues, patchEvent } from "../../api/manage";
-import type { Event, Venue, Whoami } from "../../api/types";
+import { createQuota, getEvent, listQuotas, listVenues, patchEvent, patchQuota } from "../../api/manage";
+import type { Event, Quota, Venue, Whoami } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { DaysEditor } from "../../components/DaysEditor";
 import { LifecycleActions } from "../../components/LifecycleActions";
@@ -19,7 +19,8 @@ import { NoPermission } from "../../components/RequireRole";
 import {
   Badge, Button, Card, ErrorNote, Field, PageHeader, Select, TextArea, TextInput,
 } from "../../components/ui";
-import { errorFields, fieldError } from "../../lib/errors";
+import { capacityFieldError, capacityForm, capacityInput, capacityMode, sameCapacity, type CapacityForm } from "../../lib/capacity";
+import { errorFields, errorText, fieldError } from "../../lib/errors";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventDateLabel, eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { EVENT_SECTIONS, rememberTab, sectionOf, tabOf } from "../../lib/eventNav";
@@ -27,6 +28,7 @@ import { localized } from "../../lib/i18nFields";
 import { confirmRemovedDays } from "../../lib/programDays";
 import { daysParams, sameDays, validateDays } from "../../lib/schedule";
 import { useApi } from "../../lib/useApi";
+import { CapacityCard } from "./CapacityCard";
 import { EmbedCode } from "./EmbedCode";
 import { VenueDetails } from "./VenueDetails";
 import { hasRole, useSession } from "../../session";
@@ -189,7 +191,7 @@ function venueName(v: Venue, lang: string) {
 
 export function EventOverview() {
   const { t, i18n } = useTranslation();
-  const { event, setEvent, readOnly } = useEventContext();
+  const { event, setEvent, reload: reloadEvent, readOnly } = useEventContext();
   const confirm = useConfirm();
   const [initial, setInitial] = useState(() => overviewForm(event));
   const [form, setForm] = useState(initial);
@@ -197,16 +199,38 @@ export function EventOverview() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const venues = useApi(() => listVenues(event.organizer.slug), [event.organizer.slug]);
+  const quotas = useApi(() => listQuotas(event.id), [event.id]);
+  // After a save the fresh list replaces the loaded one at once, so mode, baseline and Save stay consistent.
+  const [freshQuotas, setFreshQuotas] = useState<Quota[] | null>(null);
+  const quotaList = freshQuotas ?? quotas.data;
+  const mode = quotaList ? capacityMode(quotaList) : null;
+  const simpleQuota = mode?.kind === "simple" ? mode.quota : null;
+  const [capInitial, setCapInitial] = useState<CapacityForm>(() => capacityForm(null));
+  const [cap, setCap] = useState<CapacityForm>(capInitial);
+  const [capError, setCapError] = useState<unknown>(null);
+  // Baseline and form of the card follow the loaded quotas (after loading and after each save).
+  useEffect(() => {
+    if (!quotaList) return;
+    const m = capacityMode(quotaList);
+    const next = capacityForm(m.kind === "simple" ? m.quota : null);
+    setCapInitial(next);
+    setCap(next);
+  }, [quotaList]);
   const session = useSession();
   const limits = session.state === "user" ? session.whoami.schedule : null;
   const fields = errorFields(error);
+  const capFields = errorFields(capError);
+  const seatsCode = capacityFieldError(capError);
+  const [eventPartSaved, setEventPartSaved] = useState(false);
   const patch = useMemo(() => overviewPatch(initial, form), [initial, form]);
-  const dirty = Object.keys(patch).length > 0;
+  const capDirty = mode?.kind === "simple" && !sameCapacity(capInitial, cap);
+  const dirty = Object.keys(patch).length > 0 || capDirty;
   // Server errors, else the same checks right away, but only for days the user changed.
   const clientDayCodes = !limits || sameDays(initial.days, form.days) ? [] : validateDays(form.days, limits);
   const daysError = !limits ? undefined : fieldError(fields, "days", t, daysParams(limits))
     ?? (clientDayCodes.length ? fieldError({ days: clientDayCodes }, "days", t, daysParams(limits)) : undefined);
   const set = (p: Partial<OverviewForm>) => { setSaved(false); setForm((f) => ({ ...f, ...p })); };
+  const setCapacity = (p: Partial<CapacityForm>) => { setSaved(false); setCap((c) => ({ ...c, ...p })); };
 
   // Active venues, plus the event's current one even if it was deactivated since.
   const venueOptions = (venues.data ?? []).filter((v) => v.is_active || v.id === event.venue);
@@ -226,29 +250,59 @@ export function EventOverview() {
     e.preventDefault();
     if (!dirty) return;
     setSaving(true);
+    setSaved(false);
+    setCapError(null);
+    setEventPartSaved(false);
+    let eventSaved = true;
     try {
-      // Removing (or moving) a day loses the placements on it: ask first, with fresh numbers.
-      const go = !patch.days || await confirmRemovedDays(
-        form.days,
-        async () => (await getEvent(event.id)).placed_by_date,
-        (count) => confirm({
-          title: t("Remove days from the program?"),
-          body: t("{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".", { count }),
-          confirmLabel: t("Save"),
-          destructive: true,
-        }),
-      );
-      if (!go) return;
-      const updated = await patchEvent(event.id, patch);
-      setEvent(updated);
-      // Re-baseline from the server (it sanitises the description).
-      const next = overviewForm(updated);
-      setInitial(next);
-      setForm(next);
+      if (Object.keys(patch).length > 0) {
+        eventSaved = false;
+        // Removing (or moving) a day loses the placements on it: ask first, with fresh numbers.
+        const go = !patch.days || await confirmRemovedDays(
+          form.days,
+          async () => (await getEvent(event.id)).placed_by_date,
+          (count) => confirm({
+            title: t("Remove days from the program?"),
+            body: t("{{count}} items are scheduled on the removed days. They go back to \"Not scheduled yet\".", { count }),
+            confirmLabel: t("Save"),
+            destructive: true,
+          }),
+        );
+        if (!go) { setSaving(false); return; }
+        const updated = await patchEvent(event.id, patch);
+        setEvent(updated);
+        // Re-baseline from the server (it sanitises the description).
+        const next = overviewForm(updated);
+        setInitial(next);
+        setForm(next);
+        eventSaved = true;
+      }
       setError(null);
-      setSaved(true);
     } catch (err) {
       setError(err);
+      setSaving(false);
+      return;
+    }
+    // The total seats are a quota of their own: the event part above stays saved if this fails.
+    try {
+      if (capDirty) {
+        const input = capacityInput(cap, simpleQuota, t("General"));
+        const savedQuota = !input ? null
+          : simpleQuota ? await patchQuota(event.id, simpleQuota.id, input) : await createQuota(event.id, input);
+        if (savedQuota) {
+          // Simple mode has at most one quota: take the saved one as baseline at once (no second create
+          // on a retry), then refresh the list best-effort.
+          setFreshQuotas([savedQuota]);
+          reloadEvent(); // the utilisation in the header
+          try { setFreshQuotas(await listQuotas(event.id)); } catch { /* keep the saved quota */ }
+        } else {
+          setCapInitial(cap); // nothing to save (no seats given): just clear the changed marker
+        }
+      }
+      setSaved(eventSaved);
+    } catch (err) {
+      setCapError(err);
+      setEventPartSaved(eventSaved && Object.keys(patch).length > 0);
     } finally {
       setSaving(false);
     }
@@ -264,6 +318,7 @@ export function EventOverview() {
   return (
     <form className="max-w-4xl space-y-5" onSubmit={save} noValidate>
       <ErrorNote error={error} shownFields={OVERVIEW_FIELDS} />
+      <ErrorNote error={seatsCode ? null : capError} shownFields={OVERVIEW_FIELDS} />
       <Card className="space-y-4">
         <div>
           <TranslatableField label={t("Title")} required labelClassName={labelClass}
@@ -329,8 +384,15 @@ export function EventOverview() {
                      onChange={(e) => set({ online_url: e.target.value })} />
         </Field>
       </Card>
+      <CapacityCard quotas={quotaList} loadError={quotas.error} form={cap} onChange={setCapacity}
+                    error={fieldError(capFields, "seats", t) ?? (seatsCode ? errorText(seatsCode, t) : undefined)} readOnly={readOnly || saving} eventId={event.id} />
       {!readOnly && (
         <div className="flex items-center justify-end gap-3">
+          {eventPartSaved && capError != null && (
+            <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+              {t("The event details were saved, the seats were not.")}
+            </span>
+          )}
           <SavedNote show={saved && !dirty} />
           <Button type="submit" variant="primary" disabled={!dirty || saving}>{t("Save")}</Button>
         </div>

@@ -91,7 +91,7 @@ rechts.
 2. Ein Admin der Einrichtung legt unter **Verwaltung** Orte und
    Login-Regeln fest ([Einrichtung](einrichtung.md)).
 3. Wer Veranstaltungen anlegen darf, wählt **Veranstaltungen → Neue
-   Veranstaltung**, ergänzt Kontingente und veröffentlicht
+   Veranstaltung**, gibt die Plätze an und veröffentlicht
    ([Anlegen und veröffentlichen](veranstaltung.md)).
 4. Den Einbettungscode aus der Karte **Einbinden** fügt die Web-Redaktion in
    die Website ein ([Einbinden](einbinden.md)).

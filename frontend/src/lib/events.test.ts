@@ -40,9 +40,12 @@ describe("eventStatusLabel / eventStatusTone", () => {
 describe("publishProblems", () => {
   it("names each missing item in German", () => {
     expect(publishProblems({ quotas: ["required"], starts_at: ["in_past"] }, tDe)).toEqual([
-      "Legen Sie mindestens ein Kontingent an.",
+      "Geben Sie in der Übersicht die Plätze insgesamt an.",
       "Der Beginn liegt in der Vergangenheit. Bitte wählen Sie einen künftigen Termin.",
     ]);
+  });
+  it("asks for the total seats when there is no quota", () => {
+    expect(publishProblems({ quotas: ["required"] }, tEn)).toEqual(["Enter the total number of seats in the overview."]);
   });
   it("falls back to the field error texts for unknown pairs", () => {
     expect(publishProblems({ title_de: ["required"] }, tEn)).toEqual(["title_de: This field is required."]);
