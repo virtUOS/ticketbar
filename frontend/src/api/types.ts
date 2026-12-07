@@ -183,8 +183,8 @@ export interface Event {
   location_text: string;
   online_url: string;
   /** Read-only: first start and last end, derived from `days`. */
-  starts_at: string;
-  ends_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
   days: EventDay[];
   registration_opens_at: string | null;
   registration_closes_at: string | null;
@@ -217,7 +217,8 @@ export type EventPatch = Partial<Omit<Event, EventReadOnly>>;
 export type EventInput = EventPatch & {
   organizer: string;
   title_de: string;
-  days: EventDay[];
+  /** Without days the event is a draft with the date still open. */
+  days?: EventDay[];
 };
 
 export interface EventFilter {

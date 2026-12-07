@@ -20,9 +20,8 @@ import {
   Badge, Button, Card, ErrorNote, Field, PageHeader, Select, TextArea, TextInput,
 } from "../../components/ui";
 import { errorFields, fieldError } from "../../lib/errors";
-import { formatDateRange } from "../../lib/format";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
-import { eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
+import { eventDateLabel, eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { localized } from "../../lib/i18nFields";
 import { confirmRemovedDays } from "../../lib/programDays";
 import { daysParams, sameDays, validateDays } from "../../lib/schedule";
@@ -108,7 +107,7 @@ function EventEditorFor({ whoami }: { whoami: Whoami }) {
       />
       <div className="-mt-4 mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
         <Badge tone={eventStatusTone(event.status)}>{eventStatusLabel(event.status, t)}</Badge>
-        <span>{formatDateRange(event.starts_at, event.ends_at, i18n.language)}</span>
+        <span>{eventDateLabel(event, i18n.language, t)}</span>
         <span aria-hidden>·</span>
         <span>{event.organizer.name}</span>
       </div>

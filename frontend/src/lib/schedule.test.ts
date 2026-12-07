@@ -61,6 +61,9 @@ describe("endTime", () => {
 });
 
 describe("nextDay", () => {
+  it("starts tomorrow 10:00 for 2 hours without days", () => {
+    expect(nextDay([], new Date("2027-03-10T12:00:00Z"))).toEqual(day("2027-03-11", "10:00", 120));
+  });
   it("takes the day after the last, with its start and duration", () => {
     expect(nextDay([day("2027-03-10", "09:00", 60), day("2027-03-11", "14:30", 180)])).toEqual(day("2027-03-12", "14:30", 180));
   });
@@ -77,6 +80,11 @@ describe("tomorrow", () => {
     expect(tomorrow(new Date("2027-12-31T23:30:00Z"))).toBe("2028-01-02"); // already 1 Jan in Berlin
     expect(tomorrow(new Date("2027-07-01T21:59:00Z"))).toBe("2027-07-02"); // still 1 Jul in Berlin
   });
+});
+
+describe("sameDays", () => {
+  it("two empty lists are the same", () => expect(sameDays([], [])).toBe(true));
+  it("empty differs from a day", () => expect(sameDays([], [day("2027-01-01")])).toBe(false));
 });
 
 describe("validateDays", () => {

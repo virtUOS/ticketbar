@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
-/** The days of an event: per day a date, a start time and a duration on the
- *  15-minute grid, plus the computed end. A stored value off the grid (legacy
+/** The days of an event: per day a date, a start time (15-minute grid) and a
+ *  duration in hours and minutes, plus the computed end. With no days (draft,
+ *  date still open) only "Add day" is shown. A stored value off the grid (legacy
  *  data) is kept as an extra marked option, so nothing changes silently. */
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -127,7 +128,7 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
           </div>
         );
       })}
-      {allowAdd && !disabled && days.length < limits.max_days && days.length > 0 && (
+      {allowAdd && !disabled && days.length < limits.max_days && (
         <Button ref={addRef} onClick={add}>{t("Add day")}</Button>
       )}
       {hint && !error && <p id={hintId} className="text-xs text-slate-500">{hint}</p>}

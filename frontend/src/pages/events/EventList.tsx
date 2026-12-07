@@ -3,15 +3,15 @@
 
 /** "Meine Veranstaltungen": the events the user manages with date, status and
  *  usage per quota; filter by status; "New event" for users who may create. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { listEvents } from "../../api/manage";
 import type { EventStatus } from "../../api/types";
+import { QuickCreateEvent } from "../../components/QuickCreateEvent";
 import { QuotaUsageBar } from "../../components/QuotaUsageBar";
 import { AddLabel, Badge, Button, Card, EmptyState, ErrorNote, PageHeader, Select, Table } from "../../components/ui";
-import { EVENT_STATUSES, eventStatusLabel, eventStatusTone, eventTitle } from "../../lib/events";
-import { formatDateRange } from "../../lib/format";
+import { EVENT_STATUSES, eventDateLabel, eventStatusLabel, eventStatusTone, eventTitle } from "../../lib/events";
 import { useApi } from "../../lib/useApi";
 import { useSession } from "../../session";
 
@@ -22,6 +22,10 @@ export function EventList() {
   const [status, setStatus] = useState<EventStatus | "">("");
   const { data, error, loading } = useApi(() => listEvents(status ? { status } : {}), [status]);
   const mayCreate = session.state === "user" && session.whoami.can_create_events;
+  const creatable = session.state === "user" ? session.whoami.creatable_organizers : [];
+  const [creating, setCreating] = useState(false);
+  const newButton = useRef<HTMLButtonElement>(null);
+  const closeCreate = () => { setCreating(false); newButton.current?.focus(); };
 
   return (
     <>
@@ -36,13 +40,17 @@ export function EventList() {
               {EVENT_STATUSES.map((s) => <option key={s} value={s}>{eventStatusLabel(s, t)}</option>)}
             </Select>
             {mayCreate && (
-              <Button variant="primary" onClick={() => navigate("/veranstaltungen/neu")}>
+              <Button ref={newButton} variant="primary" aria-expanded={creating}
+                      onClick={() => (creating ? closeCreate() : setCreating(true))}>
                 <AddLabel>{t("New event")}</AddLabel>
               </Button>
             )}
           </>
         }
       />
+      {mayCreate && creating && creatable.length > 0 && (
+        <QuickCreateEvent organizers={creatable} onCancel={closeCreate} />
+      )}
       <ErrorNote error={error} />
       {data && data.length === 0 && (
         <EmptyState>{status ? t("No events with this status.") : t("You do not manage any events yet.")}</EmptyState>
@@ -60,7 +68,7 @@ export function EventList() {
                   </Link>
                   <div className="text-xs text-slate-500">{e.organizer.name}</div>
                 </td>
-                <td className="whitespace-nowrap px-3 py-2">{formatDateRange(e.starts_at, e.ends_at, i18n.language)}</td>
+                <td className="whitespace-nowrap px-3 py-2">{eventDateLabel(e, i18n.language, t)}</td>
                 <td className="px-3 py-2">
                   <span className="inline-flex flex-wrap gap-1">
                     <Badge tone={eventStatusTone(e.status)}>{eventStatusLabel(e.status, t)}</Badge>

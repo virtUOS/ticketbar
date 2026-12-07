@@ -100,7 +100,8 @@ export function endTime(
 }
 
 /** The day after the latest date, with start time and duration of the last day in the list. */
-export function nextDay(days: DayForm[]): DayForm {
+export function nextDay(days: DayForm[], now: Date = new Date()): DayForm {
+  if (days.length === 0) return { date: tomorrow(now), start_time: "10:00", duration_minutes: 120 };
   const last = days[days.length - 1];
   const latest = days.reduce((a, d) => (d.date > a ? d.date : a), days[0].date);
   const [y, m, d] = latest.split("-").map(Number);

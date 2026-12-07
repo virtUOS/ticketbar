@@ -24,7 +24,7 @@ export function canSendInquiry(
   readOnly: boolean,
   now: Date = new Date(),
 ): boolean {
-  return !readOnly && now.getTime() < new Date(event.starts_at).getTime();
+  return !readOnly && (event.starts_at === null || now.getTime() < new Date(event.starts_at).getTime());
 }
 
 /** Error text for sending a follow-up: `no_recipients` says who is excluded (answered or no mail). */

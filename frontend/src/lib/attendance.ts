@@ -52,9 +52,9 @@ export function attendanceLabel(
  *  confirmed, mail verified, not yet confirmed, event not started. */
 export function canRecordAttendance(
   r: { status: RegistrationStatus; email_unverified: boolean; attendance_confirmed_at: string | null },
-  startsAt: string,
+  startsAt: string | null,
   now: Date = new Date(),
 ): boolean {
   return r.status === "confirmed" && !r.email_unverified && !r.attendance_confirmed_at
-    && now < new Date(startsAt);
+    && (startsAt === null || now < new Date(startsAt));
 }

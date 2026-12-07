@@ -2,10 +2,11 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
+import { formatDateRange } from "./format";
 import de from "../locales/de/translation.json";
 import {
   changedFields, deleteConfirmation, eventStatusLabel, eventStatusTone, eventTitle, lifecycleActions,
-  mayCopyEvent, publishProblems,
+  eventDateLabel, mayCopyEvent, publishProblems,
 } from "./events";
 
 const tDe = (key: string) => (de as Record<string, string>)[key] ?? key;
@@ -46,6 +47,22 @@ describe("publishProblems", () => {
   it("falls back to the field error texts for unknown pairs", () => {
     expect(publishProblems({ title_de: ["required"] }, tEn)).toEqual(["title_de: This field is required."]);
     expect(publishProblems(undefined, tEn)).toEqual([]);
+  });
+});
+
+describe("publishProblems days", () => {
+  it("names the missing date", () => {
+    expect(publishProblems({ days: ["required"] }, tDe)).toEqual(["Legen Sie Datum und Uhrzeit fest."]);
+  });
+});
+
+describe("eventDateLabel", () => {
+  it("says the date is open without dates", () => {
+    expect(eventDateLabel({ starts_at: null, ends_at: null }, "de", tDe)).toBe("Datum offen");
+  });
+  it("formats the range with dates", () => {
+    const e = { starts_at: "2027-03-01T09:00:00Z", ends_at: "2027-03-01T11:00:00Z" };
+    expect(eventDateLabel(e, "de", tDe)).toBe(formatDateRange(e.starts_at, e.ends_at, "de"));
   });
 });
 
