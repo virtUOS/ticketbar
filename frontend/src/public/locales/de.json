@@ -203,5 +203,8 @@
   "{{count}} event": "{{count}} Veranstaltung",
   "{{count}} events": "{{count}} Veranstaltungen",
   "This organizer has no upcoming events at the moment.": "Diese Einrichtung hat zurzeit keine kommenden Veranstaltungen.",
-  "Nothing to show here at the moment.": "Zurzeit gibt es hier nichts anzuzeigen."
+  "Nothing to show here at the moment.": "Zurzeit gibt es hier nichts anzuzeigen.",
+  "The preview has expired. Please open it again in the management area.": "Die Vorschau ist abgelaufen. Bitte öffnen Sie sie im Verwaltungsbereich erneut.",
+  "Preview – this is how the registration form looks. Registering is not possible here.": "Vorschau – so sieht das Anmeldeformular aus. Anmelden ist hier nicht möglich.",
+  "Not possible in the preview": "In der Vorschau nicht möglich"
 }

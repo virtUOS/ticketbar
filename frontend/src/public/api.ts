@@ -68,6 +68,8 @@ const post = (path: string, body?: unknown) =>
 // Response shapes are typed where the pages consume them (Tasks 6-9).
 export const getEvent = <T = unknown>(slug: string, lang: Lang) =>
   request<T>(`/events/${enc(slug)}/?lang=${lang}`);
+export const getPreview = <T = unknown>(token: string, lang: Lang) =>
+  request<T>(`/preview/${enc(token)}/?lang=${lang}`);
 export const getPage = <T = unknown>(slug: string, page: string, lang: Lang) =>
   request<T>(`/events/${enc(slug)}/pages/${enc(page)}/?lang=${lang}`);
 export const getProgram = (slug: string, lang: string): Promise<ProgramData> =>

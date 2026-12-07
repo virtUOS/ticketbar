@@ -3,7 +3,7 @@
 
 import { Outlet, type RouteObject } from "react-router-dom";
 import { LangProvider, PageLayout, useT } from "./layout";
-import { EventRoute } from "./pages/EventPage";
+import { EventRoute, PreviewRoute } from "./pages/EventPage";
 import { MyRegistrationRoute } from "./pages/MyRegistration";
 import { InfoRoute, ParticipantInfoRoute } from "./pages/InfoPage";
 import { LegalPage } from "./pages/LegalPage";
@@ -35,6 +35,7 @@ export const routes: RouteObject[] = [
   {
     element: <Root />,
     children: [
+      { path: "/vorschau/:token", element: <PreviewRoute /> },
       { path: "/e/:slug", element: <EventRoute /> },
       { path: "/e/:slug/program", element: <ProgramRoute /> },
       { path: "/e/:slug/:page", element: <InfoRoute /> },

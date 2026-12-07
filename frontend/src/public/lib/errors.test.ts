@@ -15,6 +15,13 @@ describe("publicErrorText", () => {
     );
   });
 
+  it("has a text for preview_expired", () => {
+    expect(publicErrorText("preview_expired", en)).toBe(
+      "The preview has expired. Please open it again in the management area.",
+    );
+    expect(publicErrorText("preview_expired", de)).not.toBe(publicErrorText("preview_expired", en));
+  });
+
   it("turns retry_after seconds into whole minutes (at least 1)", () => {
     expect(publicErrorText("throttled", de, 90)).toContain("2 Minuten");
     expect(publicErrorText("throttled", de, 5)).toContain("1 Minute");
@@ -26,7 +33,7 @@ describe("publicErrorText", () => {
       "already_registered", "closed", "no_open_quota", "full_closed", "invalid_answers",
       "too_many_companions", "code_unknown", "code_expired", "code_used_up",
       "code_email_mismatch", "expired", "not_verifiable", "not_cancellable", "not_confirmable", "not_answerable", "not_pending",
-      "not_found", "throttled", "invalid_json", "invalid", "network",
+      "not_found", "preview_expired", "throttled", "invalid_json", "invalid", "network",
     ];
     for (const code of codes) {
       for (const t of [de, en]) {
