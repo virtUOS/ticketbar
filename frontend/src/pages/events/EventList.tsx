@@ -12,6 +12,7 @@ import { QuickCreateEvent } from "../../components/QuickCreateEvent";
 import { QuotaUsageBar } from "../../components/QuotaUsageBar";
 import { AddLabel, Badge, Button, Card, EmptyState, ErrorNote, PageHeader, Select, Table } from "../../components/ui";
 import { EVENT_STATUSES, eventDateLabel, eventStatusLabel, eventStatusTone, eventTitle } from "../../lib/events";
+import { eventHref } from "../../lib/eventNav";
 import { useApi } from "../../lib/useApi";
 import { useSession } from "../../session";
 
@@ -60,9 +61,9 @@ export function EventList() {
           <Table head={[t("Event"), t("Date"), t("Status"), t("Usage")]}>
             {data.map((e) => (
               <tr key={e.id} className="cursor-pointer align-top hover:bg-slate-50 dark:hover:bg-slate-900/50"
-                  onClick={() => navigate(`/veranstaltungen/${e.id}`)}>
+                  onClick={() => navigate(eventHref(e.id))}>
                 <td className="px-3 py-2">
-                  <Link to={`/veranstaltungen/${e.id}`} onClick={(ev) => ev.stopPropagation()}
+                  <Link to={eventHref(e.id)} onClick={(ev) => ev.stopPropagation()}
                         className="font-medium text-slate-900 hover:underline dark:text-slate-100">
                     {eventTitle(e, i18n.language)}
                   </Link>

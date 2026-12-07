@@ -6,7 +6,7 @@
  *  the outlet context. The "Übersicht" tab (`EventOverview`) lives here too. */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useOutletContext, useParams } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from "react-router-dom";
 import { TranslatableField } from "@basicbar/ui";
 import { RichTextEditor } from "@basicbar/ui/rich-text-editor";
 import { ApiError } from "../../api/client";
@@ -22,6 +22,7 @@ import {
 import { errorFields, fieldError } from "../../lib/errors";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventDateLabel, eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
+import { EVENT_SECTIONS, rememberTab, sectionOf, tabOf } from "../../lib/eventNav";
 import { localized } from "../../lib/i18nFields";
 import { confirmRemovedDays } from "../../lib/programDays";
 import { daysParams, sameDays, validateDays } from "../../lib/schedule";
@@ -46,19 +47,12 @@ export interface EventContext {
 
 export const useEventContext = () => useOutletContext<EventContext>();
 
-// t("Overview") t("Participants") t("Messages") t("Quotas & codes") t("Questions") t("Pages") t("Contributions") t("Program") t("Team") t("Settings")
-const TABS = [
-  { path: "", label: "Overview" },
-  { path: "teilnehmende", label: "Participants" },
-  { path: "mitteilungen", label: "Messages" },
-  { path: "kontingente", label: "Quotas & codes" },
-  { path: "fragen", label: "Questions" },
-  { path: "seiten", label: "Pages" },
-  { path: "beitraege", label: "Contributions" },
-  { path: "programm", label: "Program" },
-  { path: "team", label: "Team" },
-  { path: "einstellungen", label: "Settings" },
-] as const;
+const sectionLink = (active: boolean) =>
+  `whitespace-nowrap rounded-full px-3 py-1.5 sm:px-4 text-base font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${
+    active
+      ? "bg-brand-600 text-white dark:bg-brand-500 dark:text-slate-950"
+      : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+  }`;
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   `-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 ${
@@ -84,6 +78,12 @@ function EventEditorFor({ whoami }: { whoami: Whoami }) {
   const [actionError, setActionError] = useState<unknown>(null);
   useEffect(() => { setEvent(data); }, [data]);
   useEffect(() => { setActionError(null); }, [id]);
+  const { pathname } = useLocation();
+  const base = `/veranstaltungen/${id}`;
+  const subpath = pathname.startsWith(`${base}/`) ? pathname.slice(base.length + 1) : "";
+  const currentTab = tabOf(subpath);
+  // Remember the tab on every change of the first path segment (sub-page IDs are dropped).
+  useEffect(() => { rememberTab(id, currentTab); }, [id, currentTab]);
 
   if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return <NoPermission />;
   if (error) return <ErrorNote error={error} />;
@@ -91,24 +91,26 @@ function EventEditorFor({ whoami }: { whoami: Whoami }) {
 
   const isAdmin = hasRole(whoami, "orgAdmin", event.organizer.slug);
   const readOnly = (event.locked_by_admin && !isAdmin) || event.status === "cancelled";
-  const base = `/veranstaltungen/${event.id}`;
+  const section = EVENT_SECTIONS.find((x) => x.key === sectionOf(subpath)) ?? EVENT_SECTIONS[0];
+  const tabHref = (path: string) => (path ? `${base}/${path}` : base);
   const context: EventContext = { event, setEvent, reload, readOnly, isAdmin };
 
   return (
     <>
       <PageHeader
         title={eventTitle(event, i18n.language)}
-        intro={t("Edit the event's content, quotas, questions and settings here. Changes take effect when you save.")}
+        intro={t("Set up the event, inform the participants and run it. Changes take effect when you save.")}
         actions={
           <LifecycleActions event={event} whoami={whoami} isAdmin={isAdmin}
                             readOnly={event.locked_by_admin && !isAdmin}
                             onChanged={setEvent} onError={setActionError} />
         }
       />
-      <div className="-mt-4 mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+      <div className="-mt-4 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
+        <span className="text-base font-semibold text-slate-900 dark:text-slate-100">
+          {eventDateLabel(event, i18n.language, t)}
+        </span>
         <Badge tone={eventStatusTone(event.status)}>{eventStatusLabel(event.status, t)}</Badge>
-        <span>{eventDateLabel(event, i18n.language, t)}</span>
-        <span aria-hidden>·</span>
         <span>{event.organizer.name}</span>
       </div>
       {event.locked_by_admin && (
@@ -125,9 +127,20 @@ function EventEditorFor({ whoami }: { whoami: Whoami }) {
         </p>
       )}
       <LifecycleError error={actionError} />
-      <nav aria-label={t("Event")} className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
-        {TABS.map((x) => (
-          <NavLink key={x.path} end={x.path === ""} to={x.path ? `${base}/${x.path}` : base} className={tab}>
+      <nav aria-label={t("Areas")} className="mb-3 flex flex-wrap gap-1 sm:gap-2">
+        {EVENT_SECTIONS.map((x) => {
+          const active = x.key === section.key;
+          return (
+            <Link key={x.key} to={tabHref(x.tabs[0].path)} aria-current={active ? "page" : undefined}
+                  className={sectionLink(active)}>
+              {t(x.label)}
+            </Link>
+          );
+        })}
+      </nav>
+      <nav aria-label={t(section.label)} className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+        {section.tabs.map((x) => (
+          <NavLink key={x.path} end={x.path === ""} to={tabHref(x.path)} className={tab}>
             {t(x.label)}
           </NavLink>
         ))}
