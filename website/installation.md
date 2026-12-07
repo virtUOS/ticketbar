@@ -44,6 +44,9 @@ docker compose -f docker-compose.prod.yml up -d --build
   Veranstaltungsteams; eine Gruppe für die Systemadmins und gegebenenfalls
   die Claims (Gruppen oder andere Merkmale wie `eduPersonAffiliation`), auf
   die sich Login-Regeln stützen. Teilnehmende brauchen kein Konto.
+  Diese Claims müssen vom Login mitgeliefert werden (ID-Token oder Userinfo).
+  Ändern sich Gruppen oder Merkmale einer Person, wirkt das erst bei ihrem
+  nächsten Login.
 - **SMTP-Server** für die Mails an Teilnehmende und Teams.
 - Optional ein **Übersetzungsdienst** (LibreTranslate, selbst betrieben), damit
   ticketBAR englische Texte vorschlägt.

@@ -11,7 +11,7 @@ Mitglieder **Meine Einrichtungen**. Gehören Sie
 zu mehreren Einrichtungen, wählen Sie zuerst eine aus; oben rechts wechseln Sie
 jederzeit.
 
-Die Seite hat zwei Reiter: **Orte** und **Mitglieder**.
+Die Seite hat zwei Reiter: **Orte** (nur für Admins) und **Mitglieder**.
 
 ## Orte
 
@@ -36,7 +36,7 @@ behalten den Ort, für neue ist er nicht mehr wählbar.
 
 ## Mitglieder
 
-Unter **Verwaltung › Mitglieder** stehen drei Abschnitte: **Personen**,
+Unter **Mitglieder** (im Menü **Verwaltung** bzw. **Meine Einrichtungen**) stehen drei Abschnitte: **Personen**,
 **Offene Einladungen** und **Per Login-Regel**. Die Seite sehen alle
 Mitglieder der Einrichtung.
 
@@ -74,14 +74,16 @@ die Einrichtung anlegen darf, ohne dass jede Person einzeln Mitglied werden
 muss. Alle Mitglieder sehen die Regeln; nur Admins fügen sie hinzu oder
 entfernen sie.
 
-Eine Regel ist entweder **Alle Uni-Konten** oder ein Merkmal des Logins mit
-einem oder mehreren Werten:
+Admins legen eine Regel mit **Regel hinzufügen** an. Bei **Art der Regel**
+wählen Sie zwischen **Login-Merkmal** und **Alle Uni-Konten**. Ein
+Login-Merkmal hat einen oder mehrere Werte:
 
 - **Merkmal** ist das Attribut, das der Identity Provider beim Login
   übermittelt. Das Feld ist mit dem Gruppen-Attribut vorbelegt; die genauen
   Namen und Werte kennt das Rechenzentrum.
 - **Werte** sind die erlaubten Ausprägungen. Trifft einer davon zu, gilt die
-  Regel.
+  Regel. Mehrere Werte trennen Sie durch Komma oder Zeilenumbruch. Werte werden
+  exakt verglichen, auch in Groß- und Kleinschreibung.
 
 Die Liste zeigt die Regeln so an: „Gruppen: virtUOS“ oder
 „eduPersonAffiliation: employee oder faculty“.
@@ -89,12 +91,12 @@ Die Liste zeigt die Regeln so an: „Gruppen: virtUOS“ oder
 **Alle Uni-Konten** erlaubt es allen Konten der Hochschule. ticketBAR fragt
 dabei ausdrücklich nach.
 
-!!! note "Eine Regel gibt nur das Anlegen"
+!!! note "Eine Regel erlaubt nur das Anlegen"
     Wer nur über eine Regel Veranstaltungen anlegen darf, wird dadurch kein
     Mitglied, sieht die Seite Mitglieder nicht und kann keine weiteren
     Personen hinzufügen.
 
 Ohne Regel dürfen nur die Mitglieder der Einrichtung Veranstaltungen anlegen.
-Wird eine Regel entfernt, können die davon erfassten Personen keine neuen
-Veranstaltungen mehr anlegen; bestehende Veranstaltungen und Teams bleiben
-unverändert.
+Wird eine Regel entfernt, kann, wer nur diese Regel erfüllt, keine neuen
+Veranstaltungen für diese Einrichtung mehr anlegen; bestehende Veranstaltungen
+und Teams bleiben unverändert.

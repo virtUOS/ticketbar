@@ -145,12 +145,12 @@ function RuleDialog({ org, groupsClaim, onClose, onSaved }: {
           <>
             <Field label={t("Attribute")} error={fieldError(fields, "claim_key", t)}
                    hint={t("Name of the attribute as the university login sends it, e.g. “eduPersonAffiliation”. Preset: the groups.")}>
-              <TextInput required maxLength={255} value={claimKey} className="font-mono" autoFocus
+              <TextInput required maxLength={255} value={claimKey} className="font-mono"
                          onChange={(e) => setClaimKey(e.target.value)} />
             </Field>
             <Field label={t("Values")} error={fieldError(fields, "claim_values", t)}
                    hint={t("One or more values, separated by commas or line breaks. The rule applies if the attribute contains one of them.")}>
-              <TextArea rows={3} value={values} className="font-mono"
+              <TextArea rows={3} value={values} className="font-mono" autoFocus
                         onChange={(e) => setValues(e.target.value)} />
             </Field>
           </>

@@ -265,6 +265,12 @@ class RuleMatchingTests(TestCase):
         self.assertEqual(claim_values_of({"k": [True, "", " ", "a"]}, "k"), frozenset({"a"}))
         self.assertEqual(claim_values_of({"k": ("a", "b")}, "k"), frozenset({"a", "b"}))
 
+    def test_claims_not_a_dict(self):
+        for claims in (["employee"], "employee", 5, True):
+            with self.subTest(claims=claims):
+                self.assertEqual(claim_values_of(claims, "k"), frozenset())
+                self.assertFalse(rule_matches(False, "k", ["employee"], claims))
+
     def test_groups_claim_normalized(self):
         self.assertTrue(rule_matches(False, "groups", ["virtUOS"], {"groups": ["/virtUOS/"]}))
         self.assertEqual(normalize_value("groups", " /a/b/ "), "a/b")

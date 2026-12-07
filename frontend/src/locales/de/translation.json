@@ -871,7 +871,7 @@
   "Translate from {{language}}": "Aus {{language}} übersetzen",
   "Translation failed.": "Übersetzung fehlgeschlagen.",
   "Groups": "Gruppen",
-  "Its unused venues, its admins and its login rules are deleted too. An organizer with events cannot be deleted.": "Die ungenutzten Orte, die Admins und die Login-Regeln der Einrichtung werden mitgelöscht. Eine Einrichtung mit Veranstaltungen lässt sich nicht löschen.",
+  "Its unused venues, its members and its login rules are deleted too. An organizer with events cannot be deleted.": "Die ungenutzten Orte, die Mitglieder und die Login-Regeln der Einrichtung werden mitgelöscht. Eine Einrichtung mit Veranstaltungen lässt sich nicht löschen.",
   "Choose the organizer whose venues, members and rules you want to manage.": "Wählen Sie die Einrichtung, deren Orte, Mitglieder und Regeln Sie pflegen möchten.",
   "Admins manage venues, members and rules and see all events of the organizer.": "Admins verwalten Orte, Mitglieder und Regeln und sehen alle Veranstaltungen der Einrichtung.",
   "Who may create events here: individual people, and everyone a login rule applies to. Members can add further people. Admins manage venues, members and rules and see all events.": "Wer hier Veranstaltungen anlegen darf: einzelne Personen und alle, auf die eine Login-Regel zutrifft. Mitglieder können weitere Personen aufnehmen. Admins verwalten Orte, Mitglieder und Regeln und sehen alle Veranstaltungen.",

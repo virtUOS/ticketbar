@@ -21,7 +21,7 @@ def normalize_value(key: str, value: str) -> str:
 def claim_values_of(claims: dict | None, key: str) -> frozenset[str]:
     """Normalised values of claim ``key``: text, or a list of texts/integers.
     Everything else (objects, booleans, nulls) is ignored."""
-    raw = (claims or {}).get(key)
+    raw = (claims if isinstance(claims, dict) else {}).get(key)
     if isinstance(raw, str):
         raw = [raw]
     elif not isinstance(raw, list | tuple):

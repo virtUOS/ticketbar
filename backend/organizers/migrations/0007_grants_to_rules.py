@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Universität Osnabrück (virtUOS)
+
 from basicbar_auth import conf as auth_conf
 from django.db import migrations
 

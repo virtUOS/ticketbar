@@ -102,7 +102,7 @@ def _invitation_token():
 
 class OrganizerInvitation(models.Model):
     """Invitation by mail to join an organizer; same life cycle as
-    ``events.TeamInvitation``. Admins are never invited (editor/member only)."""
+    ``events.TeamInvitation``. Invitations are member-only; people become admin later by a level change."""
 
     VALID_DAYS = 14
 
