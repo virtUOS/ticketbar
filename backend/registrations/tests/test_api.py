@@ -4,6 +4,7 @@
 import json
 from datetime import timedelta
 
+from django.core import mail
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -25,7 +26,8 @@ from venues.models import Venue
 def reg(ev, email="a@x.de", **kw):
     kw.setdefault("answers", {})
     kw.setdefault("language", "de")
-    kw.setdefault("name", "A")
+    kw.setdefault("first_name", "A")
+    kw.setdefault("last_name", "Test")
     return register(ev, email=email, **kw)
 
 
@@ -40,7 +42,8 @@ class ApiTestCase(TestCase):
         self.quota = self.ev.quotas.get()
 
     def post_registration(self, slug="sommerfest", **data):
-        data.setdefault("name", "Anna")
+        data.setdefault("first_name", "Anna")
+        data.setdefault("last_name", "Muster")
         data.setdefault("email", "anna@x.de")
         return self.client.post(
             f"/api/public/events/{slug}/registrations/", data, format="json"
@@ -475,25 +478,25 @@ class RegisterApiTests(ApiTestCase):
             event=self.ev, label="Essen?", kind=Question.Kind.BOOL, required=True
         )
         resp = self.post_registration(
-            name="  Anna  ", companions=1, companion_names="Ben",
+            first_name="  Anna  ", last_name="Muster", companions=1, companion_names="Ben",
             answers={str(q.id): True}, language="en",
         )
         self.assertEqual(resp.status_code, 201, resp.content)
         r = Registration.objects.get()
         self.assertEqual(
             (r.name, r.companions, r.companion_names, r.answers, r.language),
-            ("Anna", 1, "Ben", {str(q.id): True}, "en"),
+            ("Anna Muster", 1, "Ben", {str(q.id): True}, "en"),
         )
 
     def test_language_defaults_from_request(self):
         self.client.post(
             "/api/public/events/sommerfest/registrations/",
-            {"name": "A", "email": "a@x.de"}, format="json",
+            {"first_name": "A", "last_name": "X", "email": "a@x.de"}, format="json",
             HTTP_ACCEPT_LANGUAGE="en",
         )
         self.client.post(
             "/api/public/events/sommerfest/registrations/",
-            {"name": "B", "email": "b@x.de"}, format="json",
+            {"first_name": "B", "last_name": "X", "email": "b@x.de"}, format="json",
             HTTP_ACCEPT_LANGUAGE="fr",
         )
         langs = dict(Registration.objects.values_list("email", "language"))
@@ -519,16 +522,55 @@ class RegisterApiTests(ApiTestCase):
         self.assertEqual((resp.status_code, resp.json()), (409, {"code": "closed"}))
 
     def test_validation_errors(self):
-        resp = self.post_registration(name="   ", email="kaputt", language="fr")
+        resp = self.post_registration(first_name="   ", email="kaputt", language="fr")
         self.assertEqual(resp.status_code, 400)
         body = resp.json()
         self.assertEqual(body["code"], "invalid")
-        self.assertEqual(set(body["fields"]), {"name", "email", "language"})
-        resp = self.post_registration(name="x" * 201, companions=-1, answers=[1])
+        self.assertEqual(set(body["fields"]), {"first_name", "email", "language"})
+        self.assertEqual(body["fields"]["first_name"], ["required"])
+        resp = self.post_registration(last_name="x" * 71, companions=-1, answers=[1])
         self.assertEqual(
-            set(resp.json()["fields"]), {"name", "companions", "answers"}
+            set(resp.json()["fields"]), {"last_name", "companions", "answers"}
         )
+        self.assertEqual(resp.json()["fields"]["last_name"], ["max_length"])
         self.assertEqual(Registration.objects.count(), 0)
+
+    def test_name_parts_are_stored_and_mailed(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.post_registration(
+                title="Prof. Dr.", first_name="Kim", last_name="Muster", language="de"
+            )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        r = Registration.objects.get()
+        self.assertEqual(
+            (r.title, r.first_name, r.last_name, r.name),
+            ("Prof. Dr.", "Kim", "Muster", "Prof. Dr. Kim Muster"),
+        )
+        self.assertIn("Hallo Prof. Dr. Kim Muster,", mail.outbox[0].body)
+
+    def test_missing_names_are_required(self):
+        resp = self.client.post(
+            "/api/public/events/sommerfest/registrations/",
+            {"email": "a@x.de"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.json()["fields"], {"first_name": ["required"], "last_name": ["required"]}
+        )
+
+    def test_title_too_long(self):
+        resp = self.post_registration(title="x" * 51)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"title": ["max_length"]})
+
+    def test_legacy_name_only(self):
+        resp = self.client.post(
+            "/api/public/events/sommerfest/registrations/",
+            {"name": "Kim Muster", "email": "a@x.de"}, format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        r = Registration.objects.get()
+        self.assertEqual((r.first_name, r.last_name, r.name), ("Kim", "Muster", "Kim Muster"))
 
     def test_unknown_or_unpublished_event_404(self):
         self.assertEqual(self.post_registration(slug="nope").status_code, 404)
@@ -623,11 +665,11 @@ class MyRegistrationTests(ApiTestCase):
     def test_payload(self):
         self.ev.online_url = "https://meet.example.org/x"
         self.ev.save()
-        r = reg(self.ev, email="anna@x.de", name="Anna", answers={})
+        r = reg(self.ev, email="anna@x.de", first_name="Anna", last_name="Muster", answers={})
         verify(r)
         body = self.client.get(self.url(r)).json()
         self.assertEqual(body["status"], CONFIRMED)
-        self.assertEqual(body["name"], "Anna")
+        self.assertEqual(body["name"], "Anna Muster")
         self.assertEqual(body["email"], "anna@x.de")
         self.assertEqual(body["companions"], 0)
         self.assertEqual(body["language"], "de")
@@ -912,8 +954,8 @@ class ThrottleTests(TestCase):
     @override_settings(TICKETBAR_THROTTLE_WRITE="1/hour")
     def test_throttled_error_shape(self):
         url = "/api/public/events/sommerfest/registrations/"
-        self.client.post(url, {"name": "A", "email": "a@x.de"}, format="json")
-        resp = self.client.post(url, {"name": "B", "email": "b@x.de"}, format="json")
+        self.client.post(url, {"first_name": "A", "last_name": "X", "email": "a@x.de"}, format="json")
+        resp = self.client.post(url, {"first_name": "B", "last_name": "X", "email": "b@x.de"}, format="json")
         self.assertEqual(resp.status_code, 429)
         body = resp.json()
         self.assertEqual(body["code"], "throttled")

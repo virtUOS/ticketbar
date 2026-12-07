@@ -53,7 +53,7 @@ class ExportTests(ManageTestCase):
         add_registration(self.event, self.quota, CANCELLED, name="Zoe", created_at=self.at(8))
         add_registration(self.event, vip, WAITLISTED, name="Wolf", created_at=self.at(9))
         add_registration(
-            self.event, self.quota, CONFIRMED, name="Jörg Übel", companions=1,
+            self.event, self.quota, CONFIRMED, title="Dr.", name="Jörg Übel", companions=1,
             created_at=self.at(12),
             answers={str(self.q_food.pk): ["Veggie", "Fleisch"], str(self.q_bus.pk): True},
         )
@@ -65,24 +65,30 @@ class ExportTests(ManageTestCase):
         header, rows = exports.rows(self.event, "de")
         self.assertEqual(
             header,
-            ["Name", "E-Mail", "Status", "Zusage", "Kontingent", "Begleitungen",
+            ["Titel", "Vorname", "Nachname", "E-Mail", "Status", "Zusage", "Kontingent",
+             "Begleitungen",
              "Namen der Begleitungen", "Essen", "Bus", "Angemeldet am", "Mail bestätigt"],
         )
         self.assertEqual(
-            [r[0] for r in rows], ["Anna", "Jörg Übel", "Pia", "Wolf", "Rita", "Zoe"]
+            [r[2] for r in rows], ["Anna", "Übel", "Pia", "Wolf", "Rita", "Zoe"]
         )
         joerg = rows[1]
-        self.assertEqual(joerg[2:6], ["Bestätigt", "", "Allgemein", "1"])
-        self.assertEqual(joerg[7:], ["Veggie, Fleisch", "Ja", "2026-11-20 12:05", "Ja"])
-        self.assertEqual(rows[0][7:9], ["", "Nein"])
-        self.assertEqual(rows[2][2], "Mail unbestätigt")
+        self.assertEqual(joerg[:3], ["Dr.", "Jörg", "Übel"])
+        self.assertEqual(joerg[4:8], ["Bestätigt", "", "Allgemein", "1"])
+        self.assertEqual(joerg[9:], ["Veggie, Fleisch", "Ja", "2026-11-20 12:05", "Ja"])
+        self.assertEqual(rows[0][9:11], ["", "Nein"])
+        self.assertEqual(rows[2][4], "Mail unbestätigt")
         self.assertEqual(rows[2][-1], "Nein")
-        self.assertEqual(rows[3][2:5], ["Nachrückerliste (Platz 1)", "", "VIP"])
-        self.assertEqual([r[2] for r in rows[4:]], ["Abgelehnt", "Abgesagt"])
+        self.assertEqual(rows[3][4:7], ["Warteliste (Platz 1)", "", "VIP"])
+        self.assertEqual([r[4] for r in rows[4:]], ["Abgelehnt", "Abgesagt"])
         header_en, rows_en = exports.rows(self.event, "en")
-        self.assertEqual(header_en[:3] + header_en[7:8], ["Name", "Email", "Status", "Food"])
-        self.assertEqual(rows_en[1][2], "Confirmed")
-        self.assertEqual(rows_en[1][8], "Yes")
+        self.assertEqual(
+            header_en[:5] + header_en[9:10],
+            ["Title", "First name", "Last name", "Email", "Status", "Food"],
+        )
+        self.assertNotIn("Name", header_en)
+        self.assertEqual(rows_en[1][4], "Confirmed")
+        self.assertEqual(rows_en[1][10], "Yes")
 
     def test_attendance_column(self):
         from registrations.models import Registration
@@ -97,12 +103,12 @@ class ExportTests(ManageTestCase):
         )
         Registration.objects.filter(pk=open_.pk).update(attendance_due_at=moment)
         header, rows = exports.rows(self.event, "de")
-        self.assertEqual(header[3], "Zusage")
-        self.assertEqual([r[3] for r in rows], ["zugesagt 2026-12-01 14:30", "offen bis 2026-12-01 14:30", "", ""])
+        self.assertEqual(header[5], "Zusage")
+        self.assertEqual([r[5] for r in rows], ["zugesagt 2026-12-01 14:30", "offen bis 2026-12-01 14:30", "", ""])
         header, rows = exports.rows(self.event, "en")
-        self.assertEqual(header[3], "Attendance")
+        self.assertEqual(header[5], "Attendance")
         self.assertEqual(
-            [r[3] for r in rows],
+            [r[5] for r in rows],
             ["confirmed 2026-12-01 14:30", "open until 2026-12-01 14:30", "", ""],
         )
         del none
@@ -130,9 +136,9 @@ class ExportTests(ManageTestCase):
         text = body.decode("utf-8-sig")
         self.assertIn("\r\n", text)
         parsed = list(csv.reader(io.StringIO(text, newline=""), delimiter=";"))
-        self.assertEqual(parsed[0][:3], ["Name", "E-Mail", "Status"])
-        self.assertEqual(parsed[1][0], "Jörg; \"Übel\"")
-        self.assertEqual(parsed[1][2], "Bestätigt")
+        self.assertEqual(parsed[0][:5], ["Titel", "Vorname", "Nachname", "E-Mail", "Status"])
+        self.assertEqual(parsed[1][1:3], ["Jörg;", "\"Übel\""])
+        self.assertEqual(parsed[1][4], "Bestätigt")
         en = self.as_user(self.user).get(f"{self.url}.csv", {"lang": "en"})
         self.assertIn("Confirmed", en.content.decode("utf-8-sig"))
 
@@ -144,14 +150,14 @@ class ExportTests(ManageTestCase):
         r.companion_names = "+Paul"
         r.save()
         header, rows = exports.rows(self.event, "de")
-        self.assertEqual(header[8], "'=HYPERLINK(1)")
-        self.assertEqual(rows[0][0], "'=cmd|' /C calc'!A0")
-        self.assertEqual(rows[0][6], "'+Paul")
+        self.assertEqual(header[10], "'=HYPERLINK(1)")
+        self.assertEqual(rows[0][1], "'=cmd|' /C")
+        self.assertEqual(rows[0][8], "'+Paul")
         res = self.as_user(self.user).get(f"{self.url}.xlsx")
         sheet = load_workbook(io.BytesIO(res.content)).active
-        self.assertEqual(sheet["A2"].value, "'=cmd|' /C calc'!A0")
-        self.assertEqual(sheet["A2"].data_type, "s")
-        self.assertEqual(sheet["I1"].data_type, "s")
+        self.assertEqual(sheet["B2"].value, "'=cmd|' /C")
+        self.assertEqual(sheet["B2"].data_type, "s")
+        self.assertEqual(sheet["K1"].data_type, "s")
 
     def test_xlsx_control_characters_cannot_uncover_formula(self):
         data = exports.to_xlsx(["\x07=A1"], [["\x01+1"]])
@@ -169,10 +175,10 @@ class ExportTests(ManageTestCase):
         self.assertTrue(res["Content-Disposition"].endswith('.xlsx"'))
         sheet = load_workbook(io.BytesIO(res.content)).active
         rows = list(sheet.iter_rows(values_only=True))
-        self.assertEqual(rows[0][:6], ("Name", "E-Mail", "Status", "Zusage", "Kontingent",
-                                       "Begleitungen"))
+        self.assertEqual(rows[0][:8], ("Titel", "Vorname", "Nachname", "E-Mail", "Status",
+                                       "Zusage", "Kontingent", "Begleitungen"))
         self.assertTrue(sheet["A1"].font.bold)
-        self.assertEqual(rows[1][0], "JörgÜbel")
+        self.assertEqual(rows[1][2], "JörgÜbel")
 
     def test_export_404_for_foreign_event(self):
         stranger = self.make_user(username="x")

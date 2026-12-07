@@ -15,10 +15,10 @@ Veranstaltung.
 ## Neue Veranstaltung
 
 1. **Veranstaltungen → Neue Veranstaltung** wählen. Den Knopf sieht nur, wer
-   für mindestens einen Veranstalter Veranstaltungen anlegen darf (siehe
+   für mindestens eine Einrichtung Veranstaltungen anlegen darf (siehe
    [Zugang und Rollen](zugang.md)). Direkt darunter klappt ein kleines Feld
    auf; eine eigene Seite gibt es nicht.
-2. **Veranstalter** wählen, falls Sie für mehrere anlegen dürfen.
+2. **Einrichtung** wählen, falls Sie für mehrere anlegen dürfen.
 3. **Titel (deutsch)** eintragen.
 4. **Anlegen** wählen. Mit **Abbrechen** schließen Sie das Feld wieder.
 
@@ -30,7 +30,7 @@ bleiben: Die Liste und der Kopf des Editors zeigen dann **Datum offen**.
 ## Der Veranstaltungseditor
 
 Oben stehen Titel, darunter gut sichtbar das Datum (oder **Datum offen**),
-Status und Veranstalter, rechts die Aktionen für den Status. Darunter folgen
+Status und Einrichtung, rechts die Aktionen für den Status. Darunter folgen
 drei Bereiche und, darunter, die Reiter des gewählten Bereichs. Ein Klick auf
 einen Bereich öffnet dessen ersten Reiter.
 
@@ -85,8 +85,8 @@ Kalendereintrag.
 
 ### Ort
 
-- **Ort:** einer der Orte des Veranstalters (gepflegt unter
-  [Einrichtung → Orte](einrichtung.md)). Teilnehmende sehen dann Adresse,
+- **Ort:** einer der Orte der Einrichtung (gepflegt unter
+  [Verwaltung → Orte](einrichtung.md)). Teilnehmende sehen dann Adresse,
   Anfahrt, Hinweise zur Barrierefreiheit und den Kartenlink.
 - **Ergänzende Ortsangabe:** optional, z. B. „Foyer“; mehrzeilig, erscheint
   unter dem Ort.
@@ -146,7 +146,7 @@ machen.
 
 ## Sperren und Löschen (Admins)
 
-Admins des Veranstalters finden im Menü **Weitere Aktionen** (⋮) zwei
+Admins der Einrichtung finden im Menü **Weitere Aktionen** (⋮) zwei
 zusätzliche Punkte:
 
 - **Sperren:** Die Anmeldung stoppt, und das Team kann die Veranstaltung nicht

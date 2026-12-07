@@ -33,7 +33,8 @@ const event: PublicEvent = {
 
 function valid() {
   const v = emptyValues(event, "");
-  v.name = "Ada";
+  v.firstName = "Ada";
+  v.lastName = "Lovelace";
   v.email = "ada@example.org";
   v.answers = { "1": "a", "2": ["mo"], "3": false, "4": "" };
   return v;
@@ -46,9 +47,10 @@ describe("validate", () => {
 
   it("requires name and e-mail, rejects a malformed e-mail", () => {
     const v = valid();
-    v.name = "  ";
+    v.firstName = "  ";
+    v.lastName = "";
     v.email = "";
-    expect(Object.keys(validate(v, event)).sort()).toEqual(["email", "name"]);
+    expect(Object.keys(validate(v, event)).sort()).toEqual(["email", "firstName", "lastName"]);
     v.email = "nope@";
     expect(validate(v, event).email).toBeDefined();
   });
@@ -84,15 +86,36 @@ describe("validate", () => {
   });
 });
 
+describe("title", () => {
+  it("is optional", () => {
+    const v = valid();
+    v.title = "";
+    expect(validate(v, event)).toEqual({});
+  });
+  it("is sent as three name fields and no name", () => {
+    const v = valid();
+    v.title = "Dr.";
+    v.firstName = "Kim";
+    v.lastName = "Muster";
+    const body = buildBody(v, event, "de");
+    expect(body).toMatchObject({ title: "Dr.", first_name: "Kim", last_name: "Muster" });
+    expect(body).not.toHaveProperty("name");
+  });
+});
+
 describe("buildBody", () => {
   it("trims, keys answers by question id, drops empty optional answers, sends language, code and honeypot", () => {
     const v = valid();
-    v.name = " Ada ";
+    v.title = " Dr. ";
+    v.firstName = " Ada ";
+    v.lastName = " Lovelace ";
     v.companions = "1";
     v.companionNames = "Bob";
     v.code = "ABC";
     expect(buildBody(v, event, "en")).toEqual({
-      name: "Ada",
+      title: "Dr.",
+      first_name: "Ada",
+      last_name: "Lovelace",
       email: "ada@example.org",
       companions: 1,
       companion_names: "Bob",
@@ -112,14 +135,27 @@ describe("buildBody", () => {
 
 describe("fieldErrorsFromServer", () => {
   it("maps known fields onto inputs, collects unknown ones", () => {
-    const r = fieldErrorsFromServer({ email: ["Enter a valid email address."], companion_names: ["x"], weird: ["y"] });
+    const r = fieldErrorsFromServer({ email: ["invalid"], companion_names: ["x"], weird: ["y"] });
     expect(r.fields.email).toBeDefined();
     expect(r.fields.companions).toBeDefined();
     expect(r.fields.weird).toBeUndefined();
     expect(r.general).toBe(true);
   });
   it("no general flag when all fields are known", () => {
-    expect(fieldErrorsFromServer({ name: ["x"] }).general).toBe(false);
+    expect(fieldErrorsFromServer({ first_name: ["required"] }).general).toBe(false);
+  });
+  it("turns error codes into field messages", () => {
+    expect(fieldErrorsFromServer({ first_name: ["required"] })).toEqual({
+      fields: { firstName: "Please enter your first name." },
+      general: false,
+    });
+    const r = fieldErrorsFromServer({ last_name: ["required"], title: ["max_length"], email: ["invalid"], companions: ["x"] });
+    expect(r.fields).toEqual({
+      lastName: "Please enter your last name.",
+      title: "This entry is too long.",
+      email: "Please enter a valid e-mail address.",
+      companions: "Please check this entry.",
+    });
   });
 });
 

@@ -20,19 +20,29 @@ from registrations.engine.status import (
     REJECTED,
     WAITLISTED,
 )
-from registrations.models import Message, Registration, TimelineEntry
+from registrations.models import (
+    Message,
+    Registration,
+    TimelineEntry,
+    compose_name,
+    split_name,
+)
 from registrations.queries import waitlist_position, waitlist_positions
 
 BASE = "/api/manage/events/"
 
 
-def add_registration(event, quota, status, *, name=None, email=None, verified=True,
+def add_registration(event, quota, status, *, title="", name=None, email=None, verified=True,
                      companions=0, created_at=None, answers=None):
     n = Registration.objects.count() + 1
+    first_name, last_name = split_name(name or f"Person {n}")
     return Registration.objects.create(
         event=event,
         quota=quota,
-        name=name or f"Person {n}",
+        title=title,
+        first_name=first_name,
+        last_name=last_name,
+        name=compose_name(title, first_name, last_name),
         email=email or f"p{n}@example.org",
         companions=companions,
         answers=answers or {},

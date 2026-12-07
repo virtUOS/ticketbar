@@ -1,25 +1,25 @@
 ---
 title: Kontingente und Codes
-description: Plätze auf Kontingente aufteilen, Annahmeregeln und Nachrückerliste festlegen, freie Plätze weitergeben und Einladungscodes erzeugen und verschicken.
+description: Plätze auf Kontingente aufteilen, Annahmeregeln und Warteliste festlegen, freie Plätze weitergeben und Einladungscodes erzeugen und verschicken.
 ---
 
 # Kontingente und Codes
 
-Kontingente teilen die Plätze einer Veranstaltung auf, z. B. in Frühbucher,
+Kontingente teilen die Plätze einer Veranstaltung auf, z. B. in Frühbuchung,
 allgemein und eine Reserve für eingeladene Gäste. Die Gesamtkapazität ist die
 Summe aller Kontingente. Eine Veranstaltung braucht mindestens ein
 Kontingent, um veröffentlicht zu werden.
 
 Sie finden die Kontingente im Reiter **Einrichten › Kontingente & Codes**. Die Tabelle
 zeigt je Kontingent die Auslastung („18 von 20 Plätzen belegt“, bestätigt,
-vorläufig, auf der Nachrückerliste) und die Regeln.
+vorläufig, auf der Warteliste) und die Regeln.
 
 ## Kontingent anlegen
 
 **Neues Kontingent** öffnet das Formular:
 
 Name
-:   Z. B. „Frühbucher“, „Allgemein“, „Gäste“. Wer mit Einladungscode kommt,
+:   Z. B. „Frühbuchung“, „Allgemein“, „Gäste“. Wer mit Einladungscode kommt,
     sieht den Namen über dem Formular („Einladung für …“).
 
 Plätze
@@ -31,7 +31,7 @@ Zugang
     **Nur mit Einladungscode** — nur wer einen Code hat (siehe unten).
 
 Offen ab / Offen bis
-:   Optional ein Zeitfenster, z. B. das Ende der Frühbucherphase.
+:   Optional ein Zeitfenster, z. B. das Ende der Frühbuchungsphase.
 
 Annahme
 :   **Automatisch** — angenommen, solange Plätze frei sind.
@@ -42,8 +42,8 @@ Annahme
     Sie unter **Automatisch bis (N)** ein.
 
 Wenn voll
-:   **Nachrückerliste** — weitere Anmeldungen kommen auf die
-    Nachrückerliste. **Geschlossen** — keine weiteren Anmeldungen.
+:   **Warteliste** — weitere Anmeldungen kommen auf die
+    Warteliste. **Geschlossen** — keine weiteren Anmeldungen.
 
 Freie Plätze weitergeben
 :   Optional: Unter **Freie Plätze übergeben an …** ein anderes Kontingent
@@ -57,11 +57,11 @@ Kontingente mit Anmeldungen lassen sich nicht löschen.
 ## Wie Plätze vergeben werden
 
 - Eine öffentliche Anmeldung landet im offenen öffentlichen Kontingent, das
-  **zuerst ausläuft** und noch genug Plätze hat — Frühbucher also vor
+  **zuerst ausläuft** und noch genug Plätze hat — Frühbuchung also vor
   allgemein. Wer einen Code einlöst, landet im Kontingent des Codes.
 - Begleitpersonen belegen Plätze im selben Kontingent. Reichen die freien
-  Plätze nicht für die ganze Anmeldung, kommt sie auf die Nachrückerliste.
-- Es gibt **eine Nachrückerliste je Veranstaltung**; jeder Eintrag merkt sich
+  Plätze nicht für die ganze Anmeldung, kommt sie auf die Warteliste.
+- Es gibt **eine Warteliste je Veranstaltung**; jeder Eintrag merkt sich
   sein Kontingent.
 - Wird ein Platz frei (Absage, Ablehnung, verfallene Mailbestätigung,
   fehlende Zusage), rücken zuerst Wartende aus **demselben Kontingent** nach;

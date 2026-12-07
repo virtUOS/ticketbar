@@ -79,7 +79,7 @@ Alle anderen Pfade sind nicht einbettbar. Einzelheiten stehen in
   setzen keine Tracker.
 - Das Zugriffsprotokoll von uvicorn ist aus, damit keine Client-IPs und keine
   persönlichen Links in Logs landen.
-- Personendaten werden nach der Löschfrist des Veranstalters gelöscht; es
+- Personendaten werden nach der Löschfrist der Einrichtung gelöscht; es
   bleiben anonyme Zahlen.
 - Die Texte für Datenschutzerklärung und Erklärung zur Barrierefreiheit im
   Repository sind Entwürfe — vor dem Start rechtlich prüfen und anpassen.

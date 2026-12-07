@@ -54,7 +54,7 @@ Das Formular verlangt:
 - **Dauer** aus den erlaubten Werten und, falls es Tracks gibt, einen **Track**
   (optional),
 - die eigene **Einrichtung** und bis zu 10 **weitere Beitragende** mit Namen und
-  Einrichtung,
+  **Zugehörigkeit**,
 - das Häkchen zur **Einwilligung**: Name und Einrichtung aller Beitragenden
   dürfen im öffentlichen Programm erscheinen. Bei jedem Bearbeiten muss es
   erneut gesetzt werden.
@@ -79,7 +79,7 @@ Eine Entscheidung geht nicht sofort hinaus. Erst **Entscheidungen mitteilen
 wie viele Entscheidungen es sind. Bis dahin sehen die Einreichenden weiter
 **Eingereicht**, können den Beitrag aber nicht mehr bearbeiten oder
 zurückziehen. Ein Begleittext auf Deutsch und Englisch ist optional und wird
-jeder Mail in der Sprache der Empfängerin oder des Empfängers beigefügt; fehlt
+jeder Mail in der Sprache der empfangenden Person beigefügt; fehlt
 diese Sprache, steht dort der Text in der anderen. Die Mails heißen „Beitrag
 angenommen“ und „Beitrag nicht angenommen“ und gehen an die Person, die
 eingereicht hat. Abgesagte oder abgelehnte Anmeldungen bekommen keine Mails zu
@@ -110,7 +110,7 @@ Spaltenüberschriften folgen der Sprache der Oberfläche.
 
 ## Datenlöschung
 
-Wenn die Teilnehmerdaten einer Veranstaltung gelöscht werden
+Wenn die Daten der Teilnehmenden einer Veranstaltung gelöscht werden
 ([Einstellungen](einstellungen.md)), gilt für Beiträge:
 
 - Nicht angenommene Beiträge werden samt Beitragenden gelöscht.

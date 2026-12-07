@@ -1,6 +1,6 @@
 ---
 title: Systemverwaltung
-description: Veranstalter anlegen, in Ordnern ordnen, ihre Admins benennen, Löschfristen festlegen und Fragenvorlagen für alle Teams pflegen.
+description: Einrichtungen anlegen, in Ordnern ordnen, ihre Admins benennen, Löschfristen festlegen und Fragenvorlagen für alle Teams pflegen.
 ---
 
 # Systemverwaltung
@@ -9,20 +9,20 @@ Dieses Kapitel ist für Systemadmins: Mitglieder der Admin-Gruppe im Identity
 Provider. Sie sehen im Menü zusätzlich **Admin**, **Ordner** und **Fragenvorlagen** und
 können überall eingreifen, wo Admins einer Einrichtung es können.
 
-## Veranstalter
+## Einrichtungen
 
-**Admin** öffnet die Liste der Veranstalter. Veranstalter sind Einrichtungen
-wie ein Institut, ein Projekt oder eine Stabsstelle. Jede Veranstaltung und
-jeder Ort gehört zu genau einem Veranstalter.
+**Admin** öffnet die Liste der Einrichtungen, etwa Institute, Projekte oder
+Stabsstellen. Jede Veranstaltung und jeder Ort gehört zu genau einer
+Einrichtung.
 
-**Neuer Veranstalter** fragt nach:
+**Neue Einrichtung** fragt nach:
 
 Name
-:   Wie er auf den Veranstaltungsseiten erscheint.
+:   Wie sie auf den Veranstaltungsseiten erscheint.
 
 Kurzname
 :   Kleinbuchstaben, Ziffern und Bindestriche, z. B. `hoi`. Teil der
-    Webadressen der Einrichtungsseiten und des Einbettungscodes für die
+    Webadressen der Verwaltungsseiten und des Einbettungscodes für die
     Veranstaltungsliste; lässt sich später nicht mehr ändern.
 
 Kontaktadresse
@@ -40,16 +40,16 @@ Löschfrist (Tage)
 
 Danach benennen Sie die Admins: im Menü der Zeile **Mitglieder verwalten**
 wählen, die Person hinzufügen und ihre Stufe auf **Admin** setzen (siehe
-[Einrichtung](einrichtung.md#mitglieder)). **Einrichtung öffnen** führt zu
-Orten und Gruppen des Veranstalters.
+[Einrichtung verwalten](einrichtung.md#mitglieder)). **Verwaltung öffnen** führt zu
+Orten und Gruppen der Einrichtung.
 
-Ein Veranstalter mit Veranstaltungen lässt sich nicht löschen. Beim Löschen
-eines Veranstalters ohne Veranstaltungen verschwinden auch seine ungenutzten
+Eine Einrichtung mit Veranstaltungen lässt sich nicht löschen. Beim Löschen
+einer Einrichtung ohne Veranstaltungen verschwinden auch ihre ungenutzten
 Orte, Mitglieder und Gruppenfreigaben.
 
 ## Ordner
 
-Ordner sortieren die Veranstalter auf der öffentlichen Startseite, etwa
+Ordner sortieren die Einrichtungen auf der öffentlichen Startseite, etwa
 Universität › Fachbereich › Institut. Sie haben keine Rechte und keine
 Einstellungen; sie dienen nur der Übersicht. **Ordner** im Menü öffnet die
 Liste in der Reihenfolge des Baums.
@@ -72,8 +72,8 @@ Oberordner
 - Es gibt höchstens **drei Ordnerebenen**. Die Einrichtung selbst zählt dabei
   nicht mit.
 - Ein Ordner lässt sich nur **löschen, wenn er leer ist**: ohne Unterordner und
-  ohne Veranstalter. Sonst erscheint eine Fehlermeldung.
-- Die Zuordnung geschieht im Dialog des Veranstalters (**Admin**, dann
+  ohne Einrichtungen. Sonst erscheint eine Fehlermeldung.
+- Die Zuordnung geschieht im Dialog der Einrichtung (**Admin**, dann
   bearbeiten): Im Feld **Ordner** wählen Sie den Ordner oder **Kein Ordner
   (oberste Ebene)**. Nur die Systemverwaltung setzt diese Zuordnung.
 
@@ -85,7 +85,7 @@ der Zahl der aktuellen Veranstaltungen.
 
 - `/f/<Kurzname>` zeigt einen Ordner mit Brotkrumenpfad und seinen Inhalten, je
   mit Zahl.
-- `/o/<Kurzname>` zeigt einen Veranstalter mit der Liste seiner Veranstaltungen.
+- `/o/<Kurzname>` zeigt eine Einrichtung mit der Liste ihrer Veranstaltungen.
 
 Gezählt wird eine Veranstaltung, wenn sie veröffentlicht oder pausiert ist,
 nicht von der Systemverwaltung gesperrt wurde, noch nicht vorbei ist und **In
@@ -95,9 +95,9 @@ Ausgebuchte Veranstaltungen und solche mit beendeter Anmeldung zählen mit.
 Angemeldete Personen sehen die Übersicht nicht; sie landen wie bisher bei
 **Veranstaltungen**.
 
-Ordner und Veranstalter ohne aktuelle Veranstaltung erscheinen nicht in
+Ordner und Einrichtungen ohne aktuelle Veranstaltung erscheinen nicht in
 der Übersicht (die Seite `/o/<Kurzname>` bleibt erreichbar und meldet, dass
-es keine kommenden Veranstaltungen gibt). Ein Veranstalter, der leer ausgeht, taucht also erst auf, wenn
+es keine kommenden Veranstaltungen gibt). Eine Einrichtung ohne aktuelle Veranstaltung erscheint also erst, wenn
 eine Veranstaltung die Bedingungen erfüllt.
 
 ## Fragenvorlagen

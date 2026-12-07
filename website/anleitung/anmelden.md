@@ -1,6 +1,6 @@
 ---
 title: Anmelden zu einer Veranstaltung
-description: Wie sich Teilnehmende ohne Konto zu einer Veranstaltung anmelden — Formular, Begleitpersonen, Einladungscodes, Nachrückerliste.
+description: Wie sich Teilnehmende ohne Konto zu einer Veranstaltung anmelden — Formular, Begleitpersonen, Einladungscodes, Warteliste.
 ---
 
 # Anmelden zu einer Veranstaltung
@@ -21,13 +21,13 @@ brauchen Sie **kein Konto** und kein Passwort.
 
 Die Seite zeigt Titel, Beschreibung, **Termin** (bei mehrtägigen
 Veranstaltungen jeden Tag), **Ort** mit Anfahrt, Barrierefreiheit und Link
-**Auf der Karte anzeigen**, den **Veranstalter** und die **Kontakt**adresse.
+**Auf der Karte anzeigen**, die **Einrichtung** und die **Kontakt**adresse.
 Die Sprache wechseln Sie oben auf der Seite.
 
 ## Das Formular
 
-1. **Name** und **E-Mail** eintragen. Mit * markierte Felder sind
-   Pflichtfelder.
+1. **Titel** (freiwillig), **Vorname**, **Nachname** und **E-Mail** eintragen. Mit *
+   markierte Felder sind Pflichtfelder.
 2. Falls die Veranstaltung Begleitpersonen erlaubt: **Anzahl der
    Begleitpersonen** und **Namen Ihrer Begleitpersonen** angeben.
    Begleitpersonen belegen eigene Plätze, bekommen aber keine eigene Mail.
@@ -46,7 +46,7 @@ Unter dem Formular erscheint sofort das Ergebnis:
 |---|---|
 | **Sie sind angemeldet** | Ihr Platz ist reserviert. Die Bestätigung kommt per Mail. |
 | **Ihre Anmeldung ist eingegangen** | Das Team prüft die Anmeldung und meldet sich per Mail. Bis dahin ist sie **vorläufig**. |
-| **Sie stehen auf der Nachrückerliste** | Die Veranstaltung ist voll. Wird ein Platz frei, rücken Sie automatisch nach und bekommen eine Mail. |
+| **Sie stehen auf der Warteliste** | Die Veranstaltung ist voll. Wird ein Platz frei, rücken Sie automatisch nach und bekommen eine Mail. |
 
 Verlangt die Veranstaltung eine **Bestätigung der Mailadresse**, steht das
 dabei: „Bitte bestätigen Sie Ihre Mailadresse – wir haben Ihnen eine Mail
@@ -61,13 +61,13 @@ Statt des Formulars zeigt die Seite einen Hinweis:
 
 - **Die Anmeldung hat noch nicht begonnen** bzw. „Die Anmeldung beginnt am …“
   — kommen Sie zu diesem Zeitpunkt wieder.
-- **Diese Veranstaltung ist ausgebucht.** — Es gibt keine Nachrückerliste
+- **Diese Veranstaltung ist ausgebucht.** — Es gibt keine Warteliste
   oder sie ist geschlossen.
 - **Die Anmeldung für diese Veranstaltung ist beendet.**
 
-Ist die Veranstaltung voll, aber eine Nachrückerliste offen, erscheint das
+Ist die Veranstaltung voll, aber eine Warteliste offen, erscheint das
 Formular mit dem Hinweis „Diese Veranstaltung ist ausgebucht. Sie kommen auf
-die Nachrückerliste.“
+die Warteliste.“
 
 ## Mit Einladungscode
 

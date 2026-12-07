@@ -83,7 +83,9 @@ def rows(event, language) -> tuple[list[str], list[list[str]]]:
     with translation.override(language):
         questions = list(event.questions.order_by("position", "id"))
         header = [
-            pgettext("export column", "Name"),
+            pgettext("export column", "Title"),
+            pgettext("export column", "First name"),
+            pgettext("export column", "Last name"),
             pgettext("export column", "Email"),
             pgettext("export column", "Status"),
             pgettext("export column", "Attendance"),
@@ -99,7 +101,9 @@ def rows(event, language) -> tuple[list[str], list[list[str]]]:
             answers = r.answers or {}
             body.append(
                 [
-                    r.name,
+                    r.title,
+                    r.first_name,
+                    r.last_name,
                     r.email,
                     status_label(
                         r.status,

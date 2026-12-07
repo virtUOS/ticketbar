@@ -71,7 +71,7 @@ def _participant_context(days):
     manage = _url(f"/r/{TOKEN}")
     due = timezone.make_aware(datetime(2027, 3, 11, 12, 0))
     return {
-        "name": "Alex Muster",
+        "name": "Dr. Alex Muster",
         "status_line": status_label("confirmed"),
         "title": TITLE,
         "starts_at": days[0]["starts_at"],

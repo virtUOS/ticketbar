@@ -222,7 +222,7 @@ class ComposeTests(TestCase):
 
     def test_name_and_title_escaped_in_html(self):
         ev = make_event(require_email_verification=False, title="<b>Kurs</b>")
-        self.register(ev, name="<script>")
+        self.register(ev, first_name="<script>")
         (m,) = mail.outbox
         html = html_of(m)
         self.assertIn("&lt;b&gt;Kurs&lt;/b&gt;", html)

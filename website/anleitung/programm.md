@@ -105,7 +105,7 @@ Vorschlag machen. Änderungen an anderen Punkten stören das Übernehmen nicht.
 **Programm veröffentlichen** markiert das Programm als fertig; **Veröffentlichung
 zurücknehmen** macht das rückgängig. Beides fragt vorher nach.
 
-Erst mit der Veröffentlichung sehen Besucherinnen und Besucher das Programm
+Erst mit der Veröffentlichung sehen Besuchende das Programm
 (siehe unten, „Öffentliches Programm“). Planen Sie ruhig vorher in
 Ruhe; bis dahin bleibt alles intern.
 

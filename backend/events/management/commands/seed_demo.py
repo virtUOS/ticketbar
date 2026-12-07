@@ -217,7 +217,7 @@ class Command(BaseCommand):
                 room=room_two,
             )
             Item.objects.create(
-                event=event, title_de="Nutzertests auswerten", title_en="Evaluating user tests",
+                event=event, title_de="Usability-Tests auswerten", title_en="Evaluating user tests",
                 duration_minutes=45, track=practice,
             )
             # Published, so there is a public program to try out.
@@ -267,14 +267,16 @@ class Command(BaseCommand):
         )
         code = vip.invite_codes.first().code
         entries = [
-            ("Anna Beispiel", "anna@example.org", None),  # open quota: confirmed
-            ("Ben Prüfer", "ben@example.org", code),  # VIP review: pending
-            ("Clara Warteliste", "clara@example.org", code),  # VIP full: waitlisted
+            ("Dr.", "Anna", "Beispiel", "anna@example.org", None),  # open quota: confirmed
+            ("", "Ben", "Prüfer", "ben@example.org", code),  # VIP review: pending
+            ("", "Clara", "Warteliste", "clara@example.org", code),  # VIP full: waitlisted
         ]
-        for name, email, entry_code in entries:
+        for title, first_name, last_name, email, entry_code in entries:
             registration = services.register(
                 event,
-                name=name,
+                title=title,
+                first_name=first_name,
+                last_name=last_name,
                 email=email,
                 answers={str(q.id): q.options[0] for q in event.questions.all()},
                 language="de",

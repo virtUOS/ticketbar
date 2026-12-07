@@ -14,7 +14,7 @@ const tEn = (key: string, opts?: Opts) => interpolate(key, opts);
 
 describe("errorText", () => {
   it.each([
-    ["organizer_in_use", "Der Veranstalter hat noch Veranstaltungen"],
+    ["organizer_in_use", "Die Einrichtung hat noch Veranstaltungen"],
     ["venue_in_use", "Der Ort wird noch von Veranstaltungen genutzt"],
     ["last_admin", "letzte Admin"],
     ["already_member", "Diese Adresse gehört bereits zu einem Mitglied."],

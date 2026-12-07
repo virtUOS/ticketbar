@@ -6,7 +6,7 @@ site_name: ticketBAR
 site_url: https://virtuos.github.io/ticketbar/
 site_description: >-
   Anmeldung zu kostenlosen Veranstaltungen — mit Kontingenten,
-  Nachrückerliste, Kalendereintrag und Einbettung in die eigene Website.
+  Warteliste, Kalendereintrag und Einbettung in die eigene Website.
   Open Source von virtUOS, Universität Osnabrück.
 site_author: Rüdiger Rolf, virtUOS, Universität Osnabrück
 repo_url: https://github.com/virtUOS/ticketbar

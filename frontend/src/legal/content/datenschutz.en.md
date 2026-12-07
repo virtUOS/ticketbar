@@ -14,7 +14,7 @@ For each individual event, the organizer named on the event page is responsible:
 
 ## What data we process
 
-- Name and e-mail address
+- Name (title, first and last name) and e-mail address
 - Answers to the organizer's questions
 - Details of companions
 - The history of your registration (registered, confirmed, waiting list, cancelled, checked in) with timestamps

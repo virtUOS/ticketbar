@@ -166,7 +166,7 @@ msgstr "Anmeldung eingegangen: %(title)s"
 #: mailing/notify.py:89
 #, python-format
 msgid "Waiting list: %(title)s"
-msgstr "Nachrückerliste: %(title)s"
+msgstr "Warteliste: %(title)s"
 
 #: mailing/notify.py:90
 #, python-format
@@ -207,7 +207,7 @@ msgstr "Vorläufig – wird vom Team geprüft"
 #, python-format
 msgctxt "participant status"
 msgid "Waiting list (position %(n)s)"
-msgstr "Nachrückerliste (Platz %(n)s)"
+msgstr "Warteliste (Platz %(n)s)"
 
 #: mailing/notify.py:128
 msgctxt "participant status"
@@ -428,7 +428,7 @@ msgid ""
 "you as soon as a seat becomes free."
 msgstr ""
 "die Veranstaltung ist derzeit ausgebucht, Sie stehen daher auf der "
-"Nachrückerliste. Wir schreiben Ihnen, sobald ein Platz frei wird."
+"Warteliste. Wir schreiben Ihnen, sobald ein Platz frei wird."
 
 #: manage/exports.py:38
 msgctxt "export value"
@@ -440,10 +440,15 @@ msgctxt "export value"
 msgid "No"
 msgstr "Nein"
 
-#: manage/exports.py:68
+#: manage/exports.py:87
 msgctxt "export column"
-msgid "Name"
-msgstr "Name"
+msgid "First name"
+msgstr "Vorname"
+
+#: manage/exports.py:88
+msgctxt "export column"
+msgid "Last name"
+msgstr "Nachname"
 
 #: manage/exports.py:69
 msgctxt "export column"

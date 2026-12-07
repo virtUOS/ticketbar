@@ -12,7 +12,7 @@ describe("statusLabel", () => {
   it.each([
     ["confirmed", "Bestätigt", "Confirmed"],
     ["pending", "Vorläufig", "Provisional"],
-    ["waitlisted", "Nachrückerliste", "Waiting list"],
+    ["waitlisted", "Warteliste", "Waiting list"],
     ["rejected", "Abgelehnt", "Declined"],
     ["cancelled", "Abgesagt", "Cancelled"],
   ] as const)("%s → %s / %s", (status, german, english) => {

@@ -1,6 +1,6 @@
 ---
 title: Anmeldung zu Veranstaltungen
-description: ticketBAR organisiert die Anmeldung zu kostenlosen Veranstaltungen — mit Kontingenten, Nachrückerliste, Bestätigungsmail samt Kalendereintrag, Zusage vor dem Termin und Einbettung in die eigene Website. Open Source von virtUOS, Universität Osnabrück.
+description: ticketBAR organisiert die Anmeldung zu kostenlosen Veranstaltungen — mit Kontingenten, Warteliste, Bestätigungsmail samt Kalendereintrag, Zusage vor dem Termin und Einbettung in die eigene Website. Open Source von virtUOS, Universität Osnabrück.
 hide:
   - navigation
   - toc
@@ -29,11 +29,11 @@ sind — ganz ohne Konto.
 
 </div>
 
-<div class="tb-art" role="img" aria-label="Darstellung: eine Eintrittskarte mit Status „Bestätigt“ und Kalender-Knöpfen, dahinter die Auslastung zweier Kontingente mit Nachrückerliste">
+<div class="tb-art" role="img" aria-label="Darstellung: eine Eintrittskarte mit Status „Bestätigt“ und Kalender-Knöpfen, dahinter die Auslastung zweier Kontingente mit Warteliste">
 <div class="tb-ticket">
 <div class="tb-ticket__body">
 <p class="tb-ticket__kicker">Workshop · 2 Tage</p>
-<p class="tb-ticket__title">Design Thinking für Einsteiger</p>
+<p class="tb-ticket__title">Design Thinking für den Einstieg</p>
 <p class="tb-ticket__row">Do., 14.01.2027, 10:00–13:00 Uhr</p>
 <p class="tb-ticket__row">Fr., 15.01.2027, 10:00–13:00 Uhr</p>
 <p class="tb-ticket__row">Beispielgebäude, Raum 101</p>
@@ -43,19 +43,19 @@ sind — ganz ohne Konto.
 <div class="tb-ticket__stub"></div>
 </div>
 <div class="tb-quota">
-<p class="tb-quota__label"><span>Frühbucher</span><span>18 von 20</span></p>
+<p class="tb-quota__label"><span>Frühbuchung</span><span>18 von 20</span></p>
 <div class="tb-quota__bar"><span style="width:90%"></span></div>
 <p class="tb-quota__label"><span>Allgemein</span><span>40 von 40</span></p>
 <div class="tb-quota__bar"><span style="width:100%"></span></div>
-<p class="tb-quota__wait">3 auf der Nachrückerliste</p>
+<p class="tb-quota__wait">3 auf der Warteliste</p>
 </div>
 </div>
 
 </div>
 
 <ul class="tb-facts">
-  <li><strong>Kontingente</strong><span>Frühbucher, allgemein, Reserve per Einladungscode</span></li>
-  <li><strong>Nachrückerliste</strong><span>freie Plätze gehen automatisch weiter</span></li>
+  <li><strong>Kontingente</strong><span>Frühbuchung, allgemein, Reserve per Einladungscode</span></li>
+  <li><strong>Warteliste</strong><span>freie Plätze gehen automatisch weiter</span></li>
   <li><strong>Mails mit Kalender</strong><span>Bestätigung, Erinnerung, Änderungen</span></li>
   <li><strong>Zusage</strong><span>„Kommen Sie?“ vor dem Termin, sonst rückt jemand nach</span></li>
   <li><strong>Einbetten</strong><span>Formular direkt auf der Website der Einrichtung</span></li>
@@ -72,7 +72,7 @@ sind — ganz ohne Konto.
 
     Kontingente mit eigenen Zeitfenstern, automatische Annahme, Annahme nach
     Prüfung oder „Automatisch bis N, danach Prüfung“. Ist ein Kontingent voll,
-    geht es auf die Nachrückerliste — oder die Anmeldung schließt. Ein Klick
+    geht es auf die Warteliste — oder die Anmeldung schließt. Ein Klick
     auf „Anmeldung stoppen (Not-Aus)“ hält alles an.
 
 -   :material-email-check-outline: __Klare Mails__
@@ -83,7 +83,7 @@ sind — ganz ohne Konto.
 
 -   :material-account-group-outline: __Gemeinsam im Team__
 
-    Alle im Team sehen dieselbe Teilnehmerliste mit Status, Antworten und
+    Alle im Team sehen dieselbe Liste der Teilnehmenden mit Status, Antworten und
     Verlauf, schreiben interne Notizen und laden die Liste als CSV oder Excel
     herunter.
 
@@ -109,7 +109,7 @@ sind — ganz ohne Konto.
 -   :material-code-tags: __Einbetten__
 
     Den fertigen Code kopieren und als HTML-Element in die Website einfügen —
-    eine Veranstaltung oder alle eines Veranstalters.
+    eine Veranstaltung oder alle einer Einrichtung.
 
 </div>
 
@@ -152,7 +152,7 @@ sind — ganz ohne Konto.
 
 -   :material-shield-account-outline: __Je Veranstaltung__
 
-    Teilnehmerdaten gehören zur jeweiligen Veranstaltung und werden nicht
+    Daten der Teilnehmenden gehören zur jeweiligen Veranstaltung und werden nicht
     heimlich veranstaltungsübergreifend zusammengeführt.
 
 -   :material-delete-clock-outline: __Löschfrist__

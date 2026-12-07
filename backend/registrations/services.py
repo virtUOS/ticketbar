@@ -37,7 +37,12 @@ from registrations.engine.status import (
     REJECTED,
     WAITLISTED,
 )
-from registrations.models import Inquiry, Registration, TimelineEntry
+from registrations.models import (
+    Inquiry,
+    Registration,
+    TimelineEntry,
+    compose_name,
+)
 
 TEXT_MAX_LENGTH = 2000
 OTHER_MAX_LENGTH = 200
@@ -186,7 +191,9 @@ def _lookup_code(event, code, email, now):
 def register(
     event,
     *,
-    name,
+    title="",
+    first_name,
+    last_name,
     email,
     companions=0,
     companion_names="",
@@ -199,6 +206,9 @@ def register(
     now = now or timezone.now()
     if language not in Registration.Language.values:
         raise ValueError(f"unsupported language: {language!r}")
+    title, first_name, last_name = (
+        " ".join(part.split()) for part in (title, first_name, last_name)
+    )
     email = normalize_email(email)
     if companions < 0:
         raise RegistrationError("too_many_companions")
@@ -232,7 +242,10 @@ def register(
                     event=event,
                     quota_id=decision.quota_id,
                     invite_code=invite,
-                    name=name.strip(),
+                    title=title,
+                    first_name=first_name,
+                    last_name=last_name,
+                    name=compose_name(title, first_name, last_name),
                     email=email,
                     companions=companions,
                     companion_names=companion_names,

@@ -95,7 +95,9 @@ export function RegistrationForm({
   }
 
   const labelFor = (key: string): string => {
-    if (key === "name") return t("Name");
+    if (key === "title") return t("Title");
+    if (key === "firstName") return t("First name");
+    if (key === "lastName") return t("Last name");
     if (key === "email") return t("E-mail");
     if (key === "companions") return t("Companions");
     const q = event.questions.find((x) => `q${x.id}` === key);
@@ -132,22 +134,71 @@ export function RegistrationForm({
       <p className="text-sm text-slate-600 dark:text-slate-300">{t("Fields marked with * are required.")}</p>
 
       <div className="mt-3">
-        <label htmlFor="f-name" className="font-medium">
-          {t("Name")}
-          <RequiredMark />
+        <label htmlFor="f-title" className="font-medium">
+          {t("Title")}
         </label>
         <input
-          id="f-name"
+          id="f-title"
           type="text"
-          autoComplete="name"
-          value={values.name}
-          onChange={(e) => set("name", e.target.value)}
-          aria-required="true"
-          aria-invalid={errors.name ? true : undefined}
-          aria-describedby={errors.name ? "f-name-err" : undefined}
-          className={INPUT}
+          autoComplete="honorific-prefix"
+          list="f-title-options"
+          maxLength={50}
+          value={values.title}
+          onChange={(e) => set("title", e.target.value)}
+          aria-invalid={errors.title ? true : undefined}
+          aria-describedby={errors.title ? "f-title-hint f-title-err" : "f-title-hint"}
+          className={`${INPUT} sm:w-40`}
         />
-        <FieldError id="f-name-err" message={errors.name} />
+        <datalist id="f-title-options">
+          <option value="Dr." />
+          <option value="Prof." />
+          <option value="Prof. Dr." />
+        </datalist>
+        <p id="f-title-hint" className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          {t("Optional, e.g. “Dr.”")}
+        </p>
+        <FieldError id="f-title-err" message={errors.title} />
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="f-firstName" className="font-medium">
+            {t("First name")}
+            <RequiredMark />
+          </label>
+          <input
+            id="f-firstName"
+            type="text"
+            autoComplete="given-name"
+            maxLength={70}
+            value={values.firstName}
+            onChange={(e) => set("firstName", e.target.value)}
+            aria-required="true"
+            aria-invalid={errors.firstName ? true : undefined}
+            aria-describedby={errors.firstName ? "f-firstName-err" : undefined}
+            className={INPUT}
+          />
+          <FieldError id="f-firstName-err" message={errors.firstName} />
+        </div>
+        <div>
+          <label htmlFor="f-lastName" className="font-medium">
+            {t("Last name")}
+            <RequiredMark />
+          </label>
+          <input
+            id="f-lastName"
+            type="text"
+            autoComplete="family-name"
+            maxLength={70}
+            value={values.lastName}
+            onChange={(e) => set("lastName", e.target.value)}
+            aria-required="true"
+            aria-invalid={errors.lastName ? true : undefined}
+            aria-describedby={errors.lastName ? "f-lastName-err" : undefined}
+            className={INPUT}
+          />
+          <FieldError id="f-lastName-err" message={errors.lastName} />
+        </div>
       </div>
 
       <div className="mt-4">

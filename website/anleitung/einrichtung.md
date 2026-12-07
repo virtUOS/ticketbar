@@ -1,13 +1,13 @@
 ---
 title: Einrichtung verwalten
-description: Orte, Gruppenfreigaben und Mitglieder einer Einrichtung (eines Veranstalters) pflegen.
+description: Orte, Gruppenfreigaben und Mitglieder einer Einrichtung pflegen.
 ---
 
 # Einrichtung verwalten
 
-Jede Veranstaltung gehört zu einem Veranstalter, also einer Einrichtung wie
-einem Institut oder einem Projekt. Admins der Einrichtung finden im Menü
-**Einrichtung**, alle anderen Mitglieder **Meine Einrichtungen**. Gehören Sie
+Jede Veranstaltung gehört zu einer Einrichtung, etwa einem Institut oder einem
+Projekt. Admins der Einrichtung finden im Menü **Verwaltung**, alle anderen
+Mitglieder **Meine Einrichtungen**. Gehören Sie
 zu mehreren Einrichtungen, wählen Sie zuerst eine aus; oben rechts wechseln Sie
 jederzeit.
 

@@ -17,7 +17,7 @@ from registrations.engine.allocation import is_open
 from registrations.engine.status import ACTIVE, CONFIRMED, WAITLISTED
 from registrations.inquiries import asked_question_ids
 from registrations.messages import visible_messages
-from registrations.models import Registration
+from registrations.models import Registration, split_name
 from registrations.queries import waitlist_position
 from registrations.services import quota_states
 
@@ -27,7 +27,12 @@ LANGUAGES = tuple(Registration.Language.values)
 class RegistrationInputSerializer(serializers.Serializer):
     """Type and length checks before ``services.register`` validates content."""
 
-    name = serializers.CharField(max_length=200)  # trims whitespace, no blank
+    # CharField trims whitespace; blank is rejected unless allowed.
+    title = serializers.CharField(max_length=50, allow_blank=True, default="")
+    first_name = serializers.CharField(max_length=70, required=False)
+    last_name = serializers.CharField(max_length=70, required=False)
+    # Legacy body of pages opened before the name fields existed.
+    name = serializers.CharField(max_length=200, required=False)
     email = serializers.EmailField(max_length=254)
     companions = serializers.IntegerField(min_value=0, max_value=1000, default=0)
     companion_names = serializers.CharField(
@@ -41,12 +46,37 @@ class RegistrationInputSerializer(serializers.Serializer):
     # Honeypot: real users never see or fill it.
     website = serializers.CharField(allow_blank=True, required=False, default="")
 
+    def validate(self, attrs):
+        legacy = attrs.pop("name", None)
+        if legacy is not None and "first_name" not in attrs and "last_name" not in attrs:
+            attrs["first_name"], attrs["last_name"] = split_name(legacy)
+            if len(attrs["first_name"]) > 70 or len(attrs["last_name"]) > 70:
+                raise serializers.ValidationError(
+                    {"name": [serializers.ErrorDetail("too long", code="max_length")]}
+                )
+        missing = {
+            field: [serializers.ErrorDetail("required", code="required")]
+            for field in ("first_name", "last_name")
+            if field not in attrs
+        }
+        if missing:
+            raise serializers.ValidationError(missing)
+        return attrs
+
 
 class AnswerInputSerializer(serializers.Serializer):
     """Body of the answer endpoint; the value's content is checked by the service."""
 
     question_id = serializers.IntegerField(min_value=1, max_value=2**31 - 1)
     value = serializers.JSONField(allow_null=True)
+
+
+def error_codes(errors):
+    """DRF ``serializer.errors`` as ``{field: [code, ...]}``; blank counts as required."""
+    return {
+        field: ["required" if e.code in ("blank", "null") else e.code for e in details]
+        for field, details in errors.items()
+    }
 
 
 def quota_state(state, now):

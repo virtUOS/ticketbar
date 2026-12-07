@@ -21,6 +21,7 @@ from registrations.engine.status import (
 )
 from registrations.models import Registration, TimelineEntry
 from registrations.services import RegistrationError
+from registrations.services import register as services_register
 
 _emails = count()
 
@@ -58,6 +59,20 @@ class ProgramSubmitTests(TestCase):
         }
         base.update(kw)
         return base
+
+    def test_contributor_with_maximum_length_name(self):
+        reg = services_register(
+            self.event, title="t" * 50, first_name="f" * 70, last_name="l" * 70,
+            email="max@x.de", answers={}, language="de",
+        )
+        self.assertLessEqual(len(reg.name), 200)
+        Registration.objects.filter(pk=reg.pk).update(
+            status=CONFIRMED, email_verified_at=now()
+        )
+        reg.refresh_from_db()
+        item = services.submit(reg, self.data())
+        own = item.contributors.get(registration=reg)
+        self.assertEqual(own.name, reg.name)
 
     def assertCode(self, ctx, code):
         self.assertEqual(ctx.exception.code, code)

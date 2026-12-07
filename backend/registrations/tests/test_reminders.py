@@ -27,7 +27,7 @@ def make(**kw):
 
 def reg(ev, email="a@x.de", at=None, **kw):
     r = register(
-        ev, email=email, name="A", answers={}, language="de", now=at or before(20)
+        ev, email=email, first_name="A", last_name="Test", answers={}, language="de", now=at or before(20)
     )
     if kw:
         Registration.objects.filter(pk=r.pk).update(**kw)

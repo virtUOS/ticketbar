@@ -10,17 +10,17 @@ Diese Erklärung beschreibt, wie ticketBAR personenbezogene Daten verarbeitet, w
 
 Datenschutzbeauftragte: [[DSB-KONTAKT]]
 
-Für die einzelne Veranstaltung ist der jeweilige Veranstalter zuständig, der auf der Veranstaltungsseite genannt wird: [[ROLLENVERTEILUNG VERANSTALTER / BETREIBER]]
+Für die einzelne Veranstaltung ist die jeweilige Einrichtung zuständig, die auf der Veranstaltungsseite genannt wird: [[ROLLENVERTEILUNG EINRICHTUNG / BETRIEB]]
 
 ## Welche Daten wir verarbeiten
 
-- Name und E-Mail-Adresse
-- Antworten auf die Fragen des Veranstalters
+- Name (Titel, Vor- und Nachname) und E-Mail-Adresse
+- Antworten auf die Fragen der Einrichtung
 - Angaben zu Begleitpersonen
 - Der Verlauf Ihrer Anmeldung (angemeldet, bestätigt, Warteliste, abgesagt, eingecheckt) mit Zeitpunkten
 - Die zu Ihrer Anmeldung versendeten E-Mails (Zeitpunkt und Art)
 
-Für die Anmeldung ist kein Benutzerkonto nötig. Wir setzen keine Cookies zur Wiedererkennung ein.
+Für die Anmeldung ist kein Konto nötig. Wir setzen keine Cookies zur Wiedererkennung ein.
 
 ## Zweck und Rechtsgrundlage
 
@@ -34,7 +34,7 @@ Ihre Daten sind nur für das Team der jeweiligen Veranstaltung und die Administr
 
 ## Eingereichte Beiträge
 
-Wenn Sie einen Beitrag einreichen, speichern wir Titel, Kurzfassung, Dauer, Track sowie Namen und Einrichtungen der Beitragenden, außerdem die Verknüpfung zu Ihrer Anmeldung und eine interne Notiz des Teams, falls es eine anlegt. Rechtsgrundlage ist Ihre Einwilligung, die Sie mit dem Häkchen im Formular für die Veröffentlichung im Programm erteilen; dabei bestätigen Sie, dass Ihnen die Einwilligung der weiteren Beitragenden vorliegt. Beiträge sieht das Team der Veranstaltung; angenommene Beiträge erscheinen im öffentlichen Programm, sobald das Team ein Programm veröffentlicht. Werden die Teilnehmerdaten der Veranstaltung gelöscht, löschen wir nicht angenommene Beiträge, die interne Notiz und die Verknüpfungen zu Anmeldungen. Angenommene Beiträge bleiben mit Namen und Einrichtungen gespeichert und erscheinen im öffentlichen Programm, sobald das Team es veröffentlicht.
+Wenn Sie einen Beitrag einreichen, speichern wir Titel, Kurzfassung, Dauer, Track sowie Namen und Einrichtungen der Beitragenden, außerdem die Verknüpfung zu Ihrer Anmeldung und eine interne Notiz des Teams, falls es eine anlegt. Rechtsgrundlage ist Ihre Einwilligung, die Sie mit dem Häkchen im Formular für die Veröffentlichung im Programm erteilen; dabei bestätigen Sie, dass Ihnen die Einwilligung der weiteren Beitragenden vorliegt. Beiträge sieht das Team der Veranstaltung; angenommene Beiträge erscheinen im öffentlichen Programm, sobald das Team ein Programm veröffentlicht. Werden die Daten der Teilnehmenden einer Veranstaltung gelöscht, löschen wir nicht angenommene Beiträge, die interne Notiz und die Verknüpfungen zu Anmeldungen. Angenommene Beiträge bleiben mit Namen und Einrichtungen gespeichert und erscheinen im öffentlichen Programm, sobald das Team es veröffentlicht.
 
 ## Trennung nach Veranstaltung
 
@@ -44,7 +44,7 @@ Nur wenn Sie bei einer Anmeldung ausdrücklich einwilligen, dürfen Ihre Daten v
 
 ## Speicherdauer
 
-Personenbezogene Daten werden gelöscht, sobald die Frist des Veranstalters abgelaufen ist. Standard ist 180 Tage nach dem Ende der Veranstaltung; der Veranstalter kann eine andere Frist festlegen: [[LÖSCHFRIST]]
+Personenbezogene Daten werden gelöscht, sobald die Frist der Einrichtung abgelaufen ist. Standard ist 180 Tage nach dem Ende der Veranstaltung; die Einrichtung kann eine andere Frist festlegen: [[LÖSCHFRIST]]
 
 Danach bleiben nur anonyme Zahlen (zum Beispiel die Anzahl der Anmeldungen) erhalten.
 
@@ -56,7 +56,7 @@ Danach bleiben nur anonyme Zahlen (zum Beispiel die Anzahl der Anmeldungen) erha
 
 ## Ihre Rechte
 
-Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Erteilte Einwilligungen können Sie jederzeit widerrufen. Wenden Sie sich dazu an den Veranstalter oder an [[KONTAKT FÜR BETROFFENENRECHTE]].
+Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Erteilte Einwilligungen können Sie jederzeit widerrufen. Wenden Sie sich dazu an die Einrichtung oder an [[KONTAKT FÜR BETROFFENENRECHTE]].
 
 Sie haben außerdem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren: [[AUFSICHTSBEHÖRDE]]
 

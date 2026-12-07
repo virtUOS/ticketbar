@@ -20,7 +20,7 @@ Die Seiten sind [[TEILWEISE / VOLLSTÄNDIG]] mit [[ANFORDERUNGSGRUNDLAGE, z. B. 
 
 [[BEKANNTE EINSCHRÄNKUNGEN]]
 
-Inhalte, die Veranstalter selbst eingeben (Beschreibungen, Fragen, Orte), liegen in deren Verantwortung.
+Inhalte, die Einrichtungen selbst eingeben (Beschreibungen, Fragen, Orte), liegen in deren Verantwortung.
 
 ## Barriere melden
 

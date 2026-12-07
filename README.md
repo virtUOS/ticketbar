@@ -6,20 +6,20 @@ Werkzeug des virtUOS aus der Familie der „-bar“-Tools.
 ## Worum es geht
 
 Wer an der Universität Workshops, Vorträge oder Veranstaltungsreihen anbietet,
-braucht eine Anmeldung mit begrenzten Plätzen, Nachrückerliste und
+braucht eine Anmeldung mit begrenzten Plätzen, Warteliste und
 verlässlichen Mails. ticketBAR übernimmt das:
 
 - **Öffentliche Anmeldeseite** je Veranstaltung (ohne Konto), auch eingebettet
   in die Website der Einrichtung (`/embed`).
-- **Plätze und Kontingente** mit Nachrückerliste; Überbuchung ist
+- **Plätze und Kontingente** mit Warteliste; Überbuchung ist
   ausgeschlossen, frei werdende Plätze rücken automatisch nach.
 - **Mails mit Kalendereintrag:** Bestätigung, Erinnerung, Zusage zur
   Teilnahme („Ich komme“ / „Ich kann nicht“), Mitteilungen und Nachfragen des
   Teams; Teilnehmende verwalten ihre Anmeldung über „Meine Anmeldung“.
-- **Verwaltung für Veranstalter:** Einrichtungen mit Mitgliedern und Stufen,
+- **Verwaltung für Einrichtungen:** Mitglieder und Stufen,
   Orte, Gruppenfreigaben, Teams je Veranstaltung, Fragen, Einladungscodes,
   Export der Teilnehmenden.
-- **Datenschutz:** Teilnehmerdaten gehören zur jeweiligen Veranstaltung und
+- **Datenschutz:** Daten der Teilnehmenden gehören zur jeweiligen Veranstaltung und
   werden nach Fristen gelöscht.
 
 Zuerst im Einsatz für das House of Innovation, später für weitere
@@ -70,8 +70,8 @@ Darstellung im echten Mailprogramm zu prüfen.
 ## Rollen
 
 - **Systemadmin:** Mitglied der IdP-Gruppe (Entwicklung: `ticketbar-admins`); legt
-  Veranstalter an und bestimmt deren Admins.
-- **Mitglied einer Einrichtung** (Veranstalter) mit drei Stufen:
+  Einrichtungen an und bestimmt deren Admins.
+- **Mitglied einer Einrichtung** mit drei Stufen:
   - **Admin:** pflegt Orte, Gruppenfreigaben und Mitglieder (auch Stufen ändern) und
     sieht alle Veranstaltungen der Einrichtung.
   - **Redaktion:** darf Mitglieder hinzufügen oder einladen, aber nur als Mitglied.
@@ -81,16 +81,16 @@ Darstellung im echten Mailprogramm zu prüfen.
   - Der letzte Admin kann nicht austreten oder herabgestuft werden (nur aktive Konten
     zählen); ein Systemadmin darf diesen Schutz übergehen.
 - **Gruppenfreigabe:** Mitglieder einer IdP-Gruppe (oder `*` für alle Uni-Angehörigen)
-  dürfen für den Veranstalter Veranstaltungen anlegen.
+  dürfen für die Einrichtung Veranstaltungen anlegen.
 - **Team:** Wer eine Veranstaltung angelegt hat oder per Einladungslink beigetreten ist,
   verwaltet diese Veranstaltung (Teilnehmende, Kontingente, Export).
 
 ## Erste Veranstaltung
 
-1. Als Systemadmin unter „Veranstalter“ einen Veranstalter anlegen und einen
+1. Als Systemadmin unter „Admin“ eine Einrichtung anlegen und einen
    Admin eintragen.
-2. Der Admin legt unter „Einrichtung“ einen Ort und die Gruppenfreigaben fest.
-3. Ein freigegebener Benutzer wählt „Veranstaltungen“ → „Neu“, füllt Titel, Tage, Ort und
+2. Der Admin legt unter „Verwaltung“ einen Ort und die Gruppenfreigaben fest.
+3. Eine freigegebene Person wählt „Veranstaltungen“ → „Neue Veranstaltung“, füllt Titel, Tage, Ort und
    Kontingente aus und veröffentlicht die Veranstaltung.
 4. Weitere Teammitglieder lädt man unter „Team“ per Link ein; der Link führt auf
    `/einladung/<token>`.
@@ -171,7 +171,7 @@ nicht per Einladung ernannt werden, sondern nur durch Stufenänderung. Die letzt
 Admin-Person ist geschützt (kein Entfernen, kein Austreten). Angenommen wird über
 `/einladung/<token>` (nur per POST), ohne Herabstufung bestehender Stufen.
 Angenommene und abgelaufene Einladungen samt ihren Mails löscht der Schritt
-`organizer_invitations` von `manage.py tick` nach 30 Tagen. Frühere Veranstalter-Admins
+`organizer_invitations` von `manage.py tick` nach 30 Tagen. Frühere Admins der Einrichtung
 wurden per Migration zu Admin-Mitgliedern; Gruppenfreigaben bleiben unverändert.
 
 ## Datenschutz / Löschfristen
@@ -179,10 +179,10 @@ wurden per Migration zu Admin-Mitgliedern; Gruppenfreigaben bleiben unverändert
 Personendaten einer Veranstaltung (Anmeldungen samt Verlauf und Mails,
 Team-Einladungen, E-Mail-Adressen an Einladungscodes) werden
 `retention_days` Tage nach Veranstaltungsende gelöscht. Die Frist
-(Standard 180, erlaubt 30 bis 3650) pflegen die Admins am
-Veranstalter. Vor dem Löschen schreibt `registrations/retention.py` einen
+(Standard 180, erlaubt 30 bis 3650) pflegen die Admins an der
+Einrichtung. Vor dem Löschen schreibt `registrations/retention.py` einen
 anonymen Zahlen-Snapshot (`EventStats`); den Lauf übernimmt der Schritt
-`retention` von `manage.py tick`. Die Teilnehmerliste zeigt danach einen
+`retention` von `manage.py tick`. Die Liste der Teilnehmenden zeigt danach einen
 Hinweis mit dem Löschdatum.
 
 ## Betrieb

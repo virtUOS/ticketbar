@@ -19,7 +19,7 @@ const entry = (kind: string, data: Record<string, unknown> = {}): TimelineEntry 
 describe("describeTimeline", () => {
   it("registered names the initial status", () => {
     expect(describeTimeline(entry("registered", { status: "waitlisted" }), tDe))
-      .toEqual({ title: "Angemeldet", details: ["Status: Nachrückerliste"], note: null });
+      .toEqual({ title: "Angemeldet", details: ["Status: Warteliste"], note: null });
     expect(describeTimeline(entry("registered", { status: "confirmed" }), tEn).details)
       .toEqual(["Status: Confirmed"]);
   });
@@ -39,7 +39,7 @@ describe("describeTimeline", () => {
     const d = describeTimeline(entry("status_changed", {
       from: "waitlisted", to: "confirmed", manual: true, quota_id: 4, code_returned: true,
     }), tDe);
-    expect(d.title).toBe("Status geändert: Nachrückerliste → Bestätigt");
+    expect(d.title).toBe("Status geändert: Warteliste → Bestätigt");
     expect(d.details).toEqual(["manuell", "in ein anderes Kontingent verschoben", "Einladungscode zurückgegeben"]);
   });
 
@@ -56,7 +56,7 @@ describe("describeTimeline", () => {
   it("expired", () => {
     const d = describeTimeline(entry("expired", { from: "waitlisted", code_returned: true }), tDe);
     expect(d.title).toBe("Verfallen: E-Mail-Adresse nicht rechtzeitig bestätigt");
-    expect(d.details).toEqual(["vorher: Nachrückerliste", "Einladungscode zurückgegeben"]);
+    expect(d.details).toEqual(["vorher: Warteliste", "Einladungscode zurückgegeben"]);
   });
 
   it("note carries the text separately", () => {
