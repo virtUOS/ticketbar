@@ -7,8 +7,8 @@ import { canRemove, effectiveRole, invitationTarget, orgLanding, roleOptions } f
 
 describe("roleOptions", () => {
   it.each<[MemberRole, "add" | "invite", MemberRole[]]>([
-    ["admin", "add", ["member", "editor", "admin"]],
-    ["admin", "invite", ["member", "editor"]],
+    ["admin", "add", ["member", "admin"]],
+    ["admin", "invite", ["member"]],
     ["editor", "add", ["member"]],
     ["editor", "invite", ["member"]],
     ["member", "add", ["member"]],

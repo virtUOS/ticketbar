@@ -91,11 +91,11 @@ def get_organizer_for_admin(user, slug):
 
 def get_organizer_for_member(user, slug):
     """``(organizer, role)`` for a member of any level; 404 if the organizer is
-    invisible, 403 if visible without a membership (e.g. only a group grant)."""
+    invisible or the user has no membership (e.g. only a login rule)."""
     organizer = get_visible_organizer(user, slug)
     role = membership_role(user, organizer)
     if role is None:
-        raise PermissionDenied
+        raise NotFound
     return organizer, role
 
 

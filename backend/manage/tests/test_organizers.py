@@ -3,7 +3,7 @@
 
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, Membership, Organizer, OrganizerFolder
+from organizers.models import LoginRule, Membership, Organizer, OrganizerFolder
 from venues.models import Venue
 
 
@@ -16,9 +16,11 @@ class OrganizerSetup(ManageTestCase):
         Membership.objects.create(organizer=self.hoi, user=self.hoi_admin, role="admin")
         self.km_admin = self.make_user()
         Membership.objects.create(organizer=self.km, user=self.km_admin, role="admin")
-        # May create events for HOI via group grant, but is no admin.
+        # May create events for HOI via login rule, but is no member.
         self.creator = self.make_user(claims={"groups": ["/hoi/orga"]})
-        GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["hoi/orga"])
+        self.hoi_member = self.make_user()
+        Membership.objects.create(organizer=self.hoi, user=self.hoi_member, role="member")
         self.nobody = self.make_user()
 
 
@@ -160,67 +162,119 @@ class OrganizerDetailTests(OrganizerSetup):
         self.assertEqual(resp.json(), {"code": "organizer_in_use"})
 
 
-class GrantsTests(OrganizerSetup):
-    url = "/api/manage/organizers/hoi/grants/"
+class RulesTests(OrganizerSetup):
+    url = "/api/manage/organizers/hoi/rules/"
 
-    def test_list_only_for_admins(self):
-        resp = self.as_user(self.hoi_admin).get(self.url)
-        self.assertEqual(resp.status_code, 200)
-        grant = GroupGrant.objects.get()
-        self.assertEqual(resp.json(), [{"id": grant.pk, "group": "hoi/orga"}])
-        self.assertEqual(self.as_user(self.creator).get(self.url).status_code, 403)
+    def post(self, user, data, url=None):
+        return self.as_user(user).post(url or self.url, data, format="json")
+
+    def test_list_for_members_and_admins(self):
+        rule = LoginRule.objects.get()
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
+        for user in (self.hoi_admin, self.hoi_member, self.sysadmin):
+            resp = self.as_user(user).get(self.url)
+            self.assertEqual(resp.status_code, 200)
+            body = resp.json()
+            self.assertEqual(body["groups_claim"], "groups")
+            self.assertEqual(
+                [r["all_accounts"] for r in body["rules"]], [True, False]
+            )
+            self.assertEqual(
+                body["rules"][1],
+                {"id": rule.pk, "all_accounts": False, "claim_key": "groups", "claim_values": ["hoi/orga"]},
+            )
         self.assertEqual(self.as_user(self.km_admin).get(self.url).status_code, 404)
 
-    def test_grant_wildcard_and_normalization(self):
-        client = self.as_user(self.hoi_admin)
-        resp = client.post(self.url, {"group": " /hoi/presse/ "}, format="json")
-        self.assertEqual(resp.status_code, 201)
-        self.assertEqual(resp.json()["group"], "hoi/presse")
-
-        resp = client.post(self.url, {"group": "*"}, format="json")
-        self.assertEqual(resp.status_code, 201)
-        self.assertEqual(resp.json()["group"], "*")
-
-        # Duplicate after normalisation: 400, never an IntegrityError.
-        resp = client.post(self.url, {"group": "/hoi/orga"}, format="json")
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"group": ["duplicate"]}})
-
-        for empty in ("", "/", " // "):
-            resp = client.post(self.url, {"group": empty}, format="json")
-            self.assertEqual(resp.status_code, 400)
-            self.assertEqual(resp.json()["fields"], {"group": ["blank"]})
-
+    def test_rule_only_user_cannot_list_rules(self):
+        self.assertEqual(self.as_user(self.creator).get(self.url).status_code, 404)
         self.assertEqual(
-            sorted(self.hoi.group_grants.values_list("group", flat=True)),
-            ["*", "hoi/orga", "hoi/presse"],
+            self.as_user(self.creator).get("/api/manage/organizers/hoi/members/").status_code, 404
         )
-        # Wildcard makes every OIDC account a creator.
+
+    def test_create_claim_rule_normalized(self):
+        resp = self.post(
+            self.hoi_admin,
+            {"claim_key": " groups ", "claim_values": [" /virtUOS/ ", "virtUOS", "zfw"]},
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.json()["claim_key"], "groups")
+        self.assertEqual(resp.json()["claim_values"], ["virtUOS", "zfw"])
+        self.assertEqual(
+            LoginRule.objects.get(pk=resp.json()["id"]).claim_values, ["virtUOS", "zfw"]
+        )
+
+    def test_all_accounts_ignores_claim_fields_and_is_unique(self):
+        resp = self.post(
+            self.hoi_admin, {"all_accounts": True, "claim_key": "x", "claim_values": ["y"]}
+        )
+        self.assertEqual(resp.status_code, 201)
+        rule = LoginRule.objects.get(pk=resp.json()["id"])
+        self.assertEqual((rule.claim_key, rule.claim_values), ("", []))
+        # Every OIDC account may now create events.
         resp = self.as_user(self.nobody).get("/api/manage/organizers/")
         self.assertEqual([o["slug"] for o in resp.json()], ["hoi"])
+        resp = self.post(self.hoi_admin, {"all_accounts": True})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {"code": "invalid", "fields": {"all_accounts": ["duplicate"]}})
 
-    def test_same_group_for_other_organizer_is_fine(self):
-        resp = self.as_user(self.km_admin).post(
-            "/api/manage/organizers/km/grants/", {"group": "hoi/orga"}, format="json"
+    def test_duplicate_value_set_in_other_order(self):
+        data = {"claim_key": "affiliation", "claim_values": ["a", "b"]}
+        self.assertEqual(self.post(self.hoi_admin, data).status_code, 201)
+        resp = self.post(self.hoi_admin, {"claim_key": "affiliation", "claim_values": ["b", "a"]})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"]["claim_values"], ["duplicate"])
+        # Other claim key or other organizer is fine.
+        self.assertEqual(
+            self.post(self.hoi_admin, {"claim_key": "other", "claim_values": ["a", "b"]}).status_code,
+            201,
         )
-        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(
+            self.post(self.km_admin, data, "/api/manage/organizers/km/rules/").status_code, 201
+        )
 
-    def test_delete_grant(self):
-        grant = GroupGrant.objects.get()
-        other = GroupGrant.objects.create(organizer=self.km, group="x")
+    def test_validation_codes(self):
+        cases = [
+            ({"claim_key": "groups", "claim_values": []}, {"claim_values": ["required"]}),
+            ({"claim_key": "groups", "claim_values": ["  "]}, {"claim_values": ["required"]}),
+            ({"claim_key": "groups"}, {"claim_values": ["required"]}),
+            ({"claim_key": " ", "claim_values": ["x"]}, {"claim_key": ["required"]}),
+            ({"claim_key": "groups", "claim_values": "x"}, {"claim_values": ["invalid"]}),
+            ({"claim_key": "groups", "claim_values": ["x", 5]}, {"claim_values": ["invalid"]}),
+            ({"claim_key": "groups", "claim_values": [str(i) for i in range(51)]},
+             {"claim_values": ["max_length"]}),
+            ({"claim_key": "groups", "claim_values": ["x" * 256]}, {"claim_values": ["max_length"]}),
+            ({"claim_key": "k" * 256, "claim_values": ["x"]}, {"claim_key": ["max_length"]}),
+        ]
+        for data, fields in cases:
+            with self.subTest(data=str(data)[:60]):
+                resp = self.post(self.hoi_admin, data)
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(resp.json(), {"code": "invalid", "fields": fields})
+        self.assertEqual(LoginRule.objects.count(), 1)
+
+    def test_delete_rule(self):
+        rule = LoginRule.objects.get()
+        other = LoginRule.objects.create(organizer=self.km, all_accounts=True)
         client = self.as_user(self.hoi_admin)
-        # A grant of another organizer is not reachable through this one.
+        # A rule of another organizer is not reachable through this one.
         self.assertEqual(client.delete(f"{self.url}{other.pk}/").status_code, 404)
-        self.assertEqual(client.delete(f"{self.url}{grant.pk}/").status_code, 204)
-        self.assertFalse(GroupGrant.objects.filter(pk=grant.pk).exists())
+        self.assertEqual(client.delete(f"{self.url}99999/").status_code, 404)
+        self.assertEqual(client.delete(f"{self.url}{rule.pk}/").status_code, 204)
+        self.assertFalse(LoginRule.objects.filter(pk=rule.pk).exists())
 
-    def test_grant_rights(self):
-        grant = GroupGrant.objects.get()
-        data = {"group": "neu"}
-        self.assertEqual(self.as_user(self.creator).post(self.url, data, format="json").status_code, 403)
-        self.assertEqual(self.as_user(self.creator).delete(f"{self.url}{grant.pk}/").status_code, 403)
-        self.assertEqual(self.as_user(self.km_admin).post(self.url, data, format="json").status_code, 404)
-        self.assertEqual(self.as_user(None).post(self.url, data, format="json").status_code, 403)
+    def test_write_rights(self):
+        rule = LoginRule.objects.get()
+        data = {"claim_key": "k", "claim_values": ["v"]}
+        # Members read but do not write.
+        self.assertEqual(self.post(self.hoi_member, data).status_code, 403)
+        self.assertEqual(
+            self.as_user(self.hoi_member).delete(f"{self.url}{rule.pk}/").status_code, 403
+        )
+        # Rule-only users see the organizer but are no admins; other admins see nothing.
+        self.assertEqual(self.post(self.creator, data).status_code, 403)
+        self.assertEqual(self.as_user(self.creator).delete(f"{self.url}{rule.pk}/").status_code, 403)
+        self.assertEqual(self.post(self.km_admin, data).status_code, 404)
+        self.assertEqual(self.post(None, data).status_code, 403)
 
 
 class ErrorShapeTests(OrganizerSetup):

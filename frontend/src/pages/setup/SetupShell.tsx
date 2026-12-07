@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Frame of the setup pages of one organizer (`/einrichtung/:org/…`): sub-navigation
- *  (venues and groups for admins, members for everyone), page header and — for people
+ *  (venues for admins, members for everyone), page header and — for people
  *  with several organizers, and for system admins — an organizer picker that keeps the
  *  sub-page (on admin pages only among the organizers the user administers). */
 import type { ReactNode } from "react";
@@ -24,10 +24,9 @@ export function useSetupOrganizers(adminOnly = false) {
   return { organizers, error, loading };
 }
 
-// t("Venues") t("Groups") t("Members")
+// t("Venues") t("Members")
 const TABS = [
   { path: "orte", label: "Venues", adminOnly: true },
-  { path: "gruppen", label: "Groups", adminOnly: true },
   { path: "mitglieder", label: "Members", adminOnly: false },
 ] as const;
 

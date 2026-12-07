@@ -42,7 +42,11 @@ docker compose -f docker-compose.prod.yml up -d --build
   Domain, z. B. `anmeldung.example.org`, mit den Ports 80 und 443.
 - **Identity Provider** mit OIDC, z. B. Keycloak, für die Anmeldung der
   Veranstaltungsteams; eine Gruppe für die Systemadmins und gegebenenfalls
-  Gruppen-Claims für die Gruppenfreigaben. Teilnehmende brauchen kein Konto.
+  die Claims (Gruppen oder andere Merkmale wie `eduPersonAffiliation`), auf
+  die sich Login-Regeln stützen. Teilnehmende brauchen kein Konto.
+  Diese Claims müssen vom Login mitgeliefert werden (ID-Token oder Userinfo).
+  Ändern sich Gruppen oder Merkmale einer Person, wirkt das erst bei ihrem
+  nächsten Login.
 - **SMTP-Server** für die Mails an Teilnehmende und Teams.
 - Optional ein **Übersetzungsdienst** (LibreTranslate, selbst betrieben), damit
   ticketBAR englische Texte vorschlägt.

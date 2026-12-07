@@ -5,18 +5,19 @@
 import type { AcceptResult, MemberRole, OrganizerMember } from "../api/types";
 
 // t("Admin") t("Editor") t("Member")
-/** English i18n keys of the levels (German: Admin, Redaktion, Mitglied). */
+/** English i18n keys of the levels (German: Admin, Redaktion, Mitglied). "editor" is only
+ *  kept to display legacy data; it is no longer offered. */
 export const ROLE_LABELS: Readonly<Record<MemberRole, string>> = {
   admin: "Admin",
   editor: "Editor",
   member: "Member",
 };
 
-/** Levels the viewer may give: admins any level when adding someone (never
- *  "admin" by invitation), everyone else only "member". */
+/** Levels the viewer may give: admins "member" or "admin" when adding someone (only
+ *  "member" by invitation), everyone else only "member". */
 export function roleOptions(myRole: MemberRole, kind: "add" | "invite"): MemberRole[] {
   if (myRole !== "admin") return ["member"];
-  return kind === "add" ? ["member", "editor", "admin"] : ["member", "editor"];
+  return kind === "add" ? ["member", "admin"] : ["member"];
 }
 
 /** Admins remove anyone; everyone may leave. */

@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from accounts.testing import make_user
-from organizers.models import GroupGrant, Membership, Organizer
+from organizers.models import LoginRule, Membership, Organizer
 
 User = get_user_model()
 
@@ -42,7 +42,7 @@ class WhoamiTests(TestCase):
         km = Organizer.objects.create(
             name="KM", slug="km", contact_email="k@x.de", consent_label="KM"
         )
-        GroupGrant.objects.create(organizer=hoi, group="hoi/orga")
+        LoginRule.objects.create(organizer=hoi, claim_key="groups", claim_values=["hoi/orga"])
         user = make_user(claims={"groups": ["/hoi/orga"]})
         Membership.objects.create(organizer=km, user=user, role="admin")
         Membership.objects.create(organizer=hoi, user=user, role="member")

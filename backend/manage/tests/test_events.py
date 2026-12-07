@@ -10,7 +10,7 @@ from django.utils.timezone import localtime, now
 from events.models import Event, EventDay, InviteCode, Question, Quota, TeamMember
 from events.testing import make_event, make_organizer, make_quota
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, Membership
+from organizers.models import LoginRule, Membership
 from registrations.models import Registration, TimelineEntry
 from venues.models import Venue
 
@@ -48,7 +48,7 @@ class EventSetup(ManageTestCase):
         self.km_admin = self.make_user()
         Membership.objects.create(organizer=self.km, user=self.km_admin, role="admin")
         self.creator = self.make_user(claims={"groups": ["hoi/orga"]})
-        GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["hoi/orga"])
         self.member = self.make_user()
         self.nobody = self.make_user()
         self.aula = Venue.objects.create(

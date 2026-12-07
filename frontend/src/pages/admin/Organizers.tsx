@@ -35,7 +35,7 @@ export function Organizers() {
   async function remove(o: Organizer) {
     const ok = await confirm({
       title: t("Delete the organizer \"{{name}}\"?", { name: o.name }),
-      body: t("Its unused venues, its admins and its group permissions are deleted too. An organizer with events cannot be deleted."),
+      body: t("Its unused venues, its members and its login rules are deleted too. An organizer with events cannot be deleted."),
       confirmLabel: t("Delete"),
       destructive: true,
     });

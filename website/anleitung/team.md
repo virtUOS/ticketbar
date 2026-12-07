@@ -39,6 +39,6 @@ Ablaufdatum.
 !!! note "Team ist nicht Einrichtung"
     Das Team gilt nur für diese eine Veranstaltung. Wer dauerhaft
     Veranstaltungen für eine Einrichtung anlegen soll, wird Mitglied der
-    Einrichtung oder bekommt eine Gruppenfreigabe
+    Einrichtung oder erfüllt eine Login-Regel
     ([Einrichtung](einrichtung.md)). Beim Kopieren einer Veranstaltung wird
     das Team mitkopiert.

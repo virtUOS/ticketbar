@@ -11,7 +11,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import now
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound
 
 from accounts.testing import make_user
 from events.models import TeamMember
@@ -19,7 +19,7 @@ from events.testing import make_event, make_organizer
 from mailing.models import SentMail
 from manage.permissions import get_organizer_for_member
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, Membership, Organizer, OrganizerInvitation
+from organizers.models import LoginRule, Membership, Organizer, OrganizerInvitation
 
 ORG = "/api/manage/organizers/"
 
@@ -53,7 +53,7 @@ class MembersSetup(ManageTestCase):
         Membership.objects.create(organizer=self.km, user=self.km_admin, role="admin")
         # May create events via a group grant, but is no member.
         self.creator = self.make_user(username="grant", claims={"groups": ["hoi/orga"]})
-        GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["hoi/orga"])
         self.other = self.make_user(
             username="otto", first_name="Otto", last_name="Ost", email="otto@example.org"
         )
@@ -83,8 +83,7 @@ class MembersSetup(ManageTestCase):
 class VisibilityTests(MembersSetup):
     def test_list_requires_membership(self):
         resp = self.as_user(self.creator).get(self.url())
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(resp.json(), {"code": "forbidden"})
+        self.assertEqual(resp.status_code, 404)
         resp = self.as_user(self.km_admin).get(self.url())
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(self.as_user(None).get(self.url()).status_code, 403)
@@ -179,7 +178,7 @@ class GetOrganizerForMemberTests(TestCase):
     def setUp(self):
         self.hoi = make_organizer(slug="hoi")
         self.km = make_organizer(slug="km")
-        GroupGrant.objects.create(organizer=self.hoi, group="g")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["g"])
 
     def test_invisible_is_404(self):
         u = make_user()
@@ -191,8 +190,8 @@ class GetOrganizerForMemberTests(TestCase):
         with self.assertRaises(NotFound):
             get_organizer_for_member(u, "missing")
 
-    def test_visible_only_via_group_grant_is_403(self):
-        with self.assertRaises(PermissionDenied):
+    def test_visible_only_via_login_rule_is_404(self):
+        with self.assertRaises(NotFound):
             get_organizer_for_member(make_user(claims={"groups": ["g"]}), "hoi")
 
     def test_returns_organizer_and_role(self):
@@ -209,7 +208,7 @@ class GetOrganizerForMemberTests(TestCase):
 
 class AddTests(MembersSetup):
     def test_admin_adds_with_any_role(self):
-        for role in ("member", "editor", "admin"):
+        for role in ("member", "admin"):
             with self.subTest(role=role):
                 user = self.make_user()
                 resp = self.post({"user_id": user.pk, "role": role}, by=self.admin)
@@ -224,7 +223,7 @@ class AddTests(MembersSetup):
 
     def test_system_admin_with_member_membership_acts_as_admin(self):
         Membership.objects.create(organizer=self.hoi, user=self.sysadmin, role="member")
-        resp = self.post({"user_id": self.other.pk, "role": "editor"}, by=self.sysadmin)
+        resp = self.post({"user_id": self.other.pk, "role": "admin"}, by=self.sysadmin)
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.json()["email"], "otto@example.org")
 
@@ -242,12 +241,10 @@ class AddTests(MembersSetup):
     def test_member_cannot_escalate(self):
         for by in (self.member, self.editor):
             with self.subTest(by=by.username):
-                resp = self.post({"user_id": self.other.pk, "role": "editor"}, by=by)
-                self.assertEqual(resp.status_code, 403)
                 resp = self.post({"user_id": self.other.pk, "role": "admin"}, by=by)
                 self.assertEqual(resp.status_code, 403)
-                resp = self.post({"email": "x@example.org", "role": "editor"}, by=by)
-                self.assertEqual(resp.status_code, 403)
+                resp = self.post({"email": "x@example.org", "role": "admin"}, by=by)
+                self.assertEqual(resp.status_code, 400)
                 resp = self.as_user(by).patch(
                     self.member_url(by), {"role": "admin"}, format="json"
                 )
@@ -311,19 +308,19 @@ class AddTests(MembersSetup):
 
     def test_add_rights(self):
         data = {"user_id": self.other.pk}
-        self.assertEqual(self.post(data, by=self.creator).status_code, 403)
+        self.assertEqual(self.post(data, by=self.creator).status_code, 404)
         self.assertEqual(self.post(data, by=self.km_admin).status_code, 404)
         self.assertEqual(self.post(data, by=None).status_code, 403)
 
 
 class InviteTests(MembersSetup):
     def test_invite_sends_mail_with_key(self):
-        resp = self.post({"email": " Neu@Example.org ", "role": "editor"}, by=self.admin)
+        resp = self.post({"email": " Neu@Example.org ", "role": "member"}, by=self.admin)
         self.assertEqual(resp.status_code, 201)
         invitation = OrganizerInvitation.objects.get()
         self.assertEqual(
             (invitation.email, invitation.role, invitation.invited_by, invitation.organizer),
-            ("neu@example.org", "editor", self.admin, self.hoi),
+            ("neu@example.org", "member", self.admin, self.hoi),
         )
         self.assertEqual(
             invitation.expires_at - invitation.created_at, timedelta(days=14)
@@ -331,7 +328,7 @@ class InviteTests(MembersSetup):
         body = resp.json()
         self.assertEqual(body["id"], invitation.pk)
         self.assertEqual(body["email"], "neu@example.org")
-        self.assertEqual(body["role"], "editor")
+        self.assertEqual(body["role"], "member")
         self.assertEqual(body["invited_by"], "Hanna Admin")
         self.assertTrue(body["can_manage"])
         self.assertNotIn(invitation.token, resp.content.decode())
@@ -345,7 +342,7 @@ class InviteTests(MembersSetup):
         self.assertIn(f"https://tickets.example.org/einladung/{invitation.token}", sent.body_text)
         self.assertIn("Hanna Admin", sent.body_text)
         self.assertIn("HOI", sent.body_text)
-        self.assertIn("Redaktion", sent.body_text)
+        self.assertIn("Mitglied", sent.body_text)
         self.assertEqual(len(mail.outbox), 1)
 
     def test_invite_mail_in_english_and_default_reply_to(self):
@@ -429,18 +426,38 @@ class InviteTests(MembersSetup):
 
 
 class RoleAndRemoveTests(MembersSetup):
-    def test_admin_changes_role(self):
+    def test_editor_role_rejected(self):
+        invalid = {"code": "invalid", "fields": {"role": ["invalid"]}}
+        resp = self.post({"user_id": self.other.pk, "role": "editor"}, by=self.admin)
+        self.assertEqual((resp.status_code, resp.json()), (400, invalid))
+        resp = self.post({"email": "x@example.org", "role": "editor"}, by=self.admin)
+        self.assertEqual((resp.status_code, resp.json()), (400, invalid))
         resp = self.as_user(self.admin).patch(
             self.member_url(self.member), {"role": "editor"}, format="json"
         )
+        self.assertEqual((resp.status_code, resp.json()), (400, invalid))
+        self.assertEqual(Membership.objects.get(user=self.member).role, "member")
+        self.assertFalse(Membership.objects.filter(user=self.other).exists())
+        self.assertFalse(OrganizerInvitation.objects.exists())
+
+    def test_admin_invite_rejected(self):
+        resp = self.post({"email": "x@example.org", "role": "admin"}, by=self.admin)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"role": ["invalid"]})
+        self.assertFalse(OrganizerInvitation.objects.exists())
+
+    def test_admin_changes_role(self):
+        resp = self.as_user(self.admin).patch(
+            self.member_url(self.member), {"role": "admin"}, format="json"
+        )
         self.assertEqual(resp.status_code, 200)
         body = resp.json()
-        self.assertEqual((body["user_id"], body["role"]), (self.member.pk, "editor"))
+        self.assertEqual((body["user_id"], body["role"]), (self.member.pk, "admin"))
         self.assertEqual(body["email"], "mia@example.org")
-        self.assertEqual(Membership.objects.get(user=self.member).role, "editor")
-        resp = self.client.patch(self.member_url(self.member), {"role": "admin"}, format="json")
-        self.assertEqual(resp.status_code, 200)
         self.assertEqual(Membership.objects.get(user=self.member).role, "admin")
+        resp = self.client.patch(self.member_url(self.member), {"role": "member"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Membership.objects.get(user=self.member).role, "member")
         resp = self.client.patch(self.member_url(self.member), {"role": "chef"}, format="json")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json(), {"code": "invalid", "fields": {"role": ["invalid"]}})
@@ -461,7 +478,7 @@ class RoleAndRemoveTests(MembersSetup):
         resp = client.delete(self.member_url(self.admin))
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "last_admin"})
-        resp = client.patch(self.member_url(self.admin), {"role": "editor"}, format="json")
+        resp = client.patch(self.member_url(self.admin), {"role": "member"}, format="json")
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(Membership.objects.get(user=self.admin).role, "admin")
 
@@ -485,7 +502,7 @@ class RoleAndRemoveTests(MembersSetup):
         resp = client.delete(self.member_url(self.admin))
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "last_admin"})
-        resp = client.patch(self.member_url(self.admin), {"role": "editor"}, format="json")
+        resp = client.patch(self.member_url(self.admin), {"role": "member"}, format="json")
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "last_admin"})
         # Keeping the admin level is fine.
@@ -515,7 +532,7 @@ class RoleAndRemoveTests(MembersSetup):
         resp = self.as_user(self.member).delete(self.member_url(self.member))
         self.assertEqual(resp.status_code, 204)
         self.assertFalse(Membership.objects.filter(user=self.member).exists())
-        # No membership and no group grant left: the organizer is invisible.
+        # No membership and no login rule left: the organizer is invisible.
         resp = self.as_user(self.member).get(self.url())
         self.assertEqual(resp.status_code, 404)
 
@@ -525,12 +542,12 @@ class RoleAndRemoveTests(MembersSetup):
             self.assertEqual(resp.status_code, 403)
         resp = self.as_user(self.editor).delete(self.member_url(self.member))
         self.assertEqual(resp.status_code, 403)
-        # Group grant only: 403; admin of another organizer: 404.
-        for user, status in ((self.creator, 403), (self.km_admin, 404)):
+        # Login rule only or admin of another organizer: 404.
+        for user, status in ((self.creator, 404), (self.km_admin, 404)):
             client = self.as_user(user)
             resp = client.delete(self.member_url(self.member))
             self.assertEqual(resp.status_code, status)
-            resp = client.patch(self.member_url(self.member), {"role": "editor"}, format="json")
+            resp = client.patch(self.member_url(self.member), {"role": "admin"}, format="json")
             self.assertEqual(resp.status_code, status)
         self.assertEqual(Membership.objects.filter(organizer=self.hoi).count(), 3)
         self.assertEqual(Membership.objects.get(user=self.member).role, "member")
@@ -567,7 +584,7 @@ class RoleAndRemoveTests(MembersSetup):
         Membership.objects.filter(user=self.editor).update(role="admin")
         client = self.as_user(self.admin)
         cases = [
-            lambda: client.patch(self.member_url(self.member), {"role": "editor"}, format="json"),
+            lambda: client.patch(self.member_url(self.member), {"role": "admin"}, format="json"),
             lambda: client.delete(self.member_url(self.member)),
             lambda: client.delete(self.member_url(self.editor)),
         ]
@@ -598,7 +615,7 @@ class InvitationManageTests(MembersSetup):
         resp = self.as_user(self.admin).delete(f"{ORG}hoi/invitations/{km_inv.pk}/")
         self.assertEqual(resp.status_code, 404)
         resp = self.as_user(self.creator).delete(f"{ORG}hoi/invitations/{km_inv.pk}/")
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 404)
 
     def test_resend_own_and_admin_any(self):
         own = self.make_invitation(email="a@example.org", by=self.member)
@@ -616,9 +633,8 @@ class InvitationManageTests(MembersSetup):
         self.assertTrue(SentMail.objects.filter(key=f"org-invite:{own.pk}:2").exists())
 
     def test_demoted_admin_cannot_renew_editor_invitation(self):
-        resp = self.post({"email": "x@example.org", "role": "editor"}, by=self.admin)
-        self.assertEqual(resp.status_code, 201)
-        invitation = OrganizerInvitation.objects.get()
+        # A legacy invitation: the level is no longer offered, the row may remain.
+        invitation = self.make_invitation(email="x@example.org", role="editor", by=self.admin)
         Membership.objects.filter(user=self.editor).update(role="admin")
         resp = self.as_user(self.editor).patch(
             self.member_url(self.admin), {"role": "member"}, format="json"
@@ -634,7 +650,7 @@ class InvitationManageTests(MembersSetup):
             (invitation.resent_count, invitation.role, invitation.invited_by),
             (0, "editor", self.admin),
         )
-        self.assertEqual(SentMail.objects.count(), 1)
+        self.assertEqual(SentMail.objects.count(), 0)
         # A member-level invitation of their own may still be renewed, and
         # withdrawing the editor invitation (removing access) is fine.
         own = self.make_invitation(email="y@example.org", by=self.admin)

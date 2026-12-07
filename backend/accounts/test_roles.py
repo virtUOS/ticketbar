@@ -8,16 +8,16 @@ from accounts.roles import (
     admin_organizers,
     can_manage_event,
     creatable_organizers,
-    groups_of,
     is_organizer_admin,
     is_system_admin,
     managed_events,
     membership_role,
+    rule_organizer_ids,
 )
 from accounts.testing import make_user
 from events.models import TeamMember
 from events.testing import make_event
-from organizers.models import GroupGrant, Membership, Organizer
+from organizers.models import LoginRule, Membership, Organizer
 
 
 class RolesTests(TestCase):
@@ -29,29 +29,17 @@ class RolesTests(TestCase):
             name="KM", slug="km", contact_email="k@x.de", consent_label="KM"
         )
 
-    def test_groups_of_reads_claim_list_and_strips_slashes(self):
-        u = make_user(claims={"groups": ["/hoi/orga", "staff"]})
-        self.assertEqual(groups_of(u), frozenset({"hoi/orga", "staff"}))
-
-    def test_groups_of_accepts_single_string(self):
-        self.assertEqual(groups_of(make_user(claims={"groups": "x"})), frozenset({"x"}))
-
-    @override_settings(OIDC_GROUPS_CLAIM="roles")
-    def test_groups_of_uses_configured_claim(self):
-        u = make_user(claims={"roles": ["a"], "groups": ["b"]})
-        self.assertEqual(groups_of(u), frozenset({"a"}))
-
-    def test_creatable_organizers_via_group_grant(self):
-        GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
+    def test_creatable_organizers_via_group_rule(self):
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["hoi/orga"])
         u = make_user(claims={"groups": ["/hoi/orga"]})
         self.assertEqual(list(creatable_organizers(u)), [self.hoi])
 
     def test_wildcard_grant_allows_every_oidc_account(self):
-        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
         self.assertIn(self.hoi, creatable_organizers(make_user(claims={})))
 
     def test_participant_without_grant_gets_nothing(self):
-        GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["hoi/orga"])
         u = make_user(claims={"groups": ["students"]})
         self.assertEqual(list(creatable_organizers(u)), [])
 
@@ -63,8 +51,8 @@ class RolesTests(TestCase):
     def test_organizer_admin_sees_own_organizer_once(self):
         u = make_user(claims={"groups": ["g"]})
         Membership.objects.create(organizer=self.hoi, user=u, role="admin")
-        GroupGrant.objects.create(organizer=self.hoi, group="g")
-        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["g"])
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
         self.assertEqual(list(creatable_organizers(u)), [self.hoi])
 
     def test_member_and_editor_may_create_but_are_not_admin(self):
@@ -97,7 +85,7 @@ class RolesTests(TestCase):
         self.assertIsNone(membership_role(AnonymousUser(), self.hoi))
 
     def test_non_oidc_account_gets_nothing(self):
-        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
         u = make_user()
         u.subject = None
         u.save()
@@ -106,7 +94,7 @@ class RolesTests(TestCase):
     def test_anonymous_gets_nothing(self):
         from django.contrib.auth.models import AnonymousUser
 
-        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
         self.assertEqual(list(creatable_organizers(AnonymousUser())), [])
 
     def test_is_system_admin(self):
@@ -121,20 +109,47 @@ class RolesTests(TestCase):
         self.assertFalse(is_organizer_admin(u, self.km))
         self.assertTrue(is_organizer_admin(make_user(is_staff=True), self.km))
 
-    def test_groups_of_ignores_unusable_claim_types(self):
-        for raw in ({"a": 1}, 5, True):
-            with self.subTest(raw=raw):
-                self.assertEqual(groups_of(make_user(claims={"groups": raw})), frozenset())
-        self.assertEqual(
-            groups_of(make_user(claims={"groups": ("/a/", "b")})), frozenset({"a", "b"})
+    def test_creatable_via_claim_rule(self):
+        LoginRule.objects.create(
+            organizer=self.hoi,
+            claim_key="eduPersonAffiliation",
+            claim_values=["employee", "faculty"],
         )
+        yes = make_user(claims={"eduPersonAffiliation": "faculty"})
+        no = make_user(claims={"eduPersonAffiliation": "student"})
+        self.assertEqual(list(creatable_organizers(yes)), [self.hoi])
+        self.assertNotIn(self.hoi, creatable_organizers(no))
 
-    def test_group_grant_normalized(self):
-        grant = GroupGrant.objects.create(organizer=self.hoi, group="  /hoi/orga/ ")
-        grant.refresh_from_db()
-        self.assertEqual(grant.group, "hoi/orga")
-        u = make_user(claims={"groups": ["hoi/orga"]})
+    def test_group_rule_normalizes_slashes(self):
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["hoi/orga"])
+        u = make_user(claims={"groups": ["/hoi/orga/"]})
         self.assertEqual(list(creatable_organizers(u)), [self.hoi])
+
+    @override_settings(OIDC_GROUPS_CLAIM="roles")
+    def test_groups_claim_name_is_configurable(self):
+        LoginRule.objects.create(organizer=self.hoi, claim_key="roles", claim_values=["a/b"])
+        u = make_user(claims={"roles": ["/a/b"], "groups": ["x"]})
+        self.assertEqual(list(creatable_organizers(u)), [self.hoi])
+
+    def test_local_account_never_matches(self):
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
+        u = make_user()
+        u.subject = ""
+        u.save()
+        self.assertNotIn(self.hoi, creatable_organizers(u))
+        self.assertEqual(rule_organizer_ids(u), set())
+
+    def test_constant_query_count(self):
+        u = make_user(claims={"groups": ["g"]})
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
+        with self.assertNumQueries(1):
+            rule_organizer_ids(u)
+        for i in range(5):
+            LoginRule.objects.create(organizer=self.km, claim_key="k", claim_values=[str(i)])
+        with self.assertNumQueries(1):
+            rule_organizer_ids(u)
+        with self.assertNumQueries(2):  # rules + organizers
+            list(creatable_organizers(u))
 
     def test_organizers_ordered_by_name(self):
         Organizer.objects.create(
@@ -163,7 +178,7 @@ class ManageEventTests(TestCase):
         Membership.objects.create(organizer=self.hoi, user=hoi_admin, role="admin")
         km_admin = make_user()
         Membership.objects.create(organizer=self.km, user=km_admin, role="admin")
-        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
         participant = make_user(claims={"groups": ["students"]})
         sysadmin = make_user(is_staff=True)
         cases = [
@@ -234,7 +249,7 @@ class ManageEventTests(TestCase):
     def test_admin_organizers(self):
         u = make_user()
         Membership.objects.create(organizer=self.km, user=u, role="admin")
-        GroupGrant.objects.create(organizer=self.hoi, group="*")
+        LoginRule.objects.create(organizer=self.hoi, all_accounts=True)
         self.assertEqual(list(admin_organizers(u)), [self.km])
         self.assertEqual(
             list(admin_organizers(make_user(is_staff=True))), [self.hoi, self.km]

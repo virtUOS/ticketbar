@@ -1,6 +1,6 @@
 ---
 title: Einrichtung verwalten
-description: Orte, Gruppenfreigaben und Mitglieder einer Einrichtung pflegen.
+description: Orte, Mitglieder und Login-Regeln einer Einrichtung pflegen.
 ---
 
 # Einrichtung verwalten
@@ -11,8 +11,7 @@ Mitglieder **Meine Einrichtungen**. Gehören Sie
 zu mehreren Einrichtungen, wählen Sie zuerst eine aus; oben rechts wechseln Sie
 jederzeit.
 
-Die Seite hat drei Reiter: **Orte** und **Gruppen** (nur für Admins) sowie
-**Mitglieder**.
+Die Seite hat zwei Reiter: **Orte** (nur für Admins) und **Mitglieder**.
 
 ## Orte
 
@@ -35,27 +34,17 @@ Ein Ort, den Veranstaltungen nutzen, lässt sich nicht löschen. ticketBAR
 bietet dann **Stattdessen deaktivieren** an: Bestehende Veranstaltungen
 behalten den Ort, für neue ist er nicht mehr wählbar.
 
-## Gruppen
-
-Hier legen Admins fest, welche Gruppen des Hochschul-Logins Veranstaltungen
-für die Einrichtung anlegen dürfen — ohne dass jede Person einzeln Mitglied
-werden muss.
-
-- **Gruppe hinzufügen** und den Namen der Gruppe so eintragen, wie der
-  Identity Provider sie übermittelt, z. B. `zfw-staff`. Die genauen Namen
-  kennt das Rechenzentrum.
-- `*` erlaubt es **allen Konten der Hochschule**. ticketBAR fragt dabei
-  ausdrücklich nach.
-
-Ohne Gruppe dürfen nur die Mitglieder der Einrichtung Veranstaltungen anlegen.
-Wird eine Gruppe entfernt, können ihre Mitglieder keine neuen Veranstaltungen
-mehr anlegen; bestehende Veranstaltungen und Teams bleiben unverändert.
-
 ## Mitglieder
 
-Die Mitgliederliste zeigt alle Personen mit ihrer **Stufe** (Admin, Redaktion,
-Mitglied; siehe [Zugang und Rollen](zugang.md)). Wer kein Admin ist, sieht die
-Adressen nur gekürzt.
+Unter **Mitglieder** (im Menü **Verwaltung** bzw. **Meine Einrichtungen**) stehen drei Abschnitte: **Personen**,
+**Offene Einladungen** und **Per Login-Regel**. Die Seite sehen alle
+Mitglieder der Einrichtung.
+
+### Personen
+
+Die Liste zeigt alle Personen mit ihrer **Stufe**: **Mitglied** oder **Admin**
+(siehe [Zugang und Rollen](zugang.md)). Wer kein Admin ist, sieht die Adressen
+nur gekürzt.
 
 **Person hinzufügen**
 :   Für Personen, die sich schon einmal bei ticketBAR angemeldet haben:
@@ -63,11 +52,11 @@ Adressen nur gekürzt.
 
 **Per E-Mail einladen**
 :   Für alle anderen. Die Einladung gilt 14 Tage; je Adresse gibt es nur eine
-    offene. **Erneut senden** verschickt sie noch einmal und verlängert die
-    Frist.
+    offene. Sie steht bis zur Annahme unter **Offene Einladungen**.
+    **Erneut senden** verschickt sie noch einmal und verlängert die Frist.
 
-Admins wählen beim Hinzufügen die Stufe, auch Admin; Einladungen gehen nur an
-Mitglied oder Redaktion — eingeladene Personen werden Admin erst später über
+Admins wählen beim Hinzufügen die Stufe, auch Admin. Einladungen gehen immer
+an **Mitglied**; eingeladene Personen werden Admin erst später über
 **Stufe ändern**. Alle anderen fügen nur als **Mitglied** hinzu oder laden so
 ein.
 
@@ -77,3 +66,37 @@ ein.
   unverändert.
 - Die **letzte Admin-Person** kann weder entfernt noch herabgestuft werden und
   nicht austreten. Machen Sie zuerst jemand anderen zum Admin.
+
+### Per Login-Regel
+
+Eine Login-Regel legt fest, wer mit dem Hochschul-Login Veranstaltungen für
+die Einrichtung anlegen darf, ohne dass jede Person einzeln Mitglied werden
+muss. Alle Mitglieder sehen die Regeln; nur Admins fügen sie hinzu oder
+entfernen sie.
+
+Admins legen eine Regel mit **Regel hinzufügen** an. Bei **Art der Regel**
+wählen Sie zwischen **Login-Merkmal** und **Alle Uni-Konten**. Ein
+Login-Merkmal hat einen oder mehrere Werte:
+
+- **Merkmal** ist das Attribut, das der Identity Provider beim Login
+  übermittelt. Das Feld ist mit dem Gruppen-Attribut vorbelegt; die genauen
+  Namen und Werte kennt das Rechenzentrum.
+- **Werte** sind die erlaubten Ausprägungen. Trifft einer davon zu, gilt die
+  Regel. Mehrere Werte trennen Sie durch Komma oder Zeilenumbruch. Werte werden
+  exakt verglichen, auch in Groß- und Kleinschreibung.
+
+Die Liste zeigt die Regeln so an: „Gruppen: virtUOS“ oder
+„eduPersonAffiliation: employee oder faculty“.
+
+**Alle Uni-Konten** erlaubt es allen Konten der Hochschule. ticketBAR fragt
+dabei ausdrücklich nach.
+
+!!! note "Eine Regel erlaubt nur das Anlegen"
+    Wer nur über eine Regel Veranstaltungen anlegen darf, wird dadurch kein
+    Mitglied, sieht die Seite Mitglieder nicht und kann keine weiteren
+    Personen hinzufügen.
+
+Ohne Regel dürfen nur die Mitglieder der Einrichtung Veranstaltungen anlegen.
+Wird eine Regel entfernt, kann, wer nur diese Regel erfüllt, keine neuen
+Veranstaltungen für diese Einrichtung mehr anlegen; bestehende Veranstaltungen
+und Teams bleiben unverändert.

@@ -16,7 +16,6 @@ import { NotFound } from "./pages/ComingSoon";
 import { Folders } from "./pages/admin/Folders";
 import { Organizers } from "./pages/admin/Organizers";
 import { QuestionTemplates } from "./pages/admin/QuestionTemplates";
-import { Groups } from "./pages/setup/Groups";
 import { Members } from "./pages/setup/Members";
 import { OrgLanding } from "./pages/setup/OrgLanding";
 import { SetupHome } from "./pages/setup/SetupHome";
@@ -66,7 +65,7 @@ const router = createBrowserRouter([
       { path: "einrichtung", element: <RequireRole role="orgMember"><SetupHome /></RequireRole> },
       { path: "einrichtung/:org", element: <RequireRole role="orgMember"><OrgLanding /></RequireRole> },
       { path: "einrichtung/:org/orte", element: <RequireRole role="orgAdmin"><Venues /></RequireRole> },
-      { path: "einrichtung/:org/gruppen", element: <RequireRole role="orgAdmin"><Groups /></RequireRole> },
+      { path: "einrichtung/:org/gruppen", element: <Navigate to="../mitglieder" relative="path" replace /> },
       { path: "einrichtung/:org/mitglieder", element: <RequireRole role="orgMember"><Members /></RequireRole> },
       { path: "einrichtung/:org/admins", element: <Navigate to="../mitglieder" relative="path" replace /> },
       { path: "admin/ordner", element: <RequireRole role="systemAdmin"><Folders /></RequireRole> },

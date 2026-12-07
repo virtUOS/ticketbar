@@ -41,7 +41,7 @@ export interface ScheduleLimits {
   max_days: number;
 }
 
-// --- Organizers, members, grants, users --------------------------------------
+// --- Organizers, members, login rules, users --------------------------------------
 
 /** Level within an organizer: admin, editor ("Redaktion"), member. */
 export type MemberRole = "admin" | "editor" | "member";
@@ -105,10 +105,22 @@ export interface MembersPage {
   invitations: OrganizerInvitation[];
 }
 
-export interface GroupGrant {
+/** Login rule of an organizer: everyone matching it may create events. Either all
+ *  accounts, or the claim `claim_key` contains one of `claim_values`. */
+export interface LoginRule {
   id: number;
-  group: string;
+  all_accounts: boolean;
+  claim_key: string;
+  claim_values: string[];
 }
+
+export interface LoginRuleList {
+  /** Name of the groups claim of the login (preset of the attribute). */
+  groups_claim: string;
+  rules: LoginRule[];
+}
+
+export type LoginRuleInput = { all_accounts: true } | { claim_key: string; claim_values: string[] };
 
 /** User search hit; `email` is masked (`a***@domain`) unless the searcher may see it. */
 export interface UserHit {

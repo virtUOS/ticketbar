@@ -13,7 +13,7 @@ from django.utils import timezone, translation
 
 from events import codes, schedule
 from events.models import Event, InviteCode, Question, QuestionTemplate, Quota, TeamMember
-from organizers.models import GroupGrant, Membership, Organizer, OrganizerFolder
+from organizers.models import LoginRule, Membership, Organizer, OrganizerFolder
 from program.models import Item, Room, Track
 from registrations import services
 from venues.models import Venue
@@ -42,7 +42,7 @@ class Command(BaseCommand):
                 "retention_days": 180,
             },
         )
-        GroupGrant.objects.get_or_create(organizer=organizer, group="*")
+        LoginRule.objects.get_or_create(organizer=organizer, all_accounts=True)
         uos, _ = OrganizerFolder.objects.get_or_create(
             slug="uos", defaults={"name": "Universität Osnabrück"}
         )

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-"""Organizers and their OIDC group grants (members: ``manage.views.members``)."""
-from django.db import IntegrityError, transaction
+"""Organizers and their login rules (members: ``manage.views.members``)."""
+from basicbar_auth import conf as auth_conf
+from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from rest_framework import status as http
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from accounts.roles import admin_organizers, is_system_admin, membership_role
@@ -14,13 +15,14 @@ from mailing.send import delete_mails
 from manage.errors import ApiError
 from manage.permissions import (
     get_organizer_for_admin,
+    get_organizer_for_member,
     get_visible_organizer,
     is_admin_of,
     require_system_admin,
     visible_organizers,
 )
 from manage.serializers.organizers import (
-    GroupGrantSerializer,
+    LoginRuleSerializer,
     OrganizerSerializer,
     OrganizerUpdateSerializer,
 )
@@ -113,28 +115,30 @@ class OrganizerDetailView(ManageAPIView):
         return Response(status=http.HTTP_204_NO_CONTENT)
 
 
-class GroupGrantListView(ManageAPIView):
+class LoginRuleListView(ManageAPIView):
     def get(self, request, slug):
-        organizer = get_organizer_for_admin(request.user, slug)
-        grants = organizer.group_grants.order_by("group", "pk")
-        return Response(GroupGrantSerializer(grants, many=True).data)
+        organizer, _ = get_organizer_for_member(request.user, slug)
+        # "All accounts" first, then by claim key.
+        rules = organizer.login_rules.order_by("-all_accounts", "claim_key", "pk")
+        return Response(
+            {
+                "groups_claim": auth_conf.get("OIDC_GROUPS_CLAIM"),
+                "rules": LoginRuleSerializer(rules, many=True).data,
+            }
+        )
 
     def post(self, request, slug):
         organizer = get_organizer_for_admin(request.user, slug)
-        serializer = GroupGrantSerializer(data=request.data, context={"organizer": organizer})
+        serializer = LoginRuleSerializer(data=request.data, context={"organizer": organizer})
         serializer.is_valid(raise_exception=True)
-        try:
-            with transaction.atomic():
-                serializer.save(organizer=organizer)
-        except IntegrityError:  # concurrent duplicate
-            raise ValidationError({"group": ["duplicate"]}, code="duplicate") from None
+        serializer.save()
         return Response(serializer.data, status=http.HTTP_201_CREATED)
 
 
-class GroupGrantDetailView(ManageAPIView):
+class LoginRuleDetailView(ManageAPIView):
     def delete(self, request, slug, pk):
         organizer = get_organizer_for_admin(request.user, slug)
-        deleted, _ = organizer.group_grants.filter(pk=pk).delete()
+        deleted, _ = organizer.login_rules.filter(pk=pk).delete()
         if not deleted:
             raise NotFound
         return Response(status=http.HTTP_204_NO_CONTENT)

@@ -41,11 +41,11 @@ Löschfrist (Tage)
 Danach benennen Sie die Admins: im Menü der Zeile **Mitglieder verwalten**
 wählen, die Person hinzufügen und ihre Stufe auf **Admin** setzen (siehe
 [Einrichtung verwalten](einrichtung.md#mitglieder)). **Verwaltung öffnen** führt zu
-Orten und Gruppen der Einrichtung.
+Orten und Mitgliedern der Einrichtung.
 
 Eine Einrichtung mit Veranstaltungen lässt sich nicht löschen. Beim Löschen
 einer Einrichtung ohne Veranstaltungen verschwinden auch ihre ungenutzten
-Orte, Mitglieder und Gruppenfreigaben.
+Orte, Mitglieder und Login-Regeln.
 
 ## Ordner
 

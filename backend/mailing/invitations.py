@@ -59,7 +59,6 @@ def send_invitation(invitation, inviter):
 
 def _organizer_role_label(role):
     labels = {
-        "editor": pgettext("organizer role", "Editor"),
         "member": pgettext("organizer role", "Member"),
     }
     return labels.get(role, role)
