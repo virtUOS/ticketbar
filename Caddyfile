@@ -103,12 +103,13 @@
 
 	# Public pages (registration form, own registration, statements): second
 	# entry public.html of the same build, not frameable.
-	@public path /e/* /r/* /f/* /o/* /datenschutz /datenschutz/ /barrierefreiheit /barrierefreiheit/
+	@public path /e/* /r/* /f/* /o/* /vorschau/* /datenschutz /datenschutz/ /barrierefreiheit /barrierefreiheit/
 	handle @public {
 		header Content-Security-Policy "frame-ancestors 'none'"
 		header X-Frame-Options "DENY"
-		# Personal page behind a bearer-token link: never indexed or cached.
-		@mine path /r/*
+		# Pages behind a bearer-token link (own registration, form preview):
+		# never indexed or cached.
+		@mine path /r/* /vorschau/*
 		header @mine X-Robots-Tag "noindex"
 		header @mine Cache-Control "no-store"
 		root * /srv/www
