@@ -24,8 +24,8 @@ rechts.
 
 -   :material-account-key-outline: __[Zugang und Rollen](zugang.md)__
 
-    Wer was darf: Systemadmins, Einrichtungen mit Admin, Redaktion und
-    Mitglied, Gruppenfreigaben und Teams.
+    Wer was darf: Systemadmins, Einrichtungen mit Admin und
+    Mitglied, Login-Regeln und Teams.
 
 -   :material-form-select: __[Anmelden](anmelden.md)__
 
@@ -76,7 +76,7 @@ rechts.
 
 -   :material-domain: __[Einrichtung](einrichtung.md)__
 
-    Orte, Gruppenfreigaben und Mitglieder einer Einrichtung pflegen.
+    Orte, Mitglieder und Login-Regeln einer Einrichtung pflegen.
 
 -   :material-shield-crown-outline: __[Systemverwaltung](systemverwaltung.md)__
 
@@ -89,7 +89,7 @@ rechts.
 1. Eine Systemadmin-Person legt unter **Admin** eine Einrichtung an und
    benennt deren Admins ([Systemverwaltung](systemverwaltung.md)).
 2. Ein Admin der Einrichtung legt unter **Verwaltung** Orte und
-   Gruppenfreigaben fest ([Einrichtung](einrichtung.md)).
+   Login-Regeln fest ([Einrichtung](einrichtung.md)).
 3. Wer Veranstaltungen anlegen darf, wählt **Veranstaltungen → Neue
    Veranstaltung**, ergänzt Kontingente und veröffentlicht
    ([Anlegen und veröffentlichen](veranstaltung.md)).

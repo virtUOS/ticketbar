@@ -24,13 +24,11 @@ Systemadmin
 
 Mitglied einer Einrichtung
 :   Eine Einrichtung ist z. B. ein Institut, ein Projekt oder eine
-    Stabsstelle. Die Mitglieder haben eine von drei Stufen:
+    Stabsstelle. Die Mitglieder haben eine von zwei Stufen:
 
-    - **Admin:** pflegt Orte, Gruppenfreigaben und Mitglieder, ändert Stufen
+    - **Admin:** pflegt Orte, Mitglieder und Login-Regeln, ändert Stufen
       und sieht alle Veranstaltungen der Einrichtung. Admins können
       Veranstaltungen sperren, entsperren und löschen.
-    - **Redaktion:** wie Mitglied; die Stufe ist für spätere Aufgaben
-      vorgesehen.
     - **Mitglied:** legt Veranstaltungen an und sieht die Veranstaltungen, in
       deren Team es ist. Darf weitere Personen hinzufügen oder einladen, aber
       nur als Mitglied.
@@ -38,10 +36,14 @@ Mitglied einer Einrichtung
     Admins sehen im Menü **Verwaltung**, alle anderen Mitglieder **Meine
     Einrichtungen** ([Einrichtung](einrichtung.md)).
 
-Gruppenfreigabe
-:   Ein Admin kann Gruppen aus dem Identity Provider freigeben. Wer in so
-    einer Gruppe ist, darf für die Einrichtung Veranstaltungen anlegen, auch
-    ohne Mitglied zu sein. Mit `*` gilt das für alle Konten der Hochschule.
+Login-Regel
+:   Ein Admin kann Regeln festlegen, die auf Merkmalen des Hochschul-Logins
+    beruhen, z. B. „Gruppen: virtUOS“ oder „eduPersonAffiliation: employee
+    oder faculty“, oder **Alle Uni-Konten**. Wer eine Regel erfüllt, darf für
+    die Einrichtung Veranstaltungen anlegen, auch ohne Mitglied zu sein. Mehr
+    gibt eine Regel nicht: Die Person wird kein Mitglied, sieht die Seite
+    Mitglieder nicht und kann niemanden hinzufügen
+    ([Einrichtung](einrichtung.md#per-login-regel)).
 
 Team einer Veranstaltung
 :   Wer eine Veranstaltung anlegt, ist in ihrem Team. Weitere Personen kommen
@@ -53,7 +55,7 @@ Team einer Veranstaltung
 !!! note "Teilnehmen gibt keine Rechte"
     Wer sich zu einer Veranstaltung anmeldet, bekommt dadurch keinerlei Rechte
     in der Verwaltung. Rechte entstehen nur über Mitgliedschaft,
-    Gruppenfreigabe oder Team.
+    Login-Regel oder Team.
 
 ## Einladung annehmen
 
