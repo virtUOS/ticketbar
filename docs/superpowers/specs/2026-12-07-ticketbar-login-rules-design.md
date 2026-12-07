@@ -4,7 +4,7 @@ Stand: 2026-12-07 · Anlass: zweite Runde der manuellen Review (Usability)
 
 ## Warum
 
-Unter Einrichtung stehen „Gruppen“ und „Mitglieder“ getrennt nebeneinander. „Gruppen“
+Unter Verwaltung stehen „Gruppen“ und „Mitglieder“ getrennt nebeneinander. „Gruppen“
 erklärt sich nicht. Fachlich heißen beide Seiten „wer darf hier Veranstaltungen anlegen“:
 Mitglieder sind einzelne Personen, die Gruppen eine Regel für viele. Die Ausleihbar löst
 das mit Personen plus einer Regel auf ein Login-Merkmal. ticketBAR soll sich genauso
@@ -21,7 +21,7 @@ erklärt werden.
      entfernen sie.
 
    Der Reiter „Gruppen“ und die Seite `einrichtung/:org/gruppen` entfallen; die Adresse
-   leitet auf `…/mitglieder` um. Der Link auf der Einrichtungs-Startseite entfällt.
+   leitet auf `…/mitglieder` um. Der Link auf der Startseite der Verwaltung entfällt.
 2. **Eine Regel ist entweder „Alle Uni-Konten“ oder Merkmal plus Werte**, wie in der
    Ausleihbar. Ein Beispiel: „`eduPersonAffiliation` ist `employee` oder `faculty`“.
    - Das Merkmal ist frei wählbar und mit dem Gruppen-Merkmal des Logins vorbelegt
@@ -53,7 +53,7 @@ erklärt werden.
    Der Wert bleibt im Modell für die spätere Funktion für Abonnierende. Alle Texte, die
    die Redaktion nennen, werden angepasst (Seite Mitglieder, Einladungsmail,
    Anleitung).
-6. **Anleitung**: `website/anleitung/` (Einrichtung, Zugang, Übersicht) beschreibt Personen
+6. **Anleitung**: `website/anleitung/` (einrichtung.md, zugang.md, index.md) beschreibt Personen
    und Login-Regeln statt Gruppenfreigaben und Redaktion. `website/installation.md`
    nennt die Claims, die für Regeln gebraucht werden.
 
@@ -70,8 +70,8 @@ erklärt werden.
 - **Merkmal plus Werte (gewählt)**: so gebaut wie in der Ausleihbar, deckt auch
   „alle Beschäftigten“ ab.
 - Nur Gruppen: einfacher, aber nur das Gruppen-Merkmal.
-- Benannte Gruppen mit Personen und Regel, Veranstaltern zugeordnet: bei ein oder zwei
-  Veranstaltern ein Umweg.
+- Benannte Gruppen mit Personen und Regel, Einrichtungen zugeordnet: bei ein oder zwei
+  Einrichtungen ein Umweg.
 
 ## Dem Bauenden überlassen
 
