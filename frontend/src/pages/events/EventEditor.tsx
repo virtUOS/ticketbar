@@ -296,7 +296,7 @@ export function EventOverview() {
         <DaysEditor label={t("Dates")} error={daysError}
                     hint={t("Each day has a date, a start time and a duration. Each day appears as its own calendar entry.")}
                     days={form.days} onChange={(days) => set({ days })} limits={limits}
-                    disabled={readOnly} allowAdd />
+                    disabled={readOnly} minDays={initial.days.length === 0 ? 0 : 1} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("Venue")} error={fieldError(fields, "venue", t)}
                  hint={venuesUnavailable ? t("The venues of the organizer are not available to you; please describe the place as free text.") : t("Venues are maintained under Setup → Venues.")}>

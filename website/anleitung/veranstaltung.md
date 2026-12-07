@@ -67,10 +67,10 @@ fehlt es, sehen englischsprachige Teilnehmende den deutschen Text. Ist ein
 
 ### Tage
 
-Eine Veranstaltung hat **1 bis 14 Tage**. Die Anmeldung gilt für alle Tage
+Eine Veranstaltung hat **bis zu 14 Tage**. Die Anmeldung gilt für alle Tage
 gemeinsam; es gibt also nur eine Anmeldung je Person. Ein Entwurf darf noch
 keinen Tag haben: Dann ist das Feld leer, und **Tag hinzufügen** legt den
-ersten an. Sobald Tage existieren, muss mindestens einer bleiben.
+ersten an. Sobald ein Entwurf Tage hatte, muss mindestens einer bleiben.
 
 - **Datum:** jedes Datum nur einmal.
 - **Startzeit:** im 15-Minuten-Raster, standardmäßig zwischen 06:00 und
@@ -107,9 +107,10 @@ gemäß den Kontingenten und dem Anmeldezeitraum. Ein veröffentlichter Termin
 wird nicht wieder zum Entwurf.
 
 Zum Veröffentlichen braucht die Veranstaltung **mindestens ein Kontingent**
-und einen Termin, und der Beginn muss in der Zukunft liegen. Fehlt das Datum,
-steht dort „Legen Sie Datum und Uhrzeit fest.“ Fehlt etwas, nennt ticketBAR es
-unter „Die Veranstaltung kann noch nicht veröffentlicht werden. Es fehlt:“.
+und einen Termin, und der Beginn muss in der Zukunft liegen. Fehlt etwas,
+nennt ticketBAR es unter „Die Veranstaltung kann noch nicht veröffentlicht
+werden. Es fehlt:“. Fehlt das Datum, steht dort „Legen Sie Datum und Uhrzeit
+fest.“
 
 ## Status und Aktionen
 

@@ -3,7 +3,7 @@
 
 /** The days of an event: per day a date, a start time (15-minute grid) and a
  *  duration in hours and minutes, plus the computed end. With no days (draft,
- *  date still open) only "Add day" is shown. A stored value off the grid (legacy
+ *  date still open) only "Add day" is shown; such a draft may drop its last day again (`minDays` 0). A stored value off the grid (legacy
  *  data) is kept as an extra marked option, so nothing changes silently. */
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,7 @@ import {
 } from "../lib/schedule";
 import { Button, Select, TextInput } from "./ui";
 
-export function DaysEditor({ label, hint, error, days, onChange, limits, disabled = false, allowAdd = true }: {
+export function DaysEditor({ label, hint, error, days, onChange, limits, disabled = false, minDays = 1 }: {
   /** Group label; hint and error are shown below (not a Field: it would nest labels). */
   label: string;
   hint?: string;
@@ -22,7 +22,8 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
   onChange: (days: DayForm[]) => void;
   limits: ScheduleLimits;
   disabled?: boolean;
-  allowAdd?: boolean;
+  /** How many days must stay: 1 normally, 0 for a draft that had no days (date still open). */
+  minDays?: number;
 }) {
   const { t } = useTranslation();
   const times = timeOptions(limits);
@@ -119,7 +120,7 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
             <span className="pb-2 text-sm text-slate-600 dark:text-slate-300">
               {end.nextDay ? t("until {{time}} (next day)", { time: end.time }) : t("until {{time}}", { time: end.time })}
             </span>
-            {days.length > 1 && !disabled && (
+            {days.length > minDays && !disabled && (
               <Button variant="danger" ref={(el) => { removeRefs.current.set(rowIds.current[i], el); }} aria-label={t("Remove day {{date}}", { date: day.date })}
                       onClick={() => remove(i)}>
                 {t("Remove")}
@@ -128,7 +129,7 @@ export function DaysEditor({ label, hint, error, days, onChange, limits, disable
           </div>
         );
       })}
-      {allowAdd && !disabled && days.length < limits.max_days && (
+      {!disabled && days.length < limits.max_days && (
         <Button ref={addRef} onClick={add}>{t("Add day")}</Button>
       )}
       {hint && !error && <p id={hintId} className="text-xs text-slate-500">{hint}</p>}

@@ -40,7 +40,7 @@ export function QuickCreateEvent({ organizers, onCancel }: { organizers: Organiz
     <Card className="mb-4">
       <form className="space-y-4" onSubmit={save} noValidate aria-label={t("New event")}
             onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
-        <ErrorNote error={error} shownFields={FORM_FIELDS} />
+        <ErrorNote error={error} shownFields={organizers.length > 1 ? FORM_FIELDS : ["title_de"]} />
         <div className="flex flex-wrap items-end gap-3">
           {organizers.length > 1 && (
             <Field label={t("Organizer")} error={fieldError(fields, "organizer", t)}>
