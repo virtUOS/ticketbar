@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
+import { ApiError } from "../api/client";
 import type { Quota, QuotaInput, QuotaWhenFull } from "../api/types";
 
 /** The "Participation" card of the event overview: total seats over one silent default quota. */
@@ -43,4 +44,10 @@ export function capacityInput(form: CapacityForm, quota: Quota | null, name: str
     return { name, seats, access: "public", acceptance: form.acceptance, when_full: form.when_full, position: 0 };
   }
   return { seats, acceptance: form.acceptance, when_full: form.when_full };
+}
+
+/** The server names "fewer seats than taken" without `fields`; that error belongs at the seats field.
+ *  Returns its code, or null for any other error (which stays in the top note). */
+export function capacityFieldError(error: unknown): string | null {
+  return error instanceof ApiError && error.code === "seats_below_held" ? error.code : null;
 }

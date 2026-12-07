@@ -19,8 +19,8 @@ import { NoPermission } from "../../components/RequireRole";
 import {
   Badge, Button, Card, ErrorNote, Field, PageHeader, Select, TextArea, TextInput,
 } from "../../components/ui";
-import { capacityForm, capacityInput, capacityMode, sameCapacity, type CapacityForm } from "../../lib/capacity";
-import { errorFields, fieldError } from "../../lib/errors";
+import { capacityFieldError, capacityForm, capacityInput, capacityMode, sameCapacity, type CapacityForm } from "../../lib/capacity";
+import { errorFields, errorText, fieldError } from "../../lib/errors";
 import { OVERVIEW_FIELDS, overviewForm, overviewPatch, type OverviewForm } from "../../lib/eventForms";
 import { eventDateLabel, eventStatusLabel, eventStatusTone, eventTitle, publishProblems } from "../../lib/events";
 import { EVENT_SECTIONS, rememberTab, sectionOf, tabOf } from "../../lib/eventNav";
@@ -220,6 +220,8 @@ export function EventOverview() {
   const limits = session.state === "user" ? session.whoami.schedule : null;
   const fields = errorFields(error);
   const capFields = errorFields(capError);
+  const seatsCode = capacityFieldError(capError);
+  const [eventPartSaved, setEventPartSaved] = useState(false);
   const patch = useMemo(() => overviewPatch(initial, form), [initial, form]);
   const capDirty = mode?.kind === "simple" && !sameCapacity(capInitial, cap);
   const dirty = Object.keys(patch).length > 0 || capDirty;
@@ -250,6 +252,7 @@ export function EventOverview() {
     setSaving(true);
     setSaved(false);
     setCapError(null);
+    setEventPartSaved(false);
     let eventSaved = true;
     try {
       if (Object.keys(patch).length > 0) {
@@ -284,11 +287,14 @@ export function EventOverview() {
     try {
       if (capDirty) {
         const input = capacityInput(cap, simpleQuota, t("General"));
-        if (input && simpleQuota) await patchQuota(event.id, simpleQuota.id, input);
-        else if (input) await createQuota(event.id, input);
-        if (input) {
-          setFreshQuotas(await listQuotas(event.id)); // before saving=false: no second create meanwhile
+        const savedQuota = !input ? null
+          : simpleQuota ? await patchQuota(event.id, simpleQuota.id, input) : await createQuota(event.id, input);
+        if (savedQuota) {
+          // Simple mode has at most one quota: take the saved one as baseline at once (no second create
+          // on a retry), then refresh the list best-effort.
+          setFreshQuotas([savedQuota]);
           reloadEvent(); // the utilisation in the header
+          try { setFreshQuotas(await listQuotas(event.id)); } catch { /* keep the saved quota */ }
         } else {
           setCapInitial(cap); // nothing to save (no seats given): just clear the changed marker
         }
@@ -296,6 +302,7 @@ export function EventOverview() {
       setSaved(eventSaved);
     } catch (err) {
       setCapError(err);
+      setEventPartSaved(eventSaved && Object.keys(patch).length > 0);
     } finally {
       setSaving(false);
     }
@@ -311,7 +318,7 @@ export function EventOverview() {
   return (
     <form className="max-w-4xl space-y-5" onSubmit={save} noValidate>
       <ErrorNote error={error} shownFields={OVERVIEW_FIELDS} />
-      <ErrorNote error={capError} shownFields={OVERVIEW_FIELDS} />
+      <ErrorNote error={seatsCode ? null : capError} shownFields={OVERVIEW_FIELDS} />
       <Card className="space-y-4">
         <div>
           <TranslatableField label={t("Title")} required labelClassName={labelClass}
@@ -378,9 +385,14 @@ export function EventOverview() {
         </Field>
       </Card>
       <CapacityCard quotas={quotaList} loadError={quotas.error} form={cap} onChange={setCapacity}
-                    error={fieldError(capFields, "seats", t)} readOnly={readOnly || saving} eventId={event.id} />
+                    error={fieldError(capFields, "seats", t) ?? (seatsCode ? errorText(seatsCode, t) : undefined)} readOnly={readOnly || saving} eventId={event.id} />
       {!readOnly && (
         <div className="flex items-center justify-end gap-3">
+          {eventPartSaved && capError != null && (
+            <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+              {t("The event details were saved, the seats were not.")}
+            </span>
+          )}
           <SavedNote show={saved && !dirty} />
           <Button type="submit" variant="primary" disabled={!dirty || saving}>{t("Save")}</Button>
         </div>

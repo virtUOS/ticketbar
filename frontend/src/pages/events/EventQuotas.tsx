@@ -96,7 +96,7 @@ export function EventQuotas() {
         )}
       </div>
       <ErrorNote error={error ?? actionError} />
-      {data && data.length === 0 && <EmptyState>{t("There are no quotas yet. An event needs at least one quota to be published.")}</EmptyState>}
+      {data && data.length === 0 && <EmptyState>{t("There are no quotas yet. The total seats in the overview are enough for a simple event.")}</EmptyState>}
       {data && data.length > 0 && (
         <Card>
           <Table head={[t("Quota"), t("Usage"), t("Rules"), <span key="a" className="sr-only">{t("Actions")}</span>]}>

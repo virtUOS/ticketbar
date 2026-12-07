@@ -78,7 +78,7 @@ export function EventList() {
                 </td>
                 <td className="px-3 py-2">
                   {e.quotas.length === 0
-                    ? <span className="text-xs text-slate-500">{t("No quotas yet")}</span>
+                    ? <span className="text-xs text-slate-500">{t("No seats yet")}</span>
                     : (
                       <div className="space-y-2">
                         {e.quotas.map((q) => <QuotaUsageBar key={q.id} quota={q} name={q.name} />)}

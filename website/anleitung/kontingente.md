@@ -9,7 +9,7 @@ Kontingente sind optional: Für eine einfache Veranstaltung genügen die
 **Plätze insgesamt** auf der Karte Teilnahme in der Übersicht, siehe
 [Veranstaltungen](veranstaltung.md). Kontingente brauchen Sie erst, wenn Sie
 die Plätze aufteilen wollen, z. B. in Frühbuchung, allgemein und eine Reserve
-für eingeladene Gäste. Die Gesamtkapazität ist die Summe aller Kontingente.
+für eingeladene Gäste. Die Plätze insgesamt sind die Summe aller Kontingente.
 
 Sie finden die Kontingente im Reiter **Einrichten › Kontingente & Codes**. Die Tabelle
 zeigt je Kontingent die Auslastung („18 von 20 Plätzen belegt“, bestätigt,

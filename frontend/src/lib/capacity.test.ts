@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { Quota } from "../api/types";
-import { capacityForm, capacityInput, capacityMode, isSimple, sameCapacity } from "./capacity";
+import { ApiError } from "../api/client";
+import { capacityFieldError, capacityForm, capacityInput, capacityMode, isSimple, sameCapacity } from "./capacity";
 
 function quota(over: Partial<Quota> = {}): Quota {
   return {
@@ -80,5 +81,16 @@ describe("capacityInput", () => {
   it("sends empty seats as empty string with quota", () => {
     expect(capacityInput({ ...form, seats: "" }, quota(), "Allgemein"))
       .toEqual({ seats: "", acceptance: "auto", when_full: "waitlist" });
+  });
+});
+
+describe("capacityFieldError", () => {
+  it("maps seats_below_held to the seats field", () => {
+    expect(capacityFieldError(new ApiError(409, "seats_below_held"))).toBe("seats_below_held");
+  });
+  it("leaves other errors to the top note", () => {
+    expect(capacityFieldError(new ApiError(409, "event_locked"))).toBeNull();
+    expect(capacityFieldError(new Error("x"))).toBeNull();
+    expect(capacityFieldError(null)).toBeNull();
   });
 });
