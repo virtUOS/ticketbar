@@ -24,7 +24,8 @@ from registrations.services import RegistrationError, register
 def reg(ev, email, **kw):
     kw.setdefault("answers", {})
     kw.setdefault("language", "de")
-    kw.setdefault("name", email.split("@")[0])
+    kw.setdefault("first_name", email.split("@")[0])
+    kw.setdefault("last_name", "Test")
     return register(ev, email=email, **kw)
 
 

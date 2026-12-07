@@ -34,6 +34,7 @@ from registrations.serializers import (
     LANGUAGES,
     AnswerInputSerializer,
     RegistrationInputSerializer,
+    error_codes,
     my_registration,
     public_event,
     public_event_list_item,
@@ -184,14 +185,16 @@ class RegisterView(_PublicView):
         serializer = RegistrationInputSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(
-                {"code": "invalid", "fields": serializer.errors},
+                {"code": "invalid", "fields": error_codes(serializer.errors)},
                 status=http.HTTP_400_BAD_REQUEST,
             )
         v = serializer.validated_data
         try:
             registration = services.register(
                 event,
-                name=v["name"],
+                title=v["title"],
+                first_name=v["first_name"],
+                last_name=v["last_name"],
                 email=v["email"],
                 companions=v["companions"],
                 companion_names=v["companion_names"],

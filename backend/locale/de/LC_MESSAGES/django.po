@@ -440,10 +440,15 @@ msgctxt "export value"
 msgid "No"
 msgstr "Nein"
 
-#: manage/exports.py:68
+#: manage/exports.py:87
 msgctxt "export column"
-msgid "Name"
-msgstr "Name"
+msgid "First name"
+msgstr "Vorname"
+
+#: manage/exports.py:88
+msgctxt "export column"
+msgid "Last name"
+msgstr "Nachname"
 
 #: manage/exports.py:69
 msgctxt "export column"

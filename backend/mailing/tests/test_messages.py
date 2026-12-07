@@ -130,7 +130,7 @@ class MessageMailTests(TestCase):
         self.send()
         with self.captureOnCommitCallbacks(execute=True):
             services.register(
-                self.event, email="new@x.de", name="New", answers={}, language="de"
+                self.event, email="new@x.de", first_name="New", last_name="Test", answers={}, language="de"
             )
         (m,) = [m for m in mail.outbox if m.to == ["new@x.de"]]
         self.assertIn(HINT_DE, m.body)
@@ -138,7 +138,7 @@ class MessageMailTests(TestCase):
     def test_confirmation_without_message_has_no_hint(self):
         with self.captureOnCommitCallbacks(execute=True):
             services.register(
-                self.event, email="new@x.de", name="New", answers={}, language="de"
+                self.event, email="new@x.de", first_name="New", last_name="Test", answers={}, language="de"
             )
         (m,) = [m for m in mail.outbox if m.to == ["new@x.de"]]
         self.assertNotIn(HINT_DE, m.body)

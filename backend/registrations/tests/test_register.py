@@ -14,15 +14,37 @@ from events.models import Event, Question, Quota
 from events.testing import make_event, make_quota
 from registrations import services
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
-from registrations.models import Registration
+from registrations.models import Registration, compose_name, split_name
 from registrations.services import RegistrationError, quota_states, register
 
 
 def reg(ev, email="a@x.de", **kw):
     kw.setdefault("answers", {})
     kw.setdefault("language", "de")
-    kw.setdefault("name", "A")
+    kw.setdefault("first_name", "A")
+    kw.setdefault("last_name", "Test")
     return register(ev, email=email, **kw)
+
+
+class NameTests(TestCase):
+    def test_compose_name(self):
+        self.assertEqual(compose_name(" Dr. ", "Kim", "Muster"), "Dr. Kim Muster")
+        self.assertEqual(compose_name("", "Kim", "Muster"), "Kim Muster")
+
+    def test_split_name(self):
+        self.assertEqual(split_name("Kim  Lou Muster"), ("Kim Lou", "Muster"))
+        self.assertEqual(split_name("Muster"), ("", "Muster"))
+
+    def test_register_stores_parts_and_composed_name(self):
+        r = reg(self.ev, title=" Prof. Dr. ", first_name=" Kim ", last_name="Muster")
+        r.refresh_from_db()
+        self.assertEqual(
+            (r.title, r.first_name, r.last_name, r.name),
+            ("Prof. Dr.", "Kim", "Muster", "Prof. Dr. Kim Muster"),
+        )
+
+    def setUp(self):
+        self.ev = make_event()
 
 
 class RegisterTests(TestCase):
@@ -43,7 +65,7 @@ class RegisterTests(TestCase):
         self.assertIsNone(entry.actor)
 
     def test_stores_normalised_fields_and_token(self):
-        r = reg(self.ev, email="  Anna@X.DE ", name=" Anna ", language="en")
+        r = reg(self.ev, email="  Anna@X.DE ", first_name=" Anna ", last_name="Muster", language="en")
         r.refresh_from_db()
         self.assertEqual(r.email, "anna@x.de")
         self.assertEqual(r.language, "en")
@@ -414,7 +436,7 @@ class ConcurrentRegisterTests(TransactionTestCase):
         results = run_in_threads(
             2,
             lambda i: register(
-                ev, name=f"P{i}", email=f"p{i}@x.de", answers={}, language="de"
+                ev, first_name=f"P{i}", last_name="Test", email=f"p{i}@x.de", answers={}, language="de"
             ),
         )
         self.assertEqual(sorted(r.status for r in results), [CONFIRMED, WAITLISTED])
@@ -424,7 +446,7 @@ class ConcurrentRegisterTests(TransactionTestCase):
 
         def attempt(i):
             try:
-                return register(ev, name="P", email="same@x.de", answers={}, language="de")
+                return register(ev, first_name="P", last_name="Test", email="same@x.de", answers={}, language="de")
             except RegistrationError as exc:
                 return str(exc)
 

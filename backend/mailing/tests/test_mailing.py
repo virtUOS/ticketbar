@@ -32,7 +32,8 @@ BERLIN = ZoneInfo("Europe/Berlin")
 def reg(ev, email, **kw):
     kw.setdefault("answers", {})
     kw.setdefault("language", "de")
-    kw.setdefault("name", email.split("@")[0])
+    kw.setdefault("first_name", email.split("@")[0])
+    kw.setdefault("last_name", "Test")
     return services.register(ev, email=email, **kw)
 
 
@@ -101,7 +102,7 @@ class NotifyTests(TestCase):
 
     def test_register_sends_verify_mail_without_ics(self):
         ev = make_event(require_email_verification=True)
-        r = self.register(ev, "a@x.de", name="Anna")
+        r = self.register(ev, "a@x.de", first_name="Anna")
         self.assertEqual(len(mail.outbox), 1)
         m = mail.outbox[0]
         self.assertEqual(m.attachments, [])
@@ -265,7 +266,7 @@ class NotifyTests(TestCase):
 
     def test_special_characters_are_not_html_escaped(self):
         ev = make_event(require_email_verification=False, title="Kunst & Kultur")
-        self.register(ev, "a@x.de", name="O'Brien")
+        self.register(ev, "a@x.de", first_name="O'Brien")
         m = mail.outbox[0]
         self.assertIn("O'Brien", m.body)
         self.assertIn("Kunst & Kultur", m.body)

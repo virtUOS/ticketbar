@@ -38,7 +38,7 @@ class AttendanceMailTests(TestCase):
         )
         with self.captureOnCommitCallbacks(execute=True):
             self.reg = services.register(
-                self.event, email="a@x.de", name="Anna", answers={}, language="de"
+                self.event, email="a@x.de", first_name="Anna", last_name="Test", answers={}, language="de"
             )
         self.event = Event.objects.get(pk=self.event.pk)
         mail.outbox.clear()
