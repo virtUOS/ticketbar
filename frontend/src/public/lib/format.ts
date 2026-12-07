@@ -44,7 +44,7 @@ export function formatDateRange(starts: string | Date, ends: string | Date, lang
 }
 
 export type EventDay = { starts_at: string; ends_at: string };
-type When = { starts_at: string; ends_at: string; days?: EventDay[] | null };
+type When = { starts_at: string | null; ends_at: string | null; days?: EventDay[] | null };
 
 const weekdayFmt = (lang: string) =>
   new Intl.DateTimeFormat(lang.startsWith("en") ? "en-GB" : "de-DE", { timeZone: TIME_ZONE, weekday: "short" });
@@ -72,13 +72,17 @@ export function formatDays(days: EventDay[], lang: string): string[] {
 
 /** Days of an event; an answer without `days` (old API) counts as one day. */
 function daysOf(event: When): EventDay[] {
-  return event.days?.length ? event.days : [{ starts_at: event.starts_at, ends_at: event.ends_at }];
+  if (event.days?.length) return event.days;
+  // A draft may not have dates yet: no days at all, not a bogus 1970 date.
+  if (!event.starts_at || !event.ends_at) return [];
+  return [{ starts_at: event.starts_at, ends_at: event.ends_at }];
 }
 
 /** The one place where an event's date is turned into display text: one line
- *  for a single day (as before), one line per day otherwise. */
+ *  for a single day (as before), one line per day otherwise; no lines at all while the event has no dates. */
 export function formatEventWhen(event: When, lang: string): string[] {
   const days = daysOf(event);
+  if (days.length === 0) return [];
   if (days.length === 1) return [formatDateRange(days[0].starts_at, days[0].ends_at, lang)];
   return formatDays(days, lang);
 }
@@ -87,6 +91,7 @@ export function formatEventWhen(event: When, lang: string): string[] {
  *  range plus the number of days, e.g. "02.–03.12.2026 (2 Tage)". */
 export function formatEventShort(event: When, lang: string): string {
   const days = daysOf(event);
+  if (days.length === 0) return "";
   if (days.length === 1) return formatDateRange(days[0].starts_at, days[0].ends_at, lang);
   const a = pieces(days[0].starts_at);
   // The range ends on the last day's start date: a night running past midnight must not extend it.

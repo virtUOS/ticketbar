@@ -38,8 +38,8 @@ export type PublicEvent = {
   summary: string;
   /** Sanitized HTML (nh3 in the backend). */
   description: string;
-  starts_at: string;
-  ends_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
   days?: { starts_at: string; ends_at: string }[];
   location_line: string;
   directions: string;

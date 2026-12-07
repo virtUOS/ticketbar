@@ -39,6 +39,7 @@ function Notice({ tone, children }: { tone: "info" | "warn"; children: ReactNode
 function Facts({ event }: { event: PublicEvent }) {
   const t = useT();
   const lang = useLang();
+  const when = formatEventWhen(event, lang);
   const row = (label: string, value: ReactNode) => (
     <div className="sm:flex sm:gap-3">
       <dt className="font-semibold sm:w-40 sm:shrink-0">{label}</dt>
@@ -47,7 +48,7 @@ function Facts({ event }: { event: PublicEvent }) {
   );
   return (
     <dl className="mt-3 space-y-2">
-      {row(t("Date"), <WhenList lines={formatEventWhen(event, lang)} />)}
+      {row(t("Date"), when.length ? <WhenList lines={when} /> : t("Date to be announced"))}
       {event.location_line && row(t("Location"), <span className="whitespace-pre-line">{event.location_line}</span>)}
       {event.directions && row(t("Directions"), <span className="whitespace-pre-line">{event.directions}</span>)}
       {event.accessibility &&
@@ -209,7 +210,7 @@ export function EventPage({
       {back}
       {preview && (
         <p
-          role="status"
+          role="note"
           className="mb-4 rounded-md border border-amber-700 bg-amber-50 p-3 font-medium text-amber-950 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-100"
         >
           {t("Preview – this is how the registration form looks. Registering is not possible here.")}

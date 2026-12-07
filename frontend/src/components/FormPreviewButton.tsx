@@ -47,7 +47,7 @@ export function FormPreviewButton({ eventId }: { eventId: number }) {
           {label}<span className="sr-only"> ({t("opens in a new tab")})</span>
         </a>
       ) : (
-        <span aria-disabled="true" className={`${LINK_CLASS} cursor-not-allowed opacity-50`}>{label}</span>
+        <span role="link" aria-disabled="true" className={`${LINK_CLASS} cursor-not-allowed opacity-50`}>{label}</span>
       )}
       <ErrorNote error={error} />
     </span>

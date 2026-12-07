@@ -2,6 +2,7 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 import json
+import time
 from datetime import timedelta
 
 from django.core import mail
@@ -1186,6 +1187,7 @@ class PreviewApiTests(TestCase):
         body = resp.json()
         self.assertEqual(body["title"], "Entwurf")
         self.assertTrue(body["preview"])
+        self.assertEqual(resp["Cache-Control"], "no-store")
         self.assertEqual(len(body["questions"]), 1)
 
     def test_expired(self):
@@ -1194,7 +1196,7 @@ class PreviewApiTests(TestCase):
         from registrations.preview import make_preview_token
 
         token = make_preview_token(self.ev.pk)
-        with mock.patch("django.core.signing.time.time", return_value=__import__("time").time() + 10**6):
+        with mock.patch("django.core.signing.time.time", return_value=time.time() + 10**6):
             resp = self.get(token)
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(resp.json(), {"code": "preview_expired"})
@@ -1203,7 +1205,9 @@ class PreviewApiTests(TestCase):
         from registrations.preview import make_preview_token
 
         token = make_preview_token(self.ev.pk)
-        resp = self.get(token[:-2] + "xx")
+        last = token[-1]
+        tampered = token[:-1] + ("A" if last != "A" else "B")
+        resp = self.get(tampered)
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(resp.json(), {"code": "not_found"})
         self.assertEqual(self.get("müll").status_code, 404)

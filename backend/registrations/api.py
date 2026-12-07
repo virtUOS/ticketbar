@@ -125,7 +125,9 @@ class PublicPreviewView(_PublicView):
         if event is None:
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         with translation.override(_request_language(request)):
-            return Response({**public_event(event), "preview": True})
+            response = Response({**public_event(event), "preview": True})
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class DirectoryView(_PublicView):
