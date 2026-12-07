@@ -528,7 +528,7 @@ class RegisterApiTests(ApiTestCase):
         self.assertEqual(body["code"], "invalid")
         self.assertEqual(set(body["fields"]), {"first_name", "email", "language"})
         self.assertEqual(body["fields"]["first_name"], ["required"])
-        resp = self.post_registration(last_name="x" * 101, companions=-1, answers=[1])
+        resp = self.post_registration(last_name="x" * 71, companions=-1, answers=[1])
         self.assertEqual(
             set(resp.json()["fields"]), {"last_name", "companions", "answers"}
         )

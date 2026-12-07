@@ -29,8 +29,8 @@ class RegistrationInputSerializer(serializers.Serializer):
 
     # CharField trims whitespace; blank is rejected unless allowed.
     title = serializers.CharField(max_length=50, allow_blank=True, default="")
-    first_name = serializers.CharField(max_length=100, required=False)
-    last_name = serializers.CharField(max_length=100, required=False)
+    first_name = serializers.CharField(max_length=70, required=False)
+    last_name = serializers.CharField(max_length=70, required=False)
     # Legacy body of pages opened before the name fields existed.
     name = serializers.CharField(max_length=200, required=False)
     email = serializers.EmailField(max_length=254)
@@ -50,7 +50,7 @@ class RegistrationInputSerializer(serializers.Serializer):
         legacy = attrs.pop("name", None)
         if legacy is not None and "first_name" not in attrs and "last_name" not in attrs:
             attrs["first_name"], attrs["last_name"] = split_name(legacy)
-            if len(attrs["first_name"]) > 100 or len(attrs["last_name"]) > 100:
+            if len(attrs["first_name"]) > 70 or len(attrs["last_name"]) > 70:
                 raise serializers.ValidationError(
                     {"name": [serializers.ErrorDetail("too long", code="max_length")]}
                 )

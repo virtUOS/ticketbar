@@ -12,7 +12,7 @@ def split_names(apps, schema_editor):
     for pk, name in Registration.objects.values_list("pk", "name").iterator():
         first, _, last = " ".join(name.split()).rpartition(" ")
         Registration.objects.filter(pk=pk).update(
-            first_name=first[:100], last_name=last[:100]
+            first_name=first[:70], last_name=last[:70]
         )
 
 
@@ -26,22 +26,17 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='registration',
             name='first_name',
-            field=models.CharField(blank=True, default='', max_length=100),
+            field=models.CharField(blank=True, default='', max_length=70),
         ),
         migrations.AddField(
             model_name='registration',
             name='last_name',
-            field=models.CharField(blank=True, default='', max_length=100),
+            field=models.CharField(blank=True, default='', max_length=70),
         ),
         migrations.AddField(
             model_name='registration',
             name='title',
             field=models.CharField(blank=True, default='', max_length=50),
-        ),
-        migrations.AlterField(
-            model_name='registration',
-            name='name',
-            field=models.CharField(max_length=256),
         ),
         migrations.RunPython(split_names, migrations.RunPython.noop),
     ]

@@ -43,6 +43,19 @@ class NameTests(TestCase):
             ("Prof. Dr.", "Kim", "Muster", "Prof. Dr. Kim Muster"),
         )
 
+    def test_parts_collapse_inner_whitespace(self):
+        r = reg(self.ev, title="Prof.  Dr.", first_name="Anna   Lena", last_name=" Muster ")
+        self.assertEqual(
+            (r.title, r.first_name, r.last_name, r.name),
+            ("Prof. Dr.", "Anna Lena", "Muster", "Prof. Dr. Anna Lena Muster"),
+        )
+
+    def test_maximum_lengths_fit_name_column(self):
+        r = reg(self.ev, title="t" * 50, first_name="f" * 70, last_name="l" * 70)
+        r.refresh_from_db()
+        self.assertEqual(len(r.name), 192)
+        self.assertLessEqual(len(r.name), Registration._meta.get_field("name").max_length)
+
     def setUp(self):
         self.ev = make_event()
 

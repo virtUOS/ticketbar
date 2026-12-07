@@ -61,10 +61,10 @@ class Registration(models.Model):
     # Stored raw: later mails need to embed it in links.
     token = models.CharField(max_length=64, unique=True, default=new_token)
     # Composed "title first last" (see compose_name); what mails and lists show.
-    name = models.CharField(max_length=256)
+    name = models.CharField(max_length=200)
     title = models.CharField(max_length=50, blank=True, default="")
-    first_name = models.CharField(max_length=100, blank=True, default="")
-    last_name = models.CharField(max_length=100, blank=True, default="")
+    first_name = models.CharField(max_length=70, blank=True, default="")
+    last_name = models.CharField(max_length=70, blank=True, default="")
     # Always stored as strip().lower().
     email = models.EmailField()
     companions = models.PositiveIntegerField(default=0)

@@ -206,6 +206,9 @@ def register(
     now = now or timezone.now()
     if language not in Registration.Language.values:
         raise ValueError(f"unsupported language: {language!r}")
+    title, first_name, last_name = (
+        " ".join(part.split()) for part in (title, first_name, last_name)
+    )
     email = normalize_email(email)
     if companions < 0:
         raise RegistrationError("too_many_companions")
@@ -239,9 +242,9 @@ def register(
                     event=event,
                     quota_id=decision.quota_id,
                     invite_code=invite,
-                    title=title.strip(),
-                    first_name=first_name.strip(),
-                    last_name=last_name.strip(),
+                    title=title,
+                    first_name=first_name,
+                    last_name=last_name,
                     name=compose_name(title, first_name, last_name),
                     email=email,
                     companions=companions,
