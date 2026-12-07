@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from events.models import Event, Quota
-from organizers.models import GroupGrant, Organizer
+from organizers.models import LoginRule, Organizer
 from registrations.models import Registration
 
 
@@ -93,7 +93,7 @@ class SeedDemoTests(TestCase):
 
             return tuple(
                 m.objects.count()
-                for m in (Organizer, GroupGrant, Event, Quota, Question, InviteCode)
+                for m in (Organizer, LoginRule, Event, Quota, Question, InviteCode)
             )
 
         call_command("seed_demo", stdout=StringIO())

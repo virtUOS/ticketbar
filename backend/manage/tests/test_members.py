@@ -11,7 +11,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils.timezone import now
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound
 
 from accounts.testing import make_user
 from events.models import TeamMember
@@ -19,7 +19,7 @@ from events.testing import make_event, make_organizer
 from mailing.models import SentMail
 from manage.permissions import get_organizer_for_member
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, Membership, Organizer, OrganizerInvitation
+from organizers.models import LoginRule, Membership, Organizer, OrganizerInvitation
 
 ORG = "/api/manage/organizers/"
 
@@ -53,7 +53,7 @@ class MembersSetup(ManageTestCase):
         Membership.objects.create(organizer=self.km, user=self.km_admin, role="admin")
         # May create events via a group grant, but is no member.
         self.creator = self.make_user(username="grant", claims={"groups": ["hoi/orga"]})
-        GroupGrant.objects.create(organizer=self.hoi, group="hoi/orga")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["hoi/orga"])
         self.other = self.make_user(
             username="otto", first_name="Otto", last_name="Ost", email="otto@example.org"
         )
@@ -83,8 +83,7 @@ class MembersSetup(ManageTestCase):
 class VisibilityTests(MembersSetup):
     def test_list_requires_membership(self):
         resp = self.as_user(self.creator).get(self.url())
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(resp.json(), {"code": "forbidden"})
+        self.assertEqual(resp.status_code, 404)
         resp = self.as_user(self.km_admin).get(self.url())
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(self.as_user(None).get(self.url()).status_code, 403)
@@ -179,7 +178,7 @@ class GetOrganizerForMemberTests(TestCase):
     def setUp(self):
         self.hoi = make_organizer(slug="hoi")
         self.km = make_organizer(slug="km")
-        GroupGrant.objects.create(organizer=self.hoi, group="g")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["g"])
 
     def test_invisible_is_404(self):
         u = make_user()
@@ -191,8 +190,8 @@ class GetOrganizerForMemberTests(TestCase):
         with self.assertRaises(NotFound):
             get_organizer_for_member(u, "missing")
 
-    def test_visible_only_via_group_grant_is_403(self):
-        with self.assertRaises(PermissionDenied):
+    def test_visible_only_via_login_rule_is_404(self):
+        with self.assertRaises(NotFound):
             get_organizer_for_member(make_user(claims={"groups": ["g"]}), "hoi")
 
     def test_returns_organizer_and_role(self):
@@ -311,7 +310,7 @@ class AddTests(MembersSetup):
 
     def test_add_rights(self):
         data = {"user_id": self.other.pk}
-        self.assertEqual(self.post(data, by=self.creator).status_code, 403)
+        self.assertEqual(self.post(data, by=self.creator).status_code, 404)
         self.assertEqual(self.post(data, by=self.km_admin).status_code, 404)
         self.assertEqual(self.post(data, by=None).status_code, 403)
 
@@ -515,7 +514,7 @@ class RoleAndRemoveTests(MembersSetup):
         resp = self.as_user(self.member).delete(self.member_url(self.member))
         self.assertEqual(resp.status_code, 204)
         self.assertFalse(Membership.objects.filter(user=self.member).exists())
-        # No membership and no group grant left: the organizer is invisible.
+        # No membership and no login rule left: the organizer is invisible.
         resp = self.as_user(self.member).get(self.url())
         self.assertEqual(resp.status_code, 404)
 
@@ -525,8 +524,8 @@ class RoleAndRemoveTests(MembersSetup):
             self.assertEqual(resp.status_code, 403)
         resp = self.as_user(self.editor).delete(self.member_url(self.member))
         self.assertEqual(resp.status_code, 403)
-        # Group grant only: 403; admin of another organizer: 404.
-        for user, status in ((self.creator, 403), (self.km_admin, 404)):
+        # Login rule only or admin of another organizer: 404.
+        for user, status in ((self.creator, 404), (self.km_admin, 404)):
             client = self.as_user(user)
             resp = client.delete(self.member_url(self.member))
             self.assertEqual(resp.status_code, status)
@@ -598,7 +597,7 @@ class InvitationManageTests(MembersSetup):
         resp = self.as_user(self.admin).delete(f"{ORG}hoi/invitations/{km_inv.pk}/")
         self.assertEqual(resp.status_code, 404)
         resp = self.as_user(self.creator).delete(f"{ORG}hoi/invitations/{km_inv.pk}/")
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 404)
 
     def test_resend_own_and_admin_any(self):
         own = self.make_invitation(email="a@example.org", by=self.member)

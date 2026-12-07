@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-"""Serializers for organizers and their group grants; helpers for user entries."""
+"""Serializers for organizers and their login rules; helpers for user entries."""
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail
 
-from organizers.models import GroupGrant, Organizer
+from organizers.models import LoginRule, Organizer
+from organizers.rules import normalize_value
 
 
 def display_name(user):
@@ -44,11 +46,6 @@ def oidc_users():
     )
 
 
-def normalize_group(value):
-    """Same normalisation as GroupGrant.save and accounts.roles.groups_of."""
-    return (value or "").strip().strip("/")
-
-
 class OrganizerSerializer(serializers.ModelSerializer):
     """``context["admin_ids"]``: pks of the organizers the user administers;
     ``context["roles"]``: ``{pk: role}`` of the user's level in each organizer."""
@@ -73,18 +70,66 @@ class OrganizerUpdateSerializer(OrganizerSerializer):
         read_only_fields = ["slug"]
 
 
-class GroupGrantSerializer(serializers.ModelSerializer):
-    """``context["organizer"]``: the organizer the grant belongs to."""
+MAX_CLAIM_VALUES = 50
+MAX_LENGTH = 255
 
-    class Meta:
-        model = GroupGrant
-        fields = ["id", "group"]
-        validators = []
 
-    def validate_group(self, value):
-        group = normalize_group(value)
-        if not group:
-            raise serializers.ValidationError("A group is required.", code="blank")
-        if self.context["organizer"].group_grants.filter(group=group).exists():
-            raise serializers.ValidationError("Group already granted.", code="duplicate")
-        return group
+def _err(code):
+    return [ErrorDetail(code, code=code)]
+
+
+class LoginRuleSerializer(serializers.Serializer):
+    """``context["organizer"]``: the organizer the rule belongs to (for writes).
+
+    Either ``all_accounts`` or ``claim_key`` plus ``claim_values``; with
+    ``all_accounts`` the claim fields are ignored and stored empty."""
+
+    id = serializers.IntegerField(read_only=True)
+    all_accounts = serializers.BooleanField(required=False, default=False)
+    claim_key = serializers.CharField(
+        required=False, allow_blank=True, trim_whitespace=False, max_length=MAX_LENGTH
+    )
+    claim_values = serializers.JSONField(required=False)
+
+    def validate(self, attrs):
+        rules = self.context["organizer"].login_rules
+        if attrs.get("all_accounts"):
+            if rules.filter(all_accounts=True).exists():
+                raise serializers.ValidationError({"all_accounts": _err("duplicate")})
+            return {"all_accounts": True, "claim_key": "", "claim_values": []}
+
+        errors = {}
+        key = (attrs.get("claim_key") or "").strip()
+        if not key:
+            errors["claim_key"] = _err("required")
+
+        raw = attrs.get("claim_values")
+        values = []
+        if raw is None:
+            errors["claim_values"] = _err("required")
+        elif not isinstance(raw, list) or not all(isinstance(v, str) for v in raw):
+            errors["claim_values"] = _err("invalid")
+        elif len(raw) > MAX_CLAIM_VALUES or any(len(v.strip()) > MAX_LENGTH for v in raw):
+            errors["claim_values"] = _err("max_length")
+        else:
+            for value in raw:
+                value = normalize_value(key, value)
+                if value and value not in values:
+                    values.append(value)
+            if not values:
+                errors["claim_values"] = _err("required")
+        if errors:
+            raise serializers.ValidationError(errors)
+
+        wanted = frozenset(values)
+        for existing_key, existing in rules.filter(all_accounts=False).values_list(
+            "claim_key", "claim_values"
+        ):
+            if existing_key == key and frozenset(existing) == wanted:
+                raise serializers.ValidationError({"claim_values": _err("duplicate")})
+        return {"all_accounts": False, "claim_key": key, "claim_values": values}
+
+    def create(self, validated_data):
+        return LoginRule.objects.create(
+            organizer=self.context["organizer"], **validated_data
+        )

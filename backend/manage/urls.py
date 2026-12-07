@@ -27,8 +27,8 @@ from manage.views.members import (
 )
 from manage.views.messages import MessageDetailView, MessageListView
 from manage.views.organizers import (
-    GroupGrantDetailView,
-    GroupGrantListView,
+    LoginRuleDetailView,
+    LoginRuleListView,
     OrganizerDetailView,
     OrganizerListView,
 )
@@ -85,8 +85,8 @@ urlpatterns = [
         "organizers/<slug:slug>/invitations/<int:iid>/resend/",
         MemberInvitationResendView.as_view(),
     ),
-    path("organizers/<slug:slug>/grants/", GroupGrantListView.as_view()),
-    path("organizers/<slug:slug>/grants/<int:pk>/", GroupGrantDetailView.as_view()),
+    path("organizers/<slug:slug>/rules/", LoginRuleListView.as_view()),
+    path("organizers/<slug:slug>/rules/<int:pk>/", LoginRuleDetailView.as_view()),
     path("folders/", FolderListView.as_view()),
     path("folders/<int:pk>/", FolderDetailView.as_view()),
     path("venues/", VenueListView.as_view()),

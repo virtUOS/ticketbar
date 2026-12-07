@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-"""Organizers (event hosts), their memberships and OIDC group grants."""
+"""Organizers (event hosts), their memberships and login rules."""
 import secrets
 from datetime import timedelta
 
@@ -150,28 +150,19 @@ class OrganizerInvitation(models.Model):
         return f"{self.email} @ {self.organizer} ({self.role})"
 
 
-class GroupGrant(models.Model):
-    """Lets members of an OIDC group create events for an organizer.
-
-    group == "*" grants every OIDC account.
-    """
+class LoginRule(models.Model):
+    """Lets OIDC accounts create events for an organizer: either every account
+    (``all_accounts``) or those whose claim ``claim_key`` contains one of
+    ``claim_values`` (see ``organizers.rules``)."""
 
     organizer = models.ForeignKey(
-        Organizer, on_delete=models.CASCADE, related_name="group_grants"
+        Organizer, on_delete=models.CASCADE, related_name="login_rules"
     )
-    group = models.CharField(max_length=255)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["organizer", "group"], name="unique_group_grant"
-            )
-        ]
+    all_accounts = models.BooleanField(default=False)
+    claim_key = models.CharField(max_length=255, blank=True)
+    claim_values = models.JSONField(default=list, blank=True)
 
     def __str__(self):
-        return f"{self.group} -> {self.organizer}"
-
-    def save(self, *args, **kwargs):
-        # Same normalisation as accounts.roles.groups_of applies to claims.
-        self.group = (self.group or "").strip().strip("/")
-        super().save(*args, **kwargs)
+        if self.all_accounts:
+            return f"all accounts -> {self.organizer}"
+        return f"{self.claim_key} in {self.claim_values} -> {self.organizer}"

@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from events.models import TeamMember
 from events.testing import make_event, make_organizer
 from manage.tests.base import ManageTestCase
-from organizers.models import GroupGrant, Membership
+from organizers.models import LoginRule, Membership
 
 URL = "/api/manage/users/"
 
@@ -98,7 +98,7 @@ class UserSearchTests(ManageTestCase):
         self.assertEqual(self.as_user(nobody).get(URL, {"q": "a"}).status_code, 403)
 
         creator = self.make_user(claims={"groups": ["g"]})
-        GroupGrant.objects.create(organizer=self.hoi, group="g")
+        LoginRule.objects.create(organizer=self.hoi, claim_key="groups", claim_values=["g"])
         self.assertEqual(self.as_user(creator).get(URL, {"q": "anna"}).status_code, 200)
 
         team = self.make_user()

@@ -12,12 +12,12 @@ from accounts.testing import make_user
 from events.testing import make_organizer
 from organizers.folders import check_parent, depth, height
 from organizers.models import (
-    GroupGrant,
     Membership,
     Organizer,
     OrganizerFolder,
     OrganizerInvitation,
 )
+from organizers.rules import claim_values_of, normalize_value, rule_matches
 
 
 class OrganizerModelTests(TestCase):
@@ -42,12 +42,6 @@ class OrganizerModelTests(TestCase):
         Membership.objects.create(organizer=self.org, user=u, role="admin")
         self._assert_duplicate_fails(
             lambda: Membership.objects.create(organizer=self.org, user=u, role="admin")
-        )
-
-    def test_group_grant_unique_per_organizer_and_group(self):
-        GroupGrant.objects.create(organizer=self.org, group="g")
-        self._assert_duplicate_fails(
-            lambda: GroupGrant.objects.create(organizer=self.org, group="g")
         )
 
     def test_invitation_expires_after_14_days(self):
@@ -213,3 +207,65 @@ class FolderDepthTests(TestCase):
         make_organizer(folder=lone)
         with self.assertRaises(ProtectedError):
             lone.delete()
+
+
+class RuleMatchingTests(TestCase):
+    def test_rule_matching_shapes(self):
+        k = "eduPersonAffiliation"
+        self.assertTrue(rule_matches(False, k, ["employee"], {k: "employee"}))
+        self.assertTrue(rule_matches(False, k, ["employee"], {k: ["student", "employee"]}))
+        self.assertFalse(rule_matches(False, k, ["employee"], {}))
+        self.assertFalse(rule_matches(False, k, ["employee"], None))
+        self.assertFalse(rule_matches(False, k, ["employee"], {k: {"x": 1}}))
+        self.assertTrue(rule_matches(False, k, ["7"], {k: [7, None, {"a": 1}]}))
+        self.assertFalse(rule_matches(False, k, ["Employee"], {k: "employee"}))  # exact
+        self.assertTrue(rule_matches(True, "", [], {}))
+
+    def test_unusable_claim_types_and_booleans(self):
+        for raw in ({"a": 1}, 5, True, None):
+            with self.subTest(raw=raw):
+                self.assertEqual(claim_values_of({"k": raw}, "k"), frozenset())
+        self.assertEqual(claim_values_of({"k": [True, "", " ", "a"]}, "k"), frozenset({"a"}))
+        self.assertEqual(claim_values_of({"k": ("a", "b")}, "k"), frozenset({"a", "b"}))
+
+    def test_groups_claim_normalized(self):
+        self.assertTrue(rule_matches(False, "groups", ["virtUOS"], {"groups": ["/virtUOS/"]}))
+        self.assertEqual(normalize_value("groups", " /a/b/ "), "a/b")
+        self.assertEqual(normalize_value("dept", " /a/ "), "/a/")
+
+
+class GrantsToRulesMigrationTests(TransactionTestCase):
+    migrate_from = [("organizers", "0005_organizerfolder_organizer_folder")]
+    migrate_to = [("organizers", "0008_delete_groupgrant")]
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_grants_become_rules_and_back(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old = executor.loader.project_state(self.migrate_from).apps
+        org = old.get_model("organizers", "Organizer").objects.create(
+            name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
+        )
+        Grant = old.get_model("organizers", "GroupGrant")
+        Grant.objects.create(organizer=org, group="*")
+        Grant.objects.create(organizer=org, group="hoi/orga")
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_to)
+        new = executor.loader.project_state(self.migrate_to).apps
+        Rule = new.get_model("organizers", "LoginRule")
+        rows = sorted(Rule.objects.values_list("all_accounts", "claim_key", "claim_values"))
+        self.assertEqual(rows, [(False, "groups", ["hoi/orga"]), (True, "", [])])
+
+        # Rules on another claim have no grant equivalent and are dropped.
+        Rule.objects.create(organizer_id=org.pk, claim_key="affiliation", claim_values=["x"])
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old = executor.loader.project_state(self.migrate_from).apps
+        self.assertEqual(
+            sorted(old.get_model("organizers", "GroupGrant").objects.values_list("group", flat=True)),
+            ["*", "hoi/orga"],
+        )

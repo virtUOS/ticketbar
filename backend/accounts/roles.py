@@ -1,25 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-"""Role checks: system admin, organizer admin, group-based creation rights."""
-from basicbar_auth import conf as auth_conf
+"""Role checks: system admin, organizer admin, login-rule-based creation rights."""
 from django.db.models import Q
 
 from events.models import Event
-from organizers.models import Organizer
-
-
-def groups_of(user) -> frozenset[str]:
-    """OIDC groups of the user, without leading/trailing slashes."""
-    claims = getattr(user, "claims", None) or {}
-    raw = claims.get(auth_conf.get("OIDC_GROUPS_CLAIM")) or []
-    if isinstance(raw, str):
-        raw = [raw]
-    elif not isinstance(raw, list | tuple):
-        return frozenset()
-    groups = {str(g).strip("/") for g in raw}
-    groups.discard("")
-    return frozenset(groups)
+from organizers.models import LoginRule, Organizer
+from organizers.rules import rule_matches
 
 
 def _is_active(user) -> bool:
@@ -56,6 +43,21 @@ def membership_role(user, organizer) -> str | None:
     return role
 
 
+def rule_organizer_ids(user) -> set[int]:
+    """Organizers whose login rules match the user (one query, OIDC accounts only)."""
+    if not (_is_active(user) and user.subject):
+        return set()
+    claims = getattr(user, "claims", None)
+    rows = LoginRule.objects.values_list(
+        "organizer_id", "all_accounts", "claim_key", "claim_values"
+    )
+    return {
+        organizer_id
+        for organizer_id, all_accounts, key, values in rows
+        if rule_matches(all_accounts, key, values, claims)
+    }
+
+
 def creatable_organizers(user):
     """Organizers the user may create events for."""
     if not getattr(user, "is_authenticated", False):
@@ -66,7 +68,7 @@ def creatable_organizers(user):
         return Organizer.objects.none()
     return Organizer.objects.filter(
         Q(memberships__user=user)
-        | Q(group_grants__group__in=groups_of(user) | {"*"})
+        | Q(pk__in=rule_organizer_ids(user))
     ).distinct()
 
 
