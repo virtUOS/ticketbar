@@ -26,8 +26,8 @@ Die Sprache wechseln Sie oben auf der Seite.
 
 ## Das Formular
 
-1. **Name** und **E-Mail** eintragen. Mit * markierte Felder sind
-   Pflichtfelder.
+1. **Titel** (freiwillig), **Vorname**, **Nachname** und **E-Mail** eintragen. Mit *
+   markierte Felder sind Pflichtfelder.
 2. Falls die Veranstaltung Begleitpersonen erlaubt: **Anzahl der
    Begleitpersonen** und **Namen Ihrer Begleitpersonen** angeben.
    Begleitpersonen belegen eigene Plätze, bekommen aber keine eigene Mail.

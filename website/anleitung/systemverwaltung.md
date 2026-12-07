@@ -97,7 +97,7 @@ Angemeldete Personen sehen die Übersicht nicht; sie landen wie bisher bei
 
 Ordner und Einrichtungen ohne aktuelle Veranstaltung erscheinen nicht in
 der Übersicht (die Seite `/o/<Kurzname>` bleibt erreichbar und meldet, dass
-es keine kommenden Veranstaltungen gibt). Eine Einrichtung ohne solche Veranstaltung taucht also erst auf, wenn
+es keine kommenden Veranstaltungen gibt). Eine Einrichtung ohne aktuelle Veranstaltung erscheint also erst, wenn
 eine Veranstaltung die Bedingungen erfüllt.
 
 ## Fragenvorlagen

@@ -54,7 +54,7 @@ Das Formular verlangt:
 - **Dauer** aus den erlaubten Werten und, falls es Tracks gibt, einen **Track**
   (optional),
 - die eigene **Einrichtung** und bis zu 10 **weitere Beitragende** mit Namen und
-  Einrichtung,
+  **Zugehörigkeit**,
 - das Häkchen zur **Einwilligung**: Name und Einrichtung aller Beitragenden
   dürfen im öffentlichen Programm erscheinen. Bei jedem Bearbeiten muss es
   erneut gesetzt werden.

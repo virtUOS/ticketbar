@@ -16,7 +16,7 @@ Eine Mitteilung ist ein kurzer Hinweis des Teams, z. B. eine Raumänderung,
 was mitzubringen ist oder ein Hinweis auf die Unterlagen.
 
 1. Im Reiter **Mitteilungen** (**Informieren › Mitteilungen**) **Neue Mitteilung** wählen.
-2. Unter **Empfangende** die Gruppen ankreuzen: **Bestätigt**, **Vorläufig**,
+2. Unter **Empfangsgruppen** die Gruppen ankreuzen: **Bestätigt**, **Vorläufig**,
    **Warteliste** — mit der Zahl der Personen dahinter.
 3. **Betreff** und **Text** eintragen, auf Deutsch (Pflicht) und optional
    Englisch. Jede Person bekommt die Fassung in ihrer Sprache.
@@ -32,8 +32,8 @@ hat, bekommt keine Mitteilung.
 **An Ausgewählte:** In der Liste der Teilnehmenden Personen ankreuzen und
 **Mitteilung an Ausgewählte** wählen.
 
-Die Tabelle im Reiter zeigt alle Mitteilungen mit Datum, Betreff,
-**Empfangende**, Anzahl und **Verfasst von**. Ein Klick zeigt beide Sprachfassungen und an wen sie ging,
+Die Tabelle im Reiter zeigt alle Mitteilungen in den Spalten Datum, Betreff,
+**Empfangsgruppen**, Anzahl und **Verfasst von**. Ein Klick zeigt beide Sprachfassungen und an wen sie ging,
 mit dem **Versand**status je Person: **Verschickt**, **Ausstehend** oder
 **Nicht verschickt (Anmeldung nicht mehr aktiv)**.
 
@@ -48,7 +48,7 @@ Klick öffnet „Meine Anmeldung“ mit der gewählten Antwort, gespeichert wird
    nicht im Anmeldeformular stehen, **Im Anmeldeformular zeigen**
    ausschalten — sie trägt dann die Marke **Nur Nachfrage**.
 2. An der Frage **Als Nachfrage senden** wählen.
-3. Unter **Empfangende** die Gruppen ankreuzen und **Senden** wählen.
+3. Unter **Empfangsgruppen** die Gruppen ankreuzen und **Senden** wählen.
 
 Wer die Frage schon beantwortet hat, bekommt keine Mail. Nachfragen sind bis
 zum Beginn der Veranstaltung möglich. Der Dialog zeigt im Abschnitt
