@@ -7,7 +7,7 @@ description: Anmeldezeitraum, Begleitpersonen, Bestätigung der Mailadresse, Nac
 
 Der Reiter **Einstellungen** (**Einrichten › Einstellungen**) regelt, wie die Anmeldung abläuft. Alle Felder
 haben sinnvolle Voreinstellungen; ändern Sie nur, was Sie brauchen, und wählen
-Sie dann **Speichern**.
+Sie dann **Speichern**. Zeitpunkte wählen Sie als Datum und volle Stunde.
 
 ## Anmeldung
 

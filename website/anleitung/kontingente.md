@@ -100,8 +100,8 @@ Persönliche Codes
     dann gilt jeder Code nur für diese Adresse und lässt sich aus ticketBAR
     verschicken. Oder als **Anzahl ohne Adresse**, um sie selbst zu verteilen.
 
-Optional begrenzt **Gültig bis** die Laufzeit; ohne Datum bleibt der Code
-gültig.
+Optional begrenzt **Gültig bis** (Datum und volle Stunde) die Laufzeit; ohne
+Datum bleibt der Code gültig.
 
 ### Codes weitergeben
 
