@@ -70,7 +70,7 @@ fehlt es, sehen englischsprachige Teilnehmende den deutschen Text. Ist ein
 Eine Veranstaltung hat **bis zu 14 Tage**. Die Anmeldung gilt für alle Tage
 gemeinsam; es gibt also nur eine Anmeldung je Person. Ein Entwurf darf noch
 keinen Tag haben: Dann ist das Feld leer, und **Tag hinzufügen** legt den
-ersten an. Sobald ein Entwurf Tage hatte, muss mindestens einer bleiben.
+ersten an. Sobald Tage gespeichert sind, muss mindestens einer bleiben.
 
 - **Datum:** jedes Datum nur einmal.
 - **Startzeit:** im 15-Minuten-Raster, standardmäßig zwischen 06:00 und
