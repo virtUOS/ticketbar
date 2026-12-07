@@ -72,7 +72,9 @@ export type RegisterResult = { status: string; email_verification_required: bool
 export type AnswerValue = string | string[] | boolean | null;
 
 export type FormValues = {
-  name: string;
+  title: string;
+  firstName: string;
+  lastName: string;
   email: string;
   companions: string;
   companionNames: string;
@@ -90,7 +92,7 @@ export function emptyValues(event: PublicEvent, code: string): FormValues {
   for (const q of event.questions) {
     answers[String(q.id)] = q.kind === "multi" ? [] : q.kind === "bool" ? null : "";
   }
-  return { name: "", email: "", companions: "0", companionNames: "", answers, code, website: "" };
+  return { title: "", firstName: "", lastName: "", email: "", companions: "0", companionNames: "", answers, code, website: "" };
 }
 
 function blank(value: AnswerValue | undefined): boolean {
@@ -100,10 +102,11 @@ function blank(value: AnswerValue | undefined): boolean {
   return false; // a boolean is always an answer
 }
 
-/** Errors by field key ("name", "email", "companions", "q<id>"); values are English i18n keys. */
+/** Errors by field key ("firstName", "lastName", "email", "companions", "q<id>"); values are English i18n keys. */
 export function validate(values: FormValues, event: PublicEvent): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!values.name.trim()) errors.name = "Please enter your name.";
+  if (!values.firstName.trim()) errors.firstName = "Please enter your first name.";
+  if (!values.lastName.trim()) errors.lastName = "Please enter your last name.";
   if (!values.email.trim()) errors.email = "Please enter your e-mail address.";
   else if (!EMAIL.test(values.email.trim())) errors.email = "Please enter a valid e-mail address.";
   if (event.max_companions > 0) {
@@ -132,7 +135,9 @@ export function buildBody(values: FormValues, event: PublicEvent, lang: Lang): R
   }
   const withCompanions = event.max_companions > 0;
   return {
-    name: values.name.trim(),
+    title: values.title.trim(),
+    first_name: values.firstName.trim(),
+    last_name: values.lastName.trim(),
     email: values.email.trim(),
     companions: withCompanions ? Number(values.companions.trim() || "0") : 0,
     companion_names: withCompanions ? values.companionNames : "",
@@ -145,23 +150,40 @@ export function buildBody(values: FormValues, event: PublicEvent, lang: Lang): R
 
 /** Server field names to form field keys. */
 const SERVER_FIELDS: Record<string, string> = {
-  name: "name",
+  title: "title",
+  first_name: "firstName",
+  last_name: "lastName",
   email: "email",
   companions: "companions",
   companion_names: "companions",
 };
 
-/** Maps a server `invalid` response onto form fields. `general` is true when
- *  some field could not be mapped (the summary then shows the general text). */
+const REQUIRED_TEXTS: Record<string, string> = {
+  firstName: "Please enter your first name.",
+  lastName: "Please enter your last name.",
+  email: "Please enter your e-mail address.",
+};
+
+/** Message (English i18n key) for one server error code on a form field. */
+function serverMessage(field: string, code: string | undefined): string {
+  if (code === "required" && REQUIRED_TEXTS[field]) return REQUIRED_TEXTS[field];
+  if (code === "max_length") return "This entry is too long.";
+  if (code === "invalid" && field === "email") return "Please enter a valid e-mail address.";
+  return "Please check this entry.";
+}
+
+/** Maps a server `invalid` response (error codes per field) onto form fields.
+ *  `general` is true when some field could not be mapped (the summary then
+ *  shows the general text). */
 export function fieldErrorsFromServer(serverFields: Record<string, string[]> | undefined): {
   fields: Record<string, string>;
   general: boolean;
 } {
   const fields: Record<string, string> = {};
   let general = false;
-  for (const key of Object.keys(serverFields ?? {})) {
+  for (const [key, codes] of Object.entries(serverFields ?? {})) {
     const target = SERVER_FIELDS[key];
-    if (target) fields[target] = "Please check this entry.";
+    if (target) fields[target] = serverMessage(target, codes?.[0]);
     else general = true;
   }
   return { fields, general };
