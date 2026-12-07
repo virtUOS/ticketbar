@@ -68,7 +68,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: cd frontend && npm ci --no-fund --no-audit
-      - run: cd frontend && npm run build
       - run: cd frontend && npm test
       - run: cd frontend && npm run check:dialogs
+      # Builds (tsc -b + vite build) and checks the public bundle budget.
       - run: cd frontend && npm run check:bundle
