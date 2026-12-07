@@ -13,8 +13,8 @@ geschlechtsneutral sein. Das häufigste nicht neutrale Wort ist „Veranstalter�
 
 1. **Anmeldeformular**: drei Felder statt „Name“:
    **Titel** (freiwillig, frei, höchstens 50 Zeichen, Vorschläge „Dr.“, „Prof.“,
-   „Prof. Dr.“ per `datalist`), **Vorname** (Pflicht, ≤ 100), **Nachname** (Pflicht,
-   ≤ 100). Keine Anrede.
+   „Prof. Dr.“ per `datalist`), **Vorname** (Pflicht, ≤ 70), **Nachname** (Pflicht,
+   ≤ 70). Keine Anrede.
 2. **Datenmodell**: `Registration` bekommt `title`, `first_name`, `last_name`. Das
    bestehende Feld `name` bleibt und enthält immer den zusammengesetzten Namen
    „Titel Vorname Nachname“ (Leerzeichen, Leeres ausgelassen). Alles, was heute `name`

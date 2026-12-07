@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Feldgrenzen: `title` ≤ 50, `first_name` ≤ 100, `last_name` ≤ 100; `name` bleibt `max_length=200`.
+- Feldgrenzen: `title` ≤ 50, `first_name` ≤ 70, `last_name` ≤ 70; `name` bleibt `max_length=200` (50+70+70+2 Leerzeichen passt).
 - Zusammengesetzter Name: `" ".join(teil for teil in (title, first_name, last_name) if teil)`, jeweils getrimmt.
 - Keine Anrede, kein Geschlechtsfeld; Begleitpersonen und Mitwirkende unverändert.
 - Öffentliches Bundle: Import-Grenze (nie aus `src/pages`, `src/components`, `src/api/manage.ts`, `src/session.ts`), Budget 120 KiB gzip, eigene i18n in `src/public/locales/`.
