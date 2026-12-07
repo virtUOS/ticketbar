@@ -53,7 +53,8 @@ KI-Veranstaltungen, egal von welcher Einrichtung.
 - Daten werden nicht heimlich veranstaltungsübergreifend zusammengeführt. Gemerkt wird
   nur, was die Person ausdrücklich merken lässt, und sie sieht und löscht es im Konto.
 - Niemand bekommt eine Liste der Abonnierenden, auch die Betreuenden nicht.
-- Abos werden kein Spam: höchstens eine Sammelmail pro Woche, Abbestellen mit einem Klick.
+- Abos werden kein Spam: höchstens eine Sammelmail und eine Nachricht der Betreuenden je
+  Thema pro Woche, Abbestellen mit einem Klick.
 - Es entsteht kein Erklärungsbedarf: keine zweite Themen-Ebene, keine neue Rolle.
 
 ## 3. Rahmen und Vorgaben (gelten unverändert)
@@ -150,6 +151,10 @@ Teilnehmende braucht es einen **zweiten Login-Weg**, der beides nicht tut:
   aktuellen Merkmalen geprüft werden. Ein Konto, das per **Mail-Link** geöffnet wurde,
   ist **nie** ein Uni-Nachweis, auch nicht bei einer Uni-Adresse.
 - Einen Uni-Platz zu buchen legt **kein Konto** an (siehe §6.3 für das Häkchen).
+- **Gibt es zur Adresse aus dem Uni-Login schon ein Konto**, wird der Uni-Login im Formular
+  zugleich eine Konto-Sitzung (Art `uni`, §6.1). Die Person hat ihre Adresse ja eben
+  nachgewiesen, also darf das Formular Name und gemerkte Angaben vorausfüllen.
+  *(Entscheidung des Entwurfs)*
 
 ### 5.3 Kontingent: zwei Schalter statt Zugangsart
 
@@ -183,16 +188,33 @@ bleibt Django-frei):
 
 1. Mit Code: das Kontingent des Codes. Verlangt es zusätzlich Uni-Login, muss es in der
    Menge sein, sonst Fehler `uni_login_required`.
-2. Ohne Code, mit Nachweis: zuerst die passenden Uni-Kontingente (wer zuerst ausläuft),
-   danach die öffentlichen. So bleiben öffentliche Plätze für Externe frei.
+2. Ohne Code, mit Nachweis, in dieser Reihenfolge:
+   1. ein passendes Uni-Kontingent mit genug freien Plätzen (zuerst auslaufend),
+   2. ein öffentliches Kontingent mit genug freien Plätzen (zuerst auslaufend),
+   3. die Warteliste eines passenden Uni-Kontingents,
+   4. die Warteliste eines öffentlichen Kontingents.
+
+   Ein freier Platz geht also immer vor der Warteliste, und Uni geht vor öffentlich. So
+   bleiben öffentliche Plätze für Externe frei, ohne dass jemand unnötig wartet.
+   *(Entscheidung des Entwurfs)*
 3. Ohne Code und ohne Nachweis: wie heute nur öffentliche Kontingente.
 
-Innerhalb jeder Gruppe gilt die heutige Reihenfolge (zuerst auslaufend, erst freie Plätze,
-dann Warteliste). *(Entscheidung des Entwurfs: Uni vor öffentlich.)*
+Innerhalb jeder Stufe gilt die heutige Reihenfolge (zuerst auslaufend).
+
+**Begleitpersonen** zählen auch in Uni-Kontingenten wie heute mit und belegen dort Plätze;
+die Regel wird nur für die anmeldende Person geprüft. Wer das nicht will, setzt die
+Begleitpersonen der Veranstaltung auf 0. *(Entscheidung des Menschen)*
+
+**Kontingent nachträglich umstellen:** „Nur mit Uni-Login“ einschalten oder die Regel
+ändern ist abgelehnt (`quota_has_waitlist`), solange das Kontingent Wartende hat, denn
+deren Merkmale wurden nie geprüft. Bestätigte und vorläufige Anmeldungen behalten ihren
+Platz. *(Entscheidung des Entwurfs)*
 
 **Nachrücken:** Ein frei gewordener Platz eines Uni-Kontingents geht **nur an Wartende
 desselben Kontingents**, nie an die öffentliche Warteliste, weil wir die Merkmale später
-nicht mehr prüfen können. Öffentliche Plätze rücken wie heute nach. Wird ein
+nicht mehr prüfen können. Öffentliche Plätze rücken wie heute nach, an Wartende
+öffentlicher Kontingente. Wer auf der Warteliste eines Uni-Kontingents steht, wartet dort;
+das passiert nach Schritt 2 oben nur, wenn auch öffentlich kein Platz frei war. Wird ein
 Uni-Kontingent zum Stichtag in ein anderes freigegeben (`release_to`), gehen die Plätze
 dorthin; in ein Uni-Kontingent hinein rücken nur dessen eigene Wartende nach.
 *(Entscheidung des Entwurfs)*
@@ -250,8 +272,11 @@ dorthin; in ein Uni-Kontingent hinein rücken nur dessen eigene Wartende nach.
   speichert ihn im `localStorage` von ticketBAR. Mitgeschickt wird er als Header, nie als
   Cookie. So bleibt die Cookie-Regel des öffentlichen Bundles.
   *(Entscheidung des Entwurfs; das öffentliche Bundle lädt keine fremden Skripte.)*
-- Im Embed ist der `localStorage` getrennt. Dort öffnet „Anmelden“ dasselbe Fenster wie in
-  §5.2, das Formular erhält über die Kopplung eine Konto-Sitzung nur für diese Seite.
+- Im Embed ist der `localStorage` getrennt. Dort gibt es **nur den Uni-Login** (Fenster
+  und Kopplung wie in §5.2). Das Formular erhält so eine Konto-Sitzung nur für diese Seite.
+  Der Mail-Link öffnet sich aus dem Mailprogramm in einem neuen Tab und kann nicht ins
+  iframe zurück. Darum steht im Embed stattdessen der Link „Konto auf ticketBAR öffnen“.
+  *(Entscheidung des Entwurfs)*
 - „Abmelden“ beendet die Sitzung auf dem Server.
 
 ### 6.3 Was das Konto tut
@@ -322,6 +347,9 @@ dorthin; in ein Uni-Kontingent hinein rücken nur dessen eigene Wartende nach.
 
 ### 7.3 Wochen-Sammelmail
 
+- `Event` bekommt `published_at` (erste Veröffentlichung; gesetzt beim Übergang nach
+  „veröffentlicht“, bestehende Veranstaltungen per Migration mit dem Zeitpunkt der
+  Migration, damit die erste Sammelmail nicht alles Alte schickt).
 - Einmal pro Woche (Montag früh; Zeitpunkt in den Einstellungen) sammelt `tick` je
   Adresse alle Veranstaltungen ihrer Abos, die seit der letzten Sammelmail veröffentlicht
   wurden, gelistet sind und noch nicht begonnen haben. **Eine Mail je Adresse**, gegliedert
@@ -334,6 +362,11 @@ dorthin; in ein Uni-Kontingent hinein rücken nur dessen eigene Wartende nach.
 - Mitglieder und Admins einer betreuenden Einrichtung schreiben auf der Themenseite der
   Verwaltung eine **Nachricht an die Abonnierenden** (Betreff, Text; Sprache wie bei
   Mitteilungen). Vor dem Senden zeigt eine Rückfrage die Zahl der Empfangenden.
+- **Höchstens eine Nachricht je Thema und Kalenderwoche**, egal von welcher betreuenden
+  Einrichtung. Ist sie verbraucht, zeigt die Seite „Diese Woche wurde schon geschrieben,
+  wieder möglich ab …“, die API lehnt mit `topic_message_limit` ab. Die Prüfung läuft unter
+  einer Sperre des Themas, damit zwei gleichzeitige Nachrichten nicht beide durchgehen.
+  *(Entscheidung des Menschen)*
 - Die Mail nennt den Absender, z. B. „House of Innovation schreibt im Thema Gründung“, und
   hat den Abbestell-Link.
 - Betreuende sehen **nur die Zahl** der Abonnierenden, nie Adressen; kein Export.
