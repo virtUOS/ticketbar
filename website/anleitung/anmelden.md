@@ -21,7 +21,7 @@ brauchen Sie **kein Konto** und kein Passwort.
 
 Die Seite zeigt Titel, Beschreibung, **Termin** (bei mehrtägigen
 Veranstaltungen jeden Tag), **Ort** mit Anfahrt, Barrierefreiheit und Link
-**Auf der Karte anzeigen**, den **Veranstalter** und die **Kontakt**adresse.
+**Auf der Karte anzeigen**, die **Einrichtung** und die **Kontakt**adresse.
 Die Sprache wechseln Sie oben auf der Seite.
 
 ## Das Formular

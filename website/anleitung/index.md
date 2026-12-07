@@ -11,11 +11,12 @@ ticketBAR hat zwei Seiten:
   auf der Veranstaltungsseite von ticketBAR oder im Formular, das auf der
   Website der Einrichtung eingebettet ist. Alles Weitere läuft über Mails und
   die Seite „Meine Anmeldung“.
-- **Die Verwaltung für Veranstaltungsteams.** Hier melden Sie sich mit Ihrem
+- **Die Verwaltungsoberfläche für Veranstaltungsteams.** Hier melden Sie sich mit Ihrem
   Hochschulkonto an, legen Veranstaltungen an und betreuen die Anmeldungen.
 
 Die Oberfläche gibt es auf Deutsch und Englisch, hell und dunkel. Sprache und
-Erscheinungsbild wählen Sie in der Verwaltung im Kontomenü oben rechts.
+Erscheinungsbild wählen Sie in der Verwaltungsoberfläche im Kontomenü oben
+rechts.
 
 ## Kapitel
 
@@ -79,15 +80,15 @@ Erscheinungsbild wählen Sie in der Verwaltung im Kontomenü oben rechts.
 
 -   :material-shield-crown-outline: __[Systemverwaltung](systemverwaltung.md)__
 
-    Veranstalter anlegen und Fragenvorlagen für alle Teams pflegen.
+    Einrichtungen anlegen und Fragenvorlagen für alle Teams pflegen.
 
 </div>
 
 ## Die ersten Schritte
 
-1. Eine Systemadmin-Person legt unter **Admin** einen Veranstalter an und
-   benennt dessen Admins ([Systemverwaltung](systemverwaltung.md)).
-2. Ein Admin der Einrichtung legt unter **Einrichtung** Orte und
+1. Eine Systemadmin-Person legt unter **Admin** eine Einrichtung an und
+   benennt deren Admins ([Systemverwaltung](systemverwaltung.md)).
+2. Ein Admin der Einrichtung legt unter **Verwaltung** Orte und
    Gruppenfreigaben fest ([Einrichtung](einrichtung.md)).
 3. Wer Veranstaltungen anlegen darf, wählt **Veranstaltungen → Neue
    Veranstaltung**, ergänzt Kontingente und veröffentlicht

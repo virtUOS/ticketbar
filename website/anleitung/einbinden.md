@@ -1,12 +1,12 @@
 ---
 title: Einbinden in die eigene Website
-description: Das Anmeldeformular einer Veranstaltung oder die Liste aller Veranstaltungen eines Veranstalters per iframe in die Website der Einrichtung einbinden, z. B. in TYPO3.
+description: Das Anmeldeformular einer Veranstaltung oder die Liste aller Veranstaltungen einer Einrichtung per iframe in die eigene Website einbinden, z. B. in TYPO3.
 ---
 
 # Einbinden in die eigene Website
 
 Das Anmeldeformular einer Veranstaltung — oder eine Liste aller kommenden
-Veranstaltungen eines Veranstalters — lässt sich direkt in die Website Ihrer
+Veranstaltungen einer Einrichtung — lässt sich direkt in die Website Ihrer
 Einrichtung einbinden. Teilnehmende melden sich dann dort an, ohne die Seite
 zu verlassen.
 
@@ -16,7 +16,7 @@ Im Veranstaltungseditor, Reiter **Einrichten › Übersicht**, steht unten die K
 **Einbinden**:
 
 1. Wählen, was erscheinen soll: **Diese Veranstaltung** oder **Alle
-   Veranstaltungen von …** (dem Veranstalter).
+   Veranstaltungen von …** (der Einrichtung).
 2. Die **Sprache der eingebetteten Seite** wählen.
 3. **Code kopieren**.
 4. In der Website den Code als HTML-Element einfügen, in TYPO3 als
@@ -39,7 +39,7 @@ den Inhalt anpasst. Er sieht etwa so aus:
 
 ```html
 <iframe src="https://anmeldung.example.org/embed?event=design-thinking&lang=de"
-        title="Anmeldung: Design Thinking für Einsteiger"
+        title="Anmeldung: Design Thinking für den Einstieg"
         style="width:100%;border:0;min-height:640px" loading="lazy"></iframe>
 <script src="https://anmeldung.example.org/embed-resizer.js" async></script>
 ```

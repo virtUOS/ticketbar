@@ -7,7 +7,7 @@ description: Weitere Personen an einer Veranstaltung beteiligen — per Personen
 
 Das Team verwaltet eine Veranstaltung: Inhalte, Kontingente, Fragen,
 Teilnehmende, Mitteilungen. Alle im Team haben dieselben Rechte. Wer eine
-Veranstaltung anlegt, ist automatisch im Team. Die Admins des Veranstalters
+Veranstaltung anlegt, ist automatisch im Team. Die Admins der Einrichtung
 können die Veranstaltung immer verwalten, auch ohne im Team zu sein.
 
 ## Jemanden hinzufügen

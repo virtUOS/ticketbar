@@ -34,7 +34,7 @@ Frist zur Bestätigung (Stunden)
 :   1 bis 168 Stunden. Unbestätigte Anmeldungen belegen bis dahin einen Platz
     und verfallen danach; der Platz geht an die Nachrückerliste.
 
-In der Teilnehmerliste tragen solche Anmeldungen den Status **Mail
+In der Liste der Teilnehmenden tragen solche Anmeldungen den Status **Mail
 unbestätigt**.
 
 ## Nachrückerliste
@@ -70,14 +70,14 @@ Liegt die Frist näher am Beginn als die Grenze fürs automatische Nachrücken,
 weist die Seite darauf hin: Plätze, die nach der Grenze frei werden, besetzt
 ticketBAR nicht mehr automatisch.
 
-In der Teilnehmerliste filtern Sie unter **Zusage** nach **Zusage offen** und
+In der Liste der Teilnehmenden filtern Sie unter **Zusage** nach **Zusage offen** und
 **Zugesagt**. Hat jemand auf anderem Weg zugesagt, etwa telefonisch, tragen
 Sie das in den Details mit **Zusage eintragen** ein.
 
 ## Sichtbarkeit
 
 Mit **In Listen zeigen** (voreingestellt an) erscheint die Veranstaltung auf der
-öffentlichen Startseite, auf der Seite ihres Veranstalters und in der
+öffentlichen Startseite, auf der Seite ihrer Einrichtung und in der
 eingebetteten Liste aller Veranstaltungen. Schalten Sie es aus, wenn die
 Veranstaltung nur Eingeladene erreichen soll.
 
@@ -88,6 +88,6 @@ weiter.
 ## Kontakt
 
 Kontaktadresse für Rückfragen
-:   Optional. Leer: die Kontaktadresse des Veranstalters. Sie steht auf der
+:   Optional. Leer: die Kontaktadresse der Einrichtung. Sie steht auf der
     Veranstaltungsseite und in jeder Mail; Antworten auf Mails gehen an diese
     Adresse.

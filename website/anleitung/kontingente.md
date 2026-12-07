@@ -5,7 +5,7 @@ description: Plätze auf Kontingente aufteilen, Annahmeregeln und Nachrückerlis
 
 # Kontingente und Codes
 
-Kontingente teilen die Plätze einer Veranstaltung auf, z. B. in Frühbucher,
+Kontingente teilen die Plätze einer Veranstaltung auf, z. B. in Frühbuchung,
 allgemein und eine Reserve für eingeladene Gäste. Die Gesamtkapazität ist die
 Summe aller Kontingente. Eine Veranstaltung braucht mindestens ein
 Kontingent, um veröffentlicht zu werden.
@@ -19,7 +19,7 @@ vorläufig, auf der Nachrückerliste) und die Regeln.
 **Neues Kontingent** öffnet das Formular:
 
 Name
-:   Z. B. „Frühbucher“, „Allgemein“, „Gäste“. Wer mit Einladungscode kommt,
+:   Z. B. „Frühbuchung“, „Allgemein“, „Gäste“. Wer mit Einladungscode kommt,
     sieht den Namen über dem Formular („Einladung für …“).
 
 Plätze
@@ -31,7 +31,7 @@ Zugang
     **Nur mit Einladungscode** — nur wer einen Code hat (siehe unten).
 
 Offen ab / Offen bis
-:   Optional ein Zeitfenster, z. B. das Ende der Frühbucherphase.
+:   Optional ein Zeitfenster, z. B. das Ende der Frühbuchungsphase.
 
 Annahme
 :   **Automatisch** — angenommen, solange Plätze frei sind.
@@ -57,7 +57,7 @@ Kontingente mit Anmeldungen lassen sich nicht löschen.
 ## Wie Plätze vergeben werden
 
 - Eine öffentliche Anmeldung landet im offenen öffentlichen Kontingent, das
-  **zuerst ausläuft** und noch genug Plätze hat — Frühbucher also vor
+  **zuerst ausläuft** und noch genug Plätze hat — Frühbuchung also vor
   allgemein. Wer einen Code einlöst, landet im Kontingent des Codes.
 - Begleitpersonen belegen Plätze im selben Kontingent. Reichen die freien
   Plätze nicht für die ganze Anmeldung, kommt sie auf die Nachrückerliste.

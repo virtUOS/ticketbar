@@ -1,6 +1,6 @@
 ---
 title: Teilnehmende verwalten
-description: Die Teilnehmerliste mit Filtern und Sammelaktionen, die Details einer Anmeldung mit Verlauf und Notizen, Entscheidungen und der Export als CSV oder Excel.
+description: Die Liste der Teilnehmenden mit Filtern und Sammelaktionen, die Details einer Anmeldung mit Verlauf und Notizen, Entscheidungen und der Export als CSV oder Excel.
 ---
 
 # Teilnehmende verwalten
@@ -73,6 +73,6 @@ sie, wenn Sie sie nicht mehr brauchen.
 
 Eine bestimmte Zeit nach dem Ende der Veranstaltung löscht ticketBAR alle
 Personendaten: Anmeldungen samt Verlauf und Mails, Team-Einladungen und
-Adressen an Einladungscodes. Die Frist ist am Veranstalter hinterlegt
+Adressen an Einladungscodes. Die Frist ist an der Einrichtung hinterlegt
 (Voreinstellung 180 Tage, siehe [Systemverwaltung](systemverwaltung.md)). Danach zeigt die Liste „Personendaten wurden am …
 gelöscht. Es bleiben nur anonyme Zahlen.“

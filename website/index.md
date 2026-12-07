@@ -33,7 +33,7 @@ sind — ganz ohne Konto.
 <div class="tb-ticket">
 <div class="tb-ticket__body">
 <p class="tb-ticket__kicker">Workshop · 2 Tage</p>
-<p class="tb-ticket__title">Design Thinking für Einsteiger</p>
+<p class="tb-ticket__title">Design Thinking für den Einstieg</p>
 <p class="tb-ticket__row">Do., 14.01.2027, 10:00–13:00 Uhr</p>
 <p class="tb-ticket__row">Fr., 15.01.2027, 10:00–13:00 Uhr</p>
 <p class="tb-ticket__row">Beispielgebäude, Raum 101</p>
@@ -43,7 +43,7 @@ sind — ganz ohne Konto.
 <div class="tb-ticket__stub"></div>
 </div>
 <div class="tb-quota">
-<p class="tb-quota__label"><span>Frühbucher</span><span>18 von 20</span></p>
+<p class="tb-quota__label"><span>Frühbuchung</span><span>18 von 20</span></p>
 <div class="tb-quota__bar"><span style="width:90%"></span></div>
 <p class="tb-quota__label"><span>Allgemein</span><span>40 von 40</span></p>
 <div class="tb-quota__bar"><span style="width:100%"></span></div>
@@ -54,7 +54,7 @@ sind — ganz ohne Konto.
 </div>
 
 <ul class="tb-facts">
-  <li><strong>Kontingente</strong><span>Frühbucher, allgemein, Reserve per Einladungscode</span></li>
+  <li><strong>Kontingente</strong><span>Frühbuchung, allgemein, Reserve per Einladungscode</span></li>
   <li><strong>Nachrückerliste</strong><span>freie Plätze gehen automatisch weiter</span></li>
   <li><strong>Mails mit Kalender</strong><span>Bestätigung, Erinnerung, Änderungen</span></li>
   <li><strong>Zusage</strong><span>„Kommen Sie?“ vor dem Termin, sonst rückt jemand nach</span></li>
@@ -83,7 +83,7 @@ sind — ganz ohne Konto.
 
 -   :material-account-group-outline: __Gemeinsam im Team__
 
-    Alle im Team sehen dieselbe Teilnehmerliste mit Status, Antworten und
+    Alle im Team sehen dieselbe Liste der Teilnehmenden mit Status, Antworten und
     Verlauf, schreiben interne Notizen und laden die Liste als CSV oder Excel
     herunter.
 
@@ -109,7 +109,7 @@ sind — ganz ohne Konto.
 -   :material-code-tags: __Einbetten__
 
     Den fertigen Code kopieren und als HTML-Element in die Website einfügen —
-    eine Veranstaltung oder alle eines Veranstalters.
+    eine Veranstaltung oder alle einer Einrichtung.
 
 </div>
 
@@ -152,7 +152,7 @@ sind — ganz ohne Konto.
 
 -   :material-shield-account-outline: __Je Veranstaltung__
 
-    Teilnehmerdaten gehören zur jeweiligen Veranstaltung und werden nicht
+    Daten der Teilnehmenden gehören zur jeweiligen Veranstaltung und werden nicht
     heimlich veranstaltungsübergreifend zusammengeführt.
 
 -   :material-delete-clock-outline: __Löschfrist__

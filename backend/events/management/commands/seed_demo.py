@@ -217,7 +217,7 @@ class Command(BaseCommand):
                 room=room_two,
             )
             Item.objects.create(
-                event=event, title_de="Nutzertests auswerten", title_en="Evaluating user tests",
+                event=event, title_de="Usability-Tests auswerten", title_en="Evaluating user tests",
                 duration_minutes=45, track=practice,
             )
             # Published, so there is a public program to try out.

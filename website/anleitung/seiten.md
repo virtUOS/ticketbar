@@ -41,8 +41,8 @@ jedoch unveröffentlicht.
 ## Öffentliche Seiten
 
 Veröffentlichte öffentliche Seiten erscheinen auf der Veranstaltungsseite als
-Reiter nach **Übersicht**, unter `/e/<Veranstaltung>/<Seite>`. Besucherinnen und
-Besucher mit englischer Oberfläche sehen den deutschen Text, wenn es keinen
+Reiter nach **Übersicht**, unter `/e/<Veranstaltung>/<Seite>`. Wer die
+englische Oberfläche nutzt, sieht den deutschen Text, wenn es keinen
 englischen gibt.
 
 ## Nur für Angemeldete
@@ -68,4 +68,4 @@ Jede veröffentlichte öffentliche Seite lässt sich einzeln in die eigene Websi
 einbinden. Die Karte **Einbinden** im Reiter **Übersicht** bietet je Seite einen
 Code ([Einbinden](einbinden.md)); die Adresse lautet
 `/embed?event=<Veranstaltung>&page=<Seite>&lang=de` (oder `en`). Die Reiter im
-Rahmen halten Besucher im eingebetteten Bereich.
+Rahmen halten Besuchende im eingebetteten Bereich.
