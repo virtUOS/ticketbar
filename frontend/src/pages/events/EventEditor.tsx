@@ -28,6 +28,7 @@ import { confirmRemovedDays } from "../../lib/programDays";
 import { daysParams, sameDays, validateDays } from "../../lib/schedule";
 import { useApi } from "../../lib/useApi";
 import { EmbedCode } from "./EmbedCode";
+import { VenueDetails } from "./VenueDetails";
 import { hasRole, useSession } from "../../session";
 
 // RichTextEditor is imported statically, never via React.lazy/Suspense: tiptap's
@@ -210,6 +211,7 @@ export function EventOverview() {
   // Active venues, plus the event's current one even if it was deactivated since.
   const venueOptions = (venues.data ?? []).filter((v) => v.is_active || v.id === event.venue);
   const venuesUnavailable = !!venues.error;
+  const chosenVenue = form.venue === null ? undefined : venues.data?.find((v) => v.id === form.venue);
 
   const translated = (field: "title" | "summary" | "description") => ({
     values: { de: form[`${field}_de`], en: form[`${field}_en`] },
@@ -315,11 +317,12 @@ export function EventOverview() {
           </Field>
           <Field label={form.venue === null ? t("Place (free text)") : t("Additional place details")}
                  error={fieldError(fields, "location_text", t)}
-                 hint={form.venue === null ? t("E.g. address and room.") : t("Optional, e.g. \"Foyer\".")}>
+                 hint={form.venue === null ? t("E.g. address and room.") : t("Optional, shown in addition to the venue details below, e.g. \"Foyer\".")}>
             <TextArea rows={3} maxLength={2000} value={form.location_text} disabled={readOnly}
                       onChange={(e) => set({ location_text: e.target.value })} />
           </Field>
         </div>
+        {chosenVenue && <VenueDetails venue={chosenVenue} />}
         <Field label={t("Online link")} error={fieldError(fields, "online_url", t)}
                hint={t("Optional, e.g. a video conference link.")}>
           <TextInput type="url" placeholder="https://" value={form.online_url} disabled={readOnly}

@@ -6,6 +6,8 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { TranslationFormProvider } from "@basicbar/ui";
+import { translateContent } from "../translation";
 
 export function Dialog({ title, onClose, children, wide = false }: {
   title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -43,7 +45,12 @@ export function Dialog({ title, onClose, children, wide = false }: {
             <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
-        {children}
+        {/* Own provider: the page's floating "translate all" controls sit behind the
+            overlay, so the dialog's translatable fields get controls inside the dialog. */}
+        <TranslationFormProvider translate={translateContent}
+                                 controlsClassName="sticky bottom-0 mt-4 pt-2">
+          {children}
+        </TranslationFormProvider>
       </div>
     </div>
   );
