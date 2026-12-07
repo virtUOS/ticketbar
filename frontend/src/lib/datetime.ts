@@ -58,3 +58,35 @@ export function fromLocalInput(value: string): string | null {
   // No exact match: the wall time falls into the spring gap; the old offset moves it forward.
   return new Date(exact ?? wall - before).toISOString();
 }
+
+/** Hour used when a date is picked before an hour. */
+export const DEFAULT_HOUR = "09:00";
+
+/** Date part ("YYYY-MM-DD") and time part ("HH:mm") of a local input value; "" when missing. */
+export function splitLocal(value: string): { date: string; time: string } {
+  const m = LOCAL.exec(value);
+  return m ? { date: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}` } : { date: "", time: "" };
+}
+
+/** New value after the date changed: empty date clears the whole value, a new date keeps the time. */
+export function withDate(value: string, date: string): string {
+  if (!date) return "";
+  return `${date}T${splitLocal(value).time || DEFAULT_HOUR}`;
+}
+
+/** New value after the hour changed; without a date nothing can be set. */
+export function withHour(value: string, time: string): string {
+  const { date } = splitLocal(value);
+  return date ? `${date}T${time}` : "";
+}
+
+/** Full hours "00:00" … "23:00"; a time off the full hour (older data) is kept as an extra
+ *  option marked `previous`, so opening and saving the form changes nothing. */
+export function hourOptions(time: string): { value: string; previous: boolean }[] {
+  const hours = Array.from({ length: 24 }, (_, h) => ({ value: `${pad(h)}:00`, previous: false }));
+  if (time && !hours.some((o) => o.value === time)) {
+    hours.push({ value: time, previous: true });
+    hours.sort((a, b) => a.value.localeCompare(b.value));
+  }
+  return hours;
+}

@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TranslatableField } from "@basicbar/ui";
 import { patchEvent } from "../../api/manage";
+import { DateHourInput } from "../../components/DateHourInput";
 import { Button, Card, ErrorNote, Field, TextInput } from "../../components/ui";
 import { parseReminderDays, showsPromoteWarning } from "../../lib/attendance";
 import { parseDurations } from "../../lib/contributions";
@@ -57,13 +58,11 @@ export function EventSettings() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("Registration opens")} error={fieldError(fields, "registration_opens_at", t)}
                    hint={t("Optional. Empty: as soon as the event is published.")}>
-              <TextInput type="datetime-local" value={form.registration_opens_at}
-                         onChange={(e) => set({ registration_opens_at: e.target.value })} />
+              <DateHourInput value={form.registration_opens_at} onChange={(v) => set({ registration_opens_at: v })} />
             </Field>
             <Field label={t("Registration closes")} error={fieldError(fields, "registration_closes_at", t)}
                    hint={t("Optional. Empty: when the event starts.")}>
-              <TextInput type="datetime-local" value={form.registration_closes_at}
-                         onChange={(e) => set({ registration_closes_at: e.target.value })} />
+              <DateHourInput value={form.registration_closes_at} onChange={(v) => set({ registration_closes_at: v })} />
             </Field>
           </div>
           <Field label={t("Companions per registration (max.)")} error={fieldError(fields, "max_companions", t)}
@@ -159,13 +158,11 @@ export function EventSettings() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t("Submissions open")} error={fieldError(fields, "submissions_open_at", t)}
                        hint={t("Optional. Empty: right away.")}>
-                  <TextInput type="datetime-local" value={form.submissions_open_at}
-                             onChange={(e) => set({ submissions_open_at: e.target.value })} />
+                  <DateHourInput value={form.submissions_open_at} onChange={(v) => set({ submissions_open_at: v })} />
                 </Field>
                 <Field label={t("Submissions close")} error={fieldError(fields, "submissions_close_at", t)}
                        hint={t("Optional. Empty: no deadline.")}>
-                  <TextInput type="datetime-local" value={form.submissions_close_at}
-                             onChange={(e) => set({ submissions_close_at: e.target.value })} />
+                  <DateHourInput value={form.submissions_close_at} onChange={(v) => set({ submissions_close_at: v })} />
                 </Field>
               </div>
               <Field label={t("Allowed durations (minutes)")}

@@ -31,7 +31,9 @@ Zugang
     **Nur mit Einladungscode** — nur wer einen Code hat (siehe unten).
 
 Offen ab / Offen bis
-:   Optional ein Zeitfenster, z. B. das Ende der Frühbuchungsphase.
+:   Optional ein Zeitfenster, z. B. das Ende der Frühbuchungsphase. Sie wählen
+    ein Datum und eine volle Stunde. Leer bleibt das Kontingent so lange offen
+    wie die Anmeldung insgesamt (siehe **Einstellungen**).
 
 Annahme
 :   **Automatisch** — angenommen, solange Plätze frei sind.
@@ -47,7 +49,7 @@ Wenn voll
 
 Freie Plätze weitergeben
 :   Optional: Unter **Freie Plätze übergeben an …** ein anderes Kontingent
-    wählen und unter **… am** den Zeitpunkt. Dann gehen die freien Plätze
+    wählen und unter **… am** den Zeitpunkt (Datum und volle Stunde). Dann gehen die freien Plätze
     dieses Kontingents zu diesem Zeitpunkt in das andere über, z. B. nicht
     genutzte Gast-Plätze in das allgemeine Kontingent. Danach trägt das
     Kontingent die Marke **Übergeben**.
@@ -98,8 +100,8 @@ Persönliche Codes
     dann gilt jeder Code nur für diese Adresse und lässt sich aus ticketBAR
     verschicken. Oder als **Anzahl ohne Adresse**, um sie selbst zu verteilen.
 
-Optional begrenzt **Gültig bis** die Laufzeit; ohne Datum bleibt der Code
-gültig.
+Optional begrenzt **Gültig bis** (Datum und volle Stunde) die Laufzeit; ohne
+Datum bleibt der Code gültig.
 
 ### Codes weitergeben
 

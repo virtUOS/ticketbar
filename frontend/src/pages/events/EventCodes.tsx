@@ -9,6 +9,7 @@ import { Link2 } from "lucide-react";
 import { createCodes, deleteCode, listCodes, sendCodes } from "../../api/manage";
 import type { InviteCode, InviteCodeInput, InviteKind, Quota } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
+import { DateHourInput } from "../../components/DateHourInput";
 import { Dialog } from "../../components/Dialog";
 import { ResultList } from "../../components/ResultList";
 import { RowActions } from "../../components/RowActions";
@@ -308,7 +309,7 @@ function CreateCodesDialog({ eventId, quota, onClose, onCreated }: {
           </>
         )}
         <Field label={t("Valid until")} error={fieldError(fields, "expires_at", t)} hint={t("Optional. Without a date the code stays valid.")}>
-          <TextInput type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+          <DateHourInput value={expiresAt} onChange={(v) => setExpiresAt(v)} />
         </Field>
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>{t("Cancel")}</Button>
