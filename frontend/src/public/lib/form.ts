@@ -38,8 +38,8 @@ export type PublicEvent = {
   summary: string;
   /** Sanitized HTML (nh3 in the backend). */
   description: string;
-  starts_at: string;
-  ends_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
   days?: { starts_at: string; ends_at: string }[];
   location_line: string;
   directions: string;
@@ -215,9 +215,15 @@ export function resultMessage(status: string, verification: boolean): { title: s
   };
 }
 
-/** Whether the registration form is shown. The public `state` only knows
+/** Whether the registration form is shown (always in the preview). The public `state` only knows
  *  public quotas; a valid code for this event decides by the event-level flag. */
-export function formVisibility(state: EventState, invited: boolean, codeRegistrationOpen: boolean): boolean {
+export function formVisibility(
+  state: EventState,
+  invited: boolean,
+  codeRegistrationOpen: boolean,
+  preview = false,
+): boolean {
+  if (preview) return true;
   if (invited) return codeRegistrationOpen;
   return state === "open" || state === "waitlist";
 }

@@ -52,6 +52,16 @@ Standardfrage mit einem Klick. Danach ist es eine normale Frage dieser
 Veranstaltung; Sie können sie anpassen. Die Vorlagen pflegen die Systemadmins
 ([Systemverwaltung](systemverwaltung.md)).
 
+## Formular ansehen
+
+**Anmeldeformular ansehen** öffnet in einem neuen Tab das Formular so, wie es
+Interessierte sehen: mit Ihren Fragen, aber ohne Anmeldemöglichkeit. Das geht
+in jedem Status, auch bei Entwürfen und im reinen Lesemodus. Solange die
+Verwaltungsseite geöffnet ist, hält sie den Link selbstständig aktuell. Ein
+bereits geöffneter Vorschau-Tab läuft dagegen nach etwa einer Stunde ab; öffnen
+Sie ihn dann einfach erneut über den Knopf. Den gleichen Knopf
+finden Sie in der Karte **Einbinden** im Reiter **Übersicht**.
+
 ## Nach dem Veröffentlichen
 
 - Neue Fragen sehen nur **künftige** Anmeldungen. Wer schon angemeldet ist,

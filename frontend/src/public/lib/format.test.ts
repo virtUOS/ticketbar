@@ -70,6 +70,13 @@ describe("formatDays / formatEventWhen / formatEventShort", () => {
     expect(formatEventWhen({ ...base, days: [D1, D2] }, "de")).toHaveLength(2);
   });
 
+  it("has no lines for an event without dates (draft)", () => {
+    const draft = { starts_at: null, ends_at: null, days: [] };
+    expect(formatEventWhen(draft, "de")).toEqual([]);
+    expect(formatEventWhen({ starts_at: null, ends_at: null }, "de")).toEqual([]);
+    expect(formatEventShort(draft, "de")).toBe("");
+  });
+
   it("falls back to starts_at/ends_at without days", () => {
     const ev = { starts_at: D1.starts_at, ends_at: D1.ends_at };
     expect(formatEventWhen(ev, "de")).toEqual(["02.12.2026, 09:00–12:30"]);

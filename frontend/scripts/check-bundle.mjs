@@ -2,8 +2,8 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 /** Fails if the gzip size of the public entry (JS + CSS incl. all imported
- *  chunks) exceeds the budget. Reads the Vite manifest, so run it after
- *  `npm run build`. */
+ *  chunks) exceeds the budget. Reads the Vite manifest; `npm run check:bundle`
+ *  builds first, so the measurement is never taken from a stale `dist/`. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

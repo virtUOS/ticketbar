@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listPages } from "../../api/manage";
 import type { Event, ManagedPage } from "../../api/types";
+import { FormPreviewButton } from "../../components/FormPreviewButton";
 import { Toast, useToast } from "../../components/Toast";
 import { Button, Card, Segmented } from "../../components/ui";
 import { eventSnippet, organizerSnippet, pageSnippet, programSnippet, type EmbedLang } from "../../lib/embedCode";
@@ -89,6 +90,12 @@ export function EmbedCode({ event }: { event: Event }) {
           {t("Open preview")}<span className="sr-only"> ({t("opens in a new tab")})</span>
         </a>
       </p>
+      <div>
+        <FormPreviewButton eventId={event.id} />
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          {t("Shows the registration form as the public page would, also before publishing.")}
+        </p>
+      </div>
       <Toast message={toast} />
     </Card>
   );

@@ -490,6 +490,8 @@
   "Copying failed. Select the code and copy it manually.": "Kopieren fehlgeschlagen. Markieren Sie den Code und kopieren Sie ihn von Hand.",
   "The operators must allow the TYPO3 domain for embedding first (TICKETBAR_FRAME_ANCESTORS); otherwise the browser blocks the frame.": "Der Betrieb muss die TYPO3-Domain zuvor fürs Einbetten freigeben (TICKETBAR_FRAME_ANCESTORS); sonst blockiert der Browser den Rahmen.",
   "Open preview": "Vorschau öffnen",
+  "View registration form": "Anmeldeformular ansehen",
+  "Shows the registration form as the public page would, also before publishing.": "Zeigt das Anmeldeformular wie die öffentliche Seite, auch vor dem Veröffentlichen.",
   "opens in a new tab": "öffnet in einem neuen Tab",
   "Duration": "Dauer",
   "Hours": "Stunden",

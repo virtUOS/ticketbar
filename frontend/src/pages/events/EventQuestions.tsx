@@ -12,6 +12,7 @@ import {
 import type { MessageStatus, Question, QuestionInput } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { Dialog } from "../../components/Dialog";
+import { FormPreviewButton } from "../../components/FormPreviewButton";
 import { QUESTION_FORM_FIELDS, QUESTION_KINDS, QuestionFields } from "../../components/QuestionFields";
 import { RowActions } from "../../components/RowActions";
 import {
@@ -84,7 +85,9 @@ export function EventQuestions() {
         <PageIntro>
           {t("Name and e-mail address are always asked. Add further questions for the registration form here.")}
         </PageIntro>
-        {!readOnly && (
+        <div className="flex flex-wrap items-start gap-2">
+          <FormPreviewButton eventId={event.id} />
+          {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
             {activeTemplates.length > 0 && (
               <Select aria-label={t("From template")} className="!w-auto" value="" disabled={applying}
@@ -99,7 +102,8 @@ export function EventQuestions() {
               <AddLabel>{t("New question")}</AddLabel>
             </Button>
           </div>
-        )}
+          )}
+        </div>
       </div>
       {published && (
         <p role="note" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">

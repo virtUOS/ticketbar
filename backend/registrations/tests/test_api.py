@@ -2,6 +2,7 @@
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
 import json
+import time
 from datetime import timedelta
 
 from django.core import mail
@@ -1163,3 +1164,62 @@ class AnswerApiTests(ApiTestCase):
         qs = {q["id"]: q for q in data["questions"]}
         self.assertFalse(qs[hidden.id]["open"])
         self.assertEqual(qs[hidden.id]["answer"], "ok")
+
+
+@override_settings(
+    TICKETBAR_THROTTLE_WRITE="1000/hour", TICKETBAR_THROTTLE_READ="1000/hour"
+)
+class PreviewApiTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.ev = make_event(slug="entwurf", status=Event.Status.DRAFT, title="Entwurf")
+        Question.objects.create(event=self.ev, label="Frage", kind="text", position=0)
+
+    def get(self, token):
+        return self.client.get(f"/api/public/preview/{token}/")
+
+    def test_draft_preview(self):
+        from registrations.preview import make_preview_token
+
+        resp = self.get(make_preview_token(self.ev.pk))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        body = resp.json()
+        self.assertEqual(body["title"], "Entwurf")
+        self.assertTrue(body["preview"])
+        self.assertEqual(resp["Cache-Control"], "no-store")
+        self.assertEqual(len(body["questions"]), 1)
+
+    def test_expired(self):
+        from unittest import mock
+
+        from registrations.preview import make_preview_token
+
+        token = make_preview_token(self.ev.pk)
+        with mock.patch("django.core.signing.time.time", return_value=time.time() + 10**6):
+            resp = self.get(token)
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json(), {"code": "preview_expired"})
+
+    def test_tampered_and_deleted(self):
+        from registrations.preview import make_preview_token
+
+        token = make_preview_token(self.ev.pk)
+        last = token[-1]
+        tampered = token[:-1] + ("A" if last != "A" else "B")
+        resp = self.get(tampered)
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json(), {"code": "not_found"})
+        self.assertEqual(self.get("müll").status_code, 404)
+        self.ev.delete()
+        resp = self.get(token)
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json(), {"code": "not_found"})
+
+    def test_side_effect_free(self):
+        from registrations.preview import make_preview_token
+
+        before = Event.objects.filter(pk=self.ev.pk).values().get()
+        self.get(make_preview_token(self.ev.pk))
+        self.assertEqual(Registration.objects.count(), 0)
+        self.assertEqual(Event.objects.filter(pk=self.ev.pk).values().get(), before)

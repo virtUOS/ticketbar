@@ -19,6 +19,7 @@ from rest_framework.views import APIView, exception_handler
 
 from common.throttling import PublicReadThrottle, PublicWriteThrottle
 from events import codes
+from events.models import Event
 from mailing.ics import ICS_FILENAME, build_ics
 from organizers.models import Organizer
 from registrations import services
@@ -30,6 +31,7 @@ from registrations.directory import (
 )
 from registrations.engine.status import CONFIRMED, PENDING
 from registrations.models import Registration
+from registrations.preview import PreviewExpired, PreviewInvalid, read_preview_token
 from registrations.serializers import (
     LANGUAGES,
     AnswerInputSerializer,
@@ -105,6 +107,27 @@ class PublicEventView(_PublicView):
             return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
         with translation.override(_request_language(request)):
             return Response(public_event(event))
+
+
+class PublicPreviewView(_PublicView):
+    """Public data of any event (also drafts) for a signed preview key."""
+
+    def get(self, request, token):
+        try:
+            event_id = read_preview_token(token)
+        except PreviewExpired:
+            return Response({"code": "preview_expired"}, status=http.HTTP_404_NOT_FOUND)
+        except PreviewInvalid:
+            return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
+        event = (
+            Event.objects.select_related("venue", "organizer").filter(pk=event_id).first()
+        )
+        if event is None:
+            return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
+        with translation.override(_request_language(request)):
+            response = Response({**public_event(event), "preview": True})
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class DirectoryView(_PublicView):

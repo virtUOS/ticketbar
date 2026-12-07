@@ -192,6 +192,11 @@ describe("formVisibility", () => {
   it("event-level closed + valid code: no form", () => {
     expect(formVisibility("open", true, false)).toBe(false);
   });
+  it("preview: always shows the form, whatever the state", () => {
+    for (const s of ["full", "closed", "not_yet", "open", "waitlist"] as const) {
+      expect(formVisibility(s, false, false, true)).toBe(true);
+    }
+  });
   it("no code: only open and waitlist show the form", () => {
     expect(formVisibility("open", false, true)).toBe(true);
     expect(formVisibility("waitlist", false, true)).toBe(true);
