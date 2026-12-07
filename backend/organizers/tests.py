@@ -100,6 +100,43 @@ class AdminMigrationTests(TransactionTestCase):
         )
 
 
+class EditorToMemberMigrationTests(TransactionTestCase):
+    migrate_from = [("organizers", "0008_delete_groupgrant")]
+    migrate_to = [("organizers", "0009_editor_to_member")]
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_editor_membership_and_invitation_migrated(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old = executor.loader.project_state(self.migrate_from).apps
+        org = old.get_model("organizers", "Organizer").objects.create(
+            name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"
+        )
+        user_model = old.get_model("accounts", "User")
+        users = [user_model.objects.create(username=f"u{i}", subject=f"s{i}") for i in range(3)]
+        for user, role in zip(users, ("editor", "admin", "member")):
+            old.get_model("organizers", "Membership").objects.create(
+                organizer=org, user=user, role=role
+            )
+        old.get_model("organizers", "OrganizerInvitation").objects.create(
+            organizer=org, email="e@x.de", role="editor", invited_by=users[1],
+            expires_at="2099-01-01T00:00:00Z",
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_to)
+        new = executor.loader.project_state(self.migrate_to).apps
+        roles = dict(new.get_model("organizers", "Membership").objects.values_list("user_id", "role"))
+        self.assertEqual(roles, {users[0].pk: "member", users[1].pk: "admin", users[2].pk: "member"})
+        self.assertEqual(
+            list(new.get_model("organizers", "OrganizerInvitation").objects.values_list("role", flat=True)),
+            ["member"],
+        )
+
+
 class PurgeOldInvitationsTests(TestCase):
     def test_purge_old_invitations(self):
         from django.utils import timezone

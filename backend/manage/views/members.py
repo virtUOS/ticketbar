@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Universität Osnabrück (virtUOS)
 
-"""An organizer's members (admin, editor, member) and invitations to join.
+"""An organizer's members (admin, member) and invitations to join.
 
-Everyone with a membership sees the list; members and editors may add or
+Everyone with a membership sees the list; members may add or
 invite further *members* only, never raise anyone's level (admins decide
 levels). Changes take a lock on the organizer, so two admins cannot remove
 or demote each other into "no admin left".
@@ -27,6 +27,12 @@ from manage.views.team import parse_user_or_email
 from organizers.models import Membership, Organizer, OrganizerInvitation
 
 MAIL_PREFIX = "org-invite"
+
+# The editor level is no longer offered (existing ones became members); the
+# model keeps the value so rank checks stay valid.
+ADD_ROLES = ("member", "admin")
+INVITE_ROLES = ("member",)
+CHANGE_ROLES = ("member", "admin")
 
 
 def _name(user, viewer, viewer_is_admin):
@@ -150,13 +156,11 @@ class MemberListView(ManageAPIView):
         is_admin = is_admin_of(request.user, organizer)
         user, email = parse_user_or_email(request.data)
         if user is not None:
-            role = _parse_role(request.data, Membership.Role.values, default="member")
+            role = _parse_role(request.data, ADD_ROLES, default="member")
             if role != Membership.Role.MEMBER and not is_admin:
                 raise PermissionDenied
             return self._add(request.user, is_admin, organizer, user, role)
-        role = _parse_role(request.data, OrganizerInvitation.Role.values, default="member")
-        if role != OrganizerInvitation.Role.MEMBER and not is_admin:
-            raise PermissionDenied
+        role = _parse_role(request.data, INVITE_ROLES, default="member")
         return self._invite(request.user, is_admin, organizer, email, role)
 
     def _add(self, viewer, is_admin, organizer, user, role):
@@ -206,7 +210,7 @@ class MemberDetailView(ManageAPIView):
         is_admin = is_admin_of(request.user, organizer)
         if not is_admin:
             raise PermissionDenied
-        role = _parse_role(request.data, Membership.Role.values)
+        role = _parse_role(request.data, CHANGE_ROLES)
         with transaction.atomic():
             _lock(organizer)
             membership = (

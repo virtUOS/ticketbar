@@ -208,7 +208,7 @@ class GetOrganizerForMemberTests(TestCase):
 
 class AddTests(MembersSetup):
     def test_admin_adds_with_any_role(self):
-        for role in ("member", "editor", "admin"):
+        for role in ("member", "admin"):
             with self.subTest(role=role):
                 user = self.make_user()
                 resp = self.post({"user_id": user.pk, "role": role}, by=self.admin)
@@ -223,7 +223,7 @@ class AddTests(MembersSetup):
 
     def test_system_admin_with_member_membership_acts_as_admin(self):
         Membership.objects.create(organizer=self.hoi, user=self.sysadmin, role="member")
-        resp = self.post({"user_id": self.other.pk, "role": "editor"}, by=self.sysadmin)
+        resp = self.post({"user_id": self.other.pk, "role": "admin"}, by=self.sysadmin)
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.json()["email"], "otto@example.org")
 
@@ -241,12 +241,10 @@ class AddTests(MembersSetup):
     def test_member_cannot_escalate(self):
         for by in (self.member, self.editor):
             with self.subTest(by=by.username):
-                resp = self.post({"user_id": self.other.pk, "role": "editor"}, by=by)
-                self.assertEqual(resp.status_code, 403)
                 resp = self.post({"user_id": self.other.pk, "role": "admin"}, by=by)
                 self.assertEqual(resp.status_code, 403)
-                resp = self.post({"email": "x@example.org", "role": "editor"}, by=by)
-                self.assertEqual(resp.status_code, 403)
+                resp = self.post({"email": "x@example.org", "role": "admin"}, by=by)
+                self.assertEqual(resp.status_code, 400)
                 resp = self.as_user(by).patch(
                     self.member_url(by), {"role": "admin"}, format="json"
                 )
@@ -317,12 +315,12 @@ class AddTests(MembersSetup):
 
 class InviteTests(MembersSetup):
     def test_invite_sends_mail_with_key(self):
-        resp = self.post({"email": " Neu@Example.org ", "role": "editor"}, by=self.admin)
+        resp = self.post({"email": " Neu@Example.org ", "role": "member"}, by=self.admin)
         self.assertEqual(resp.status_code, 201)
         invitation = OrganizerInvitation.objects.get()
         self.assertEqual(
             (invitation.email, invitation.role, invitation.invited_by, invitation.organizer),
-            ("neu@example.org", "editor", self.admin, self.hoi),
+            ("neu@example.org", "member", self.admin, self.hoi),
         )
         self.assertEqual(
             invitation.expires_at - invitation.created_at, timedelta(days=14)
@@ -330,7 +328,7 @@ class InviteTests(MembersSetup):
         body = resp.json()
         self.assertEqual(body["id"], invitation.pk)
         self.assertEqual(body["email"], "neu@example.org")
-        self.assertEqual(body["role"], "editor")
+        self.assertEqual(body["role"], "member")
         self.assertEqual(body["invited_by"], "Hanna Admin")
         self.assertTrue(body["can_manage"])
         self.assertNotIn(invitation.token, resp.content.decode())
@@ -344,7 +342,7 @@ class InviteTests(MembersSetup):
         self.assertIn(f"https://tickets.example.org/einladung/{invitation.token}", sent.body_text)
         self.assertIn("Hanna Admin", sent.body_text)
         self.assertIn("HOI", sent.body_text)
-        self.assertIn("Redaktion", sent.body_text)
+        self.assertIn("Mitglied", sent.body_text)
         self.assertEqual(len(mail.outbox), 1)
 
     def test_invite_mail_in_english_and_default_reply_to(self):
@@ -428,18 +426,38 @@ class InviteTests(MembersSetup):
 
 
 class RoleAndRemoveTests(MembersSetup):
-    def test_admin_changes_role(self):
+    def test_editor_role_rejected(self):
+        invalid = {"code": "invalid", "fields": {"role": ["invalid"]}}
+        resp = self.post({"user_id": self.other.pk, "role": "editor"}, by=self.admin)
+        self.assertEqual((resp.status_code, resp.json()), (400, invalid))
+        resp = self.post({"email": "x@example.org", "role": "editor"}, by=self.admin)
+        self.assertEqual((resp.status_code, resp.json()), (400, invalid))
         resp = self.as_user(self.admin).patch(
             self.member_url(self.member), {"role": "editor"}, format="json"
         )
+        self.assertEqual((resp.status_code, resp.json()), (400, invalid))
+        self.assertEqual(Membership.objects.get(user=self.member).role, "member")
+        self.assertFalse(Membership.objects.filter(user=self.other).exists())
+        self.assertFalse(OrganizerInvitation.objects.exists())
+
+    def test_admin_invite_rejected(self):
+        resp = self.post({"email": "x@example.org", "role": "admin"}, by=self.admin)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"role": ["invalid"]})
+        self.assertFalse(OrganizerInvitation.objects.exists())
+
+    def test_admin_changes_role(self):
+        resp = self.as_user(self.admin).patch(
+            self.member_url(self.member), {"role": "admin"}, format="json"
+        )
         self.assertEqual(resp.status_code, 200)
         body = resp.json()
-        self.assertEqual((body["user_id"], body["role"]), (self.member.pk, "editor"))
+        self.assertEqual((body["user_id"], body["role"]), (self.member.pk, "admin"))
         self.assertEqual(body["email"], "mia@example.org")
-        self.assertEqual(Membership.objects.get(user=self.member).role, "editor")
-        resp = self.client.patch(self.member_url(self.member), {"role": "admin"}, format="json")
-        self.assertEqual(resp.status_code, 200)
         self.assertEqual(Membership.objects.get(user=self.member).role, "admin")
+        resp = self.client.patch(self.member_url(self.member), {"role": "member"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Membership.objects.get(user=self.member).role, "member")
         resp = self.client.patch(self.member_url(self.member), {"role": "chef"}, format="json")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json(), {"code": "invalid", "fields": {"role": ["invalid"]}})
@@ -460,7 +478,7 @@ class RoleAndRemoveTests(MembersSetup):
         resp = client.delete(self.member_url(self.admin))
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "last_admin"})
-        resp = client.patch(self.member_url(self.admin), {"role": "editor"}, format="json")
+        resp = client.patch(self.member_url(self.admin), {"role": "member"}, format="json")
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(Membership.objects.get(user=self.admin).role, "admin")
 
@@ -484,7 +502,7 @@ class RoleAndRemoveTests(MembersSetup):
         resp = client.delete(self.member_url(self.admin))
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "last_admin"})
-        resp = client.patch(self.member_url(self.admin), {"role": "editor"}, format="json")
+        resp = client.patch(self.member_url(self.admin), {"role": "member"}, format="json")
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(resp.json(), {"code": "last_admin"})
         # Keeping the admin level is fine.
@@ -529,7 +547,7 @@ class RoleAndRemoveTests(MembersSetup):
             client = self.as_user(user)
             resp = client.delete(self.member_url(self.member))
             self.assertEqual(resp.status_code, status)
-            resp = client.patch(self.member_url(self.member), {"role": "editor"}, format="json")
+            resp = client.patch(self.member_url(self.member), {"role": "admin"}, format="json")
             self.assertEqual(resp.status_code, status)
         self.assertEqual(Membership.objects.filter(organizer=self.hoi).count(), 3)
         self.assertEqual(Membership.objects.get(user=self.member).role, "member")
@@ -566,7 +584,7 @@ class RoleAndRemoveTests(MembersSetup):
         Membership.objects.filter(user=self.editor).update(role="admin")
         client = self.as_user(self.admin)
         cases = [
-            lambda: client.patch(self.member_url(self.member), {"role": "editor"}, format="json"),
+            lambda: client.patch(self.member_url(self.member), {"role": "admin"}, format="json"),
             lambda: client.delete(self.member_url(self.member)),
             lambda: client.delete(self.member_url(self.editor)),
         ]
@@ -615,9 +633,8 @@ class InvitationManageTests(MembersSetup):
         self.assertTrue(SentMail.objects.filter(key=f"org-invite:{own.pk}:2").exists())
 
     def test_demoted_admin_cannot_renew_editor_invitation(self):
-        resp = self.post({"email": "x@example.org", "role": "editor"}, by=self.admin)
-        self.assertEqual(resp.status_code, 201)
-        invitation = OrganizerInvitation.objects.get()
+        # A legacy invitation: the level is no longer offered, the row may remain.
+        invitation = self.make_invitation(email="x@example.org", role="editor", by=self.admin)
         Membership.objects.filter(user=self.editor).update(role="admin")
         resp = self.as_user(self.editor).patch(
             self.member_url(self.admin), {"role": "member"}, format="json"
@@ -633,7 +650,7 @@ class InvitationManageTests(MembersSetup):
             (invitation.resent_count, invitation.role, invitation.invited_by),
             (0, "editor", self.admin),
         )
-        self.assertEqual(SentMail.objects.count(), 1)
+        self.assertEqual(SentMail.objects.count(), 0)
         # A member-level invitation of their own may still be renewed, and
         # withdrawing the editor invitation (removing access) is fine.
         own = self.make_invitation(email="y@example.org", by=self.admin)
