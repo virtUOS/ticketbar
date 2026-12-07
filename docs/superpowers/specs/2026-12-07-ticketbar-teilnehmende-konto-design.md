@@ -1,6 +1,6 @@
 # Uni-Plätze, Konto für Teilnehmende, Themenbereiche – Design
 
-Stand: 2026-12-07 · Status: Entwurf zur Freigabe · Anlass: manuelle Review
+Stand: 2026-12-07 · Status: freigegeben · Anlass: manuelle Review
 Grundlage: `2026-11-24-ticketbar-design.md` (§5, §6.2, §6.4, §6.8, §6.9, §7 Stufe 3)
 
 ## 1. Worum es geht und warum
