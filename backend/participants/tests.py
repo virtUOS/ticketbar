@@ -8,12 +8,14 @@ from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.exceptions import SuspiciousOperation
 from django.test import TestCase, override_settings
 from django.utils.timezone import now
 from rest_framework.test import APIClient
 
 from events.testing import make_event, make_quota
 from participants.models import UniProof
+from participants.oidc import fetch_claims
 from participants.proofs import ProofError, claim, find, purge_expired, store_login
 
 NOW = now()
@@ -135,6 +137,7 @@ class StartTests(TestCase):
             response = self.start(site=site)
             self.assertEqual(response.status_code, 200, site)
             self.assertContains(response, "csrfmiddlewaretoken")
+            self.assertEqual(response["X-Frame-Options"], "DENY")
             self.assertNotIn("oidc_states", self.client.session)
             self.assertNotIn("participant_login", self.client.session)
         client = self.client_class(enforce_csrf_checks=True)
@@ -162,6 +165,69 @@ class StartTests(TestCase):
     @override_settings(DEBUG=True)
     def test_same_site_is_enough_in_debug(self):
         self.assertIdpRedirect(self.start(site="same-site"), ["none"])
+
+
+BACKEND = "basicbar_auth.oidc.OIDCBackend"
+
+
+@override_settings(
+    **OIDC,
+    OIDC_OP_TOKEN_ENDPOINT="https://idp.example/token",
+    OIDC_OP_USER_ENDPOINT="https://idp.example/userinfo",
+    OIDC_OP_JWKS_ENDPOINT="https://idp.example/jwks",
+    OIDC_RP_CLIENT_SECRET="secret",
+)
+class FetchClaimsTests(TestCase):
+    def run_fetch(self, userinfo=None, token=None, code_verifier=None):
+        token = token or {"id_token": "idt", "access_token": "at"}
+        userinfo = userinfo or {"sub": "s1", "email": "a@uni.de"}
+        with (
+            mock.patch(f"{BACKEND}.get_token", return_value=token) as get_token,
+            mock.patch(f"{BACKEND}.verify_token", return_value={"sub": "s1"}) as verify,
+            mock.patch(f"{BACKEND}.get_userinfo", return_value=userinfo) as get_userinfo,
+            mock.patch(f"{BACKEND}.store_tokens") as store_tokens,
+            mock.patch(f"{BACKEND}.verify_claims") as verify_claims,
+            mock.patch(f"{BACKEND}.get_or_create_user") as get_or_create,
+        ):
+            try:
+                return fetch_claims(
+                    None, code="c", nonce="n", code_verifier=code_verifier,
+                    redirect_uri="https://t.example/cb",
+                )
+            finally:
+                self.calls = {
+                    "get_token": get_token, "verify": verify, "get_userinfo": get_userinfo,
+                }
+                store_tokens.assert_not_called()
+                verify_claims.assert_not_called()
+                get_or_create.assert_not_called()
+
+    def test_exchanges_code_and_returns_userinfo(self):
+        claims = self.run_fetch()
+        self.assertEqual(claims, {"sub": "s1", "email": "a@uni.de"})
+        payload = self.calls["get_token"].call_args.args[0]
+        self.assertEqual(
+            payload,
+            {
+                "client_id": "ticketbar", "client_secret": "secret",
+                "grant_type": "authorization_code", "code": "c",
+                "redirect_uri": "https://t.example/cb",
+            },
+        )
+        self.calls["verify"].assert_called_once_with("idt", nonce="n")
+        self.calls["get_userinfo"].assert_called_once_with("at", "idt", {"sub": "s1"})
+        self.assertEqual(get_user_model().objects.count(), 0)
+
+    def test_sends_code_verifier_when_given(self):
+        self.run_fetch(code_verifier="v" * 43)
+        self.assertEqual(self.calls["get_token"].call_args.args[0]["code_verifier"], "v" * 43)
+
+    def test_refuses_inconsistent_answers(self):
+        with self.assertRaises(SuspiciousOperation):
+            self.run_fetch(userinfo={"sub": "other", "email": "a@uni.de"})
+        with self.assertRaises(SuspiciousOperation):
+            self.run_fetch(token={"access_token": "at"})
+        self.calls["verify"].assert_not_called()
 
 
 @override_settings(**OIDC)
