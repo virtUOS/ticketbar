@@ -265,6 +265,25 @@ class PublicEventTests(ApiTestCase):
         for word in ("seats", "held", "confirmed", "Geheim", "auto_limit", "token"):
             self.assertNotIn(word, text)
 
+    def test_public_state_ignores_uni_quotas(self):
+        self.quota.seats = 0
+        self.quota.when_full = Quota.WhenFull.CLOSED
+        self.quota.save()
+        make_quota(self.ev, name="Uni", seats=3, uni_only=True)
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual(body["state"], "full")
+        self.assertEqual(body["uni_state"], "open")
+        self.assertEqual(body["quotas"], [{"name": "Allgemein", "state": "full"}])
+
+    def test_uni_state_closed_without_uni_quotas(self):
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual(body["uni_state"], "closed")
+
+    def test_uni_code_quota_not_in_uni_state(self):
+        make_quota(self.ev, name="VIP", access=Quota.Access.CODE, uni_only=True, seats=3)
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual(body["uni_state"], "closed")
+
     def test_quota_states(self):
         t = now()
         self.quota.seats = 1

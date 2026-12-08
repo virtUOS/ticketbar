@@ -118,12 +118,13 @@ def _iso(value):
     return serializers.DateTimeField().to_representation(value) if value else None
 
 
-def _public_quota_states(event, now):
+def _public_quota_states(event, now, uni=False):
+    """``(name, state, opens_at)`` of the code-free quotas: the general ones, or the uni-only ones."""
     names = dict(event.quotas.values_list("id", "name"))
     return [
         (names[s.id], quota_state(s, now), s.opens_at)
         for s in quota_states(event, lock=False)
-        if s.access == Quota.Access.PUBLIC and not s.uni_only
+        if s.access == Quota.Access.PUBLIC and s.uni_only == uni
     ]
 
 
@@ -192,6 +193,8 @@ def public_event(event, now=None):
     states = _public_quota_states(event, now)
     quotas = [{"name": n, "state": st} for n, st, _ in states]
     state, opens_at = event_state(event, [(st, o) for _, st, o in states], now)
+    uni_states = _public_quota_states(event, now, uni=True)
+    uni_state, _ = event_state(event, [(st, o) for _, st, o in uni_states], now)
     return {
         "slug": event.slug,
         "organizer": _organizer(event),
@@ -207,6 +210,7 @@ def public_event(event, now=None):
         "require_email_verification": event.require_email_verification,
         "registration_open": event.is_open_for_registration(now),
         "state": state,
+        "uni_state": uni_state,
         "opens_at": _iso(opens_at),
         "questions": [
             {
