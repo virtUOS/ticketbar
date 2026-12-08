@@ -20,6 +20,8 @@ export interface Whoami {
   language?: string;
   csrf_token: string;
   ai_enabled: boolean;
+  /** Default attribute of the university login rules. */
+  groups_claim: string;
   content_default_language: string;
   content_translation_enabled: boolean;
   // Management roles (all false/empty for guests).
@@ -257,6 +259,11 @@ export interface Quota extends QuotaUsage {
   release_to: number | null;
   release_at: string | null;
   released_at: string | null;
+  /** Only people with a university login may book; the rule is all accounts or attribute + values. */
+  uni_only: boolean;
+  uni_all_accounts: boolean;
+  uni_claim_key: string;
+  uni_claim_values: string[];
 }
 export type QuotaInput = Partial<Omit<Quota, "id" | "released_at" | keyof QuotaUsage>>;
 

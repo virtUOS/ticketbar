@@ -76,6 +76,10 @@ class WhoamiTests(TestCase):
             },
         )
 
+    def test_whoami_groups_claim(self):
+        payload = self.client.get("/api/whoami/").json()
+        self.assertEqual(payload["groups_claim"], "groups")
+
     def test_whoami_flags_participant_and_sysadmin(self):
         Organizer.objects.create(
             name="HOI", slug="hoi", contact_email="h@x.de", consent_label="HOI"

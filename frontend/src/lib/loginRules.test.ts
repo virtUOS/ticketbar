@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import de from "../locales/de/translation.json";
 import type { LoginRule } from "../api/types";
-import { parseValues, ruleLabel } from "./loginRules";
+import { parseValues, quotaRuleLabel, ruleLabel } from "./loginRules";
 
 type Opts = Record<string, unknown> | undefined;
 const interpolate = (text: string, opts?: Opts) =>
@@ -36,5 +36,21 @@ describe("parseValues", () => {
   });
   it("is empty for blank text", () => {
     expect(parseValues(" \n, ")).toEqual([]);
+  });
+});
+
+describe("quotaRuleLabel", () => {
+  const q = (over: object) =>
+    ({ uni_only: true, uni_all_accounts: true, uni_claim_key: "", uni_claim_values: [] as string[], ...over });
+  it("is null without university login", () => {
+    expect(quotaRuleLabel(q({ uni_only: false }), "groups", tEn)).toBeNull();
+  });
+  it("names all accounts", () => {
+    expect(quotaRuleLabel(q({}), "groups", tEn)).toBe("All university accounts");
+  });
+  it("names the attribute rule like a login rule", () => {
+    const over = { uni_all_accounts: false, uni_claim_key: "eduPersonAffiliation", uni_claim_values: ["employee"] };
+    expect(quotaRuleLabel(q(over), "groups", tEn))
+      .toBe(ruleLabel(rule({ claim_key: "eduPersonAffiliation", claim_values: ["employee"] }), "groups", tEn));
   });
 });

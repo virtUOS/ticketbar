@@ -48,6 +48,7 @@ export const ERROR_TEXTS: Readonly<Record<string, string>> = {
   quota_in_use: "The quota still has registrations and cannot be deleted.",
   question_in_use: "The question has already been answered and cannot be deleted.",
   question_has_inquiries: "The question was already sent as a follow-up and cannot be deleted.",
+  quota_has_waitlist: "This quota has people on its waiting list. University login can only be switched on or its rule changed when the waiting list is empty.",
   quota_not_code: "Invitation codes are only possible for quotas with access by code.",
   slug_conflict: "No unique web address could be created for the event. Please try again.",
   code_unknown: "This invitation code is not valid.",

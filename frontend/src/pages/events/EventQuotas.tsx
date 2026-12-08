@@ -12,17 +12,17 @@ import { Dialog } from "../../components/Dialog";
 import { QuotaUsageBar } from "../../components/QuotaUsageBar";
 import { RowActions } from "../../components/RowActions";
 import {
-  AddLabel, Badge, Button, Card, EmptyState, ErrorNote, Field, PageIntro, Select, Table, TextInput,
+  AddLabel, Badge, Button, Card, EmptyState, ErrorNote, Field, PageIntro, Select, Table, TextArea, TextInput,
 } from "../../components/ui";
 import { fromLocalInput, toLocalInput } from "../../lib/datetime";
+import { useSession } from "../../session";
 import { errorFields, fieldError } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
+import { parseValues, quotaRuleLabel } from "../../lib/loginRules";
 import { useApi } from "../../lib/useApi";
 import { EventCodes } from "./EventCodes";
 import { useEventContext } from "./EventEditor";
 
-// t("Public") t("Invitation code only")
-const ACCESS: Record<QuotaAccess, string> = { public: "Public", code: "Invitation code only" };
 // t("Automatic") t("After review by the team") t("Automatic up to a limit, then review")
 const ACCEPTANCE: Record<QuotaAcceptance, string> = {
   auto: "Automatic",
@@ -39,6 +39,8 @@ export function EventQuotas() {
   const { data, error, loading, reload } = useApi(() => listQuotas(event.id), [event.id]);
   const [editing, setEditing] = useState<Quota | "new" | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+  const session = useSession();
+  const groupsClaim = session.state === "user" || session.state === "guest" ? session.whoami.groups_claim : "";
   const changed = () => { reload(); reloadEvent(); };
 
   async function remove(q: Quota) {
@@ -83,7 +85,8 @@ export function EventQuotas() {
                 <td className="px-3 py-2 align-top">
                   <div className="font-medium">{q.name}</div>
                   <div className="mt-1 flex flex-wrap gap-1">
-                    <Badge tone={q.access === "code" ? "brand" : "neutral"}>{t(ACCESS[q.access])}</Badge>
+                    {q.access === "code" && <Badge tone="brand">{t("Code")}</Badge>}
+                    {q.uni_only && <span title={quotaRuleLabel(q, groupsClaim, t) ?? undefined}><Badge tone="brand">{t("Uni")}</Badge></span>}
                     {q.released_at && <Badge tone="muted">{t("Released")}</Badge>}
                   </div>
                 </td>
@@ -115,7 +118,7 @@ export function EventQuotas() {
       {loading && !data && <p className="text-sm text-slate-500">{t("Loading…")}</p>}
       {data && <EventCodes eventId={event.id} quotas={data} readOnly={readOnly} />}
       {editing && data && (
-        <QuotaDialog eventId={event.id} quota={editing === "new" ? null : editing} quotas={data}
+        <QuotaDialog eventId={event.id} groupsClaim={groupsClaim} quota={editing === "new" ? null : editing} quotas={data}
                      onClose={() => setEditing(null)}
                      onSaved={() => { setEditing(null); changed(); }} />
       )}
@@ -128,10 +131,12 @@ type Form = {
   opens_at: string; closes_at: string;
   acceptance: QuotaAcceptance; auto_limit: string; when_full: QuotaWhenFull;
   release_to: string; release_at: string;
+  uni_only: boolean; uni_all_accounts: boolean; uni_claim_key: string; uni_claim_values: string;
 };
-const FORM_FIELDS = ["name", "seats", "access", "opens_at", "closes_at", "acceptance", "auto_limit", "when_full", "release_to", "release_at"];
+const FORM_FIELDS = ["name", "seats", "access", "opens_at", "closes_at", "acceptance", "auto_limit", "when_full", "release_to", "release_at",
+  "uni_only", "uni_all_accounts", "uni_claim_key", "uni_claim_values"];
 
-function toForm(q: Quota | null): Form {
+function toForm(q: Quota | null, groupsClaim: string): Form {
   return {
     name: q?.name ?? "",
     seats: q ? String(q.seats) : "",
@@ -143,6 +148,10 @@ function toForm(q: Quota | null): Form {
     when_full: q?.when_full ?? "waitlist",
     release_to: q?.release_to != null ? String(q.release_to) : "",
     release_at: toLocalInput(q?.release_at),
+    uni_only: q?.uni_only ?? false,
+    uni_all_accounts: q?.uni_all_accounts ?? true,
+    uni_claim_key: q?.uni_claim_key || groupsClaim,
+    uni_claim_values: (q?.uni_claim_values ?? []).join(", "),
   };
 }
 
@@ -161,14 +170,18 @@ function toInput(f: Form): QuotaInput {
     when_full: f.when_full,
     release_to: target,
     release_at: target === null ? null : fromLocalInput(f.release_at),
+    uni_only: f.uni_only,
+    uni_all_accounts: f.uni_all_accounts,
+    uni_claim_key: f.uni_only && !f.uni_all_accounts ? f.uni_claim_key.trim() : "",
+    uni_claim_values: f.uni_only && !f.uni_all_accounts ? parseValues(f.uni_claim_values) : [],
   };
 }
 
-function QuotaDialog({ eventId, quota, quotas, onClose, onSaved }: {
-  eventId: number; quota: Quota | null; quotas: Quota[]; onClose: () => void; onSaved: () => void;
+function QuotaDialog({ eventId, groupsClaim, quota, quotas, onClose, onSaved }: {
+  eventId: number; groupsClaim: string; quota: Quota | null; quotas: Quota[]; onClose: () => void; onSaved: () => void;
 }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState(() => toForm(quota));
+  const [form, setForm] = useState(() => toForm(quota, groupsClaim));
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const fields = errorFields(error);
@@ -202,11 +215,52 @@ function QuotaDialog({ eventId, quota, quotas, onClose, onSaved }: {
             <TextInput type="number" min={0} required value={form.seats} onChange={(e) => set({ seats: e.target.value })} />
           </Field>
         </div>
-        <Field label={t("Access")} error={fieldError(fields, "access", t)}>
-          <Select value={form.access} onChange={(e) => set({ access: e.target.value as QuotaAccess })}>
-            {(Object.keys(ACCESS) as QuotaAccess[]).map((k) => <option key={k} value={k}>{t(ACCESS[k])}</option>)}
-          </Select>
-        </Field>
+        <div className="space-y-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.access === "code"}
+                   onChange={(e) => set({ access: e.target.checked ? "code" : "public" })} />
+            {t("Invitation code only")}
+          </label>
+          {fieldError(fields, "access", t) && (
+            <p role="alert" className="text-xs text-red-700 dark:text-red-400">{fieldError(fields, "access", t)}</p>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.uni_only} onChange={(e) => set({ uni_only: e.target.checked })} />
+            {t("University login only")}
+          </label>
+          <p className="text-xs text-slate-500">{t("Only people who sign in with their university account can book these places.")}</p>
+          {form.uni_only && (
+            <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <fieldset className="space-y-1">
+                <legend className="sr-only">{t("Kind of rule")}</legend>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="radio" name="uni-rule" checked={form.uni_all_accounts}
+                         onChange={() => set({ uni_all_accounts: true })} />
+                  {t("All university accounts")}
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="radio" name="uni-rule" checked={!form.uni_all_accounts}
+                         onChange={() => set({ uni_all_accounts: false })} />
+                  {t("Attribute and values")}
+                </label>
+              </fieldset>
+              {!form.uni_all_accounts && (
+                <>
+                  <Field label={t("Attribute")} error={fieldError(fields, "uni_claim_key", t)}
+                         hint={t("Name of the attribute as the university login sends it, e.g. “eduPersonAffiliation”. Preset: the groups.")}>
+                    <TextInput required maxLength={255} value={form.uni_claim_key} className="font-mono"
+                               onChange={(e) => set({ uni_claim_key: e.target.value })} />
+                  </Field>
+                  <Field label={t("Values")} error={fieldError(fields, "uni_claim_values", t)}
+                         hint={t("One or more values, separated by commas or line breaks. The rule applies if the attribute contains one of them.")}>
+                    <TextArea rows={3} value={form.uni_claim_values} className="font-mono"
+                              onChange={(e) => set({ uni_claim_values: e.target.value })} />
+                  </Field>
+                </>
+              )}
+            </div>
+          )}
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("Open from")} error={fieldError(fields, "opens_at", t)} hint={t("Optional.")}>
             <TextInput type="datetime-local" value={form.opens_at} onChange={(e) => set({ opens_at: e.target.value })} />
