@@ -6,7 +6,7 @@
  *  itself lives in React state only (never in storage). */
 import { API_BASE } from "../api";
 import type { Lang } from "../i18n";
-import { AVAILABLE, type CodeInfo, type PublicEvent } from "./form";
+import { AVAILABLE, type CodeInfo, type EventState, type PublicEvent } from "./form";
 
 export type UniProof = {
   /** Sent as `X-Ticketbar-Proof` with the registration. */
@@ -41,6 +41,13 @@ export function shouldKeepPolling(startedAt: number, now: number): boolean {
   return now - startedAt < POLL_DEADLINE_MS;
 }
 
+/** Whether a failed poll keeps the run going: network errors (status 0) and
+ *  server errors are retried until the deadline; 4xx answers (throttled,
+ *  proof_no_email, proof_expired, not_found …) end it. */
+export function pollErrorRetries(status: number): boolean {
+  return status === 0 || status >= 500;
+}
+
 /** The proof to keep after a failed registration: an expired one is dropped. */
 export function proofAfterError(code: string, proof: UniProof | null): UniProof | null {
   return code === "proof_expired" ? null : proof;
@@ -59,6 +66,29 @@ export function uniOffer(
   if (invite) return invite.uni_only && invite.registration_open ? "code" : "none";
   if (!AVAILABLE(event.uni_state)) return "none";
   return AVAILABLE(event.state) ? "hint" : "only";
+}
+
+export type UniOffer = ReturnType<typeof uniOffer>;
+
+/** Notice of an event page without the form: when only university places
+ *  are on offer, a note about them replaces the "ended"/"fully booked" text. */
+export function closedNotice(
+  state: EventState,
+  offer: UniOffer,
+): "not_yet" | "full" | "ended" | "uni_reserved" | "uni_guests_full" {
+  if (state === "not_yet") return "not_yet";
+  if (offer === "only") return state === "full" ? "uni_guests_full" : "uni_reserved";
+  return state === "full" ? "full" : "ended";
+}
+
+/** Status of an event in a list: open university places count when the
+ *  public ones are not on offer. */
+export function listStatus(
+  state: EventState,
+  uniState: EventState | undefined,
+): EventState | "uni_open" | "uni_waitlist" {
+  if (AVAILABLE(state) || !uniState || !AVAILABLE(uniState)) return state;
+  return uniState === "open" ? "uni_open" : "uni_waitlist";
 }
 
 /** Origins the login window may post from: the backend's (API_BASE) and our own. */

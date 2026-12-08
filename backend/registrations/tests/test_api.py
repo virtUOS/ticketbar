@@ -79,7 +79,7 @@ class OrganizerListTests(ApiTestCase):
         self.assertEqual(
             set(item),
             {"slug", "title", "summary", "starts_at", "ends_at", "days", "location_line",
-             "registration_open", "state", "opens_at"},
+             "registration_open", "state", "uni_state", "opens_at"},
         )
         self.assertEqual((item["registration_open"], item["state"]), (False, "closed"))
         self.assertEqual(paused.slug, item["slug"])
@@ -140,6 +140,16 @@ class OrganizerListTests(ApiTestCase):
             )
         cache.clear()
         self.assertEqual(queries(), before)
+
+    def test_organizer_list_uni_only_event(self):
+        self.quota.delete()
+        make_quota(self.ev, name="Uni", seats=3, uni_only=True)
+        item = self.client.get(self.url()).json()["events"][0]
+        self.assertEqual((item["state"], item["uni_state"]), ("closed", "open"))
+
+    def test_organizer_list_uni_state_closed_without_uni_quotas(self):
+        item = self.client.get(self.url()).json()["events"][0]
+        self.assertEqual((item["state"], item["uni_state"]), ("open", "closed"))
 
     def test_organizer_list_is_capped_at_50(self):
         org = self.ev.organizer
@@ -274,6 +284,13 @@ class PublicEventTests(ApiTestCase):
         self.assertEqual(body["state"], "full")
         self.assertEqual(body["uni_state"], "open")
         self.assertEqual(body["quotas"], [{"name": "Allgemein", "state": "full"}])
+
+    def test_event_with_only_uni_quota(self):
+        self.quota.delete()
+        make_quota(self.ev, name="Uni", seats=3, uni_only=True)
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual((body["state"], body["uni_state"]), ("closed", "open"))
+        self.assertEqual(body["quotas"], [])
 
     def test_uni_state_closed_without_uni_quotas(self):
         body = self.client.get("/api/public/events/sommerfest/").json()

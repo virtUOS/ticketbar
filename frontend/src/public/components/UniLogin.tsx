@@ -13,6 +13,7 @@ import {
   isLoginMessage,
   messageOrigins,
   newPairingId,
+  pollErrorRetries,
   shouldKeepPolling,
   startUrl,
   type UniProof,
@@ -85,6 +86,12 @@ export function UniLogin({
       latest.current.onProof(res);
     } catch (err) {
       if (run.current !== r) return;
+      r.busy = false;
+      if (pollErrorRetries(err instanceof PublicError ? err.status : 0)) {
+        // A passing network or server failure: try again until the deadline.
+        r.timer = window.setTimeout(() => void poll(r), POLL_INTERVAL_MS);
+        return;
+      }
       stop();
       setStatus("idle");
       latest.current.onError(err instanceof PublicError ? err.code : "network");

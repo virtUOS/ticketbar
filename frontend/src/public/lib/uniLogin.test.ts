@@ -6,8 +6,11 @@ import type { CodeInfo, PublicEvent } from "./form";
 import {
   POLL_DEADLINE_MS,
   POLL_INTERVAL_MS,
+  closedNotice,
   isLoginMessage,
+  listStatus,
   newPairingId,
+  pollErrorRetries,
   proofAfterError,
   shouldKeepPolling,
   startUrl,
@@ -79,5 +82,37 @@ describe("uni login", () => {
     expect(isLoginMessage({ type: "other" }, "https://tickets.example.org", allowed)).toBe(false);
     expect(isLoginMessage("ticketbar-uni-login", "https://tickets.example.org", allowed)).toBe(false);
     expect(isLoginMessage(null, "https://tickets.example.org", allowed)).toBe(false);
+  });
+
+  it("closedNotice: the uni note replaces the closed/full text when only uni places are on offer", () => {
+    expect(closedNotice("closed", "only")).toBe("uni_reserved");
+    expect(closedNotice("full", "only")).toBe("uni_guests_full");
+    expect(closedNotice("not_yet", "only")).toBe("not_yet");
+    expect(closedNotice("closed", "none")).toBe("ended");
+    expect(closedNotice("full", "none")).toBe("full");
+    expect(closedNotice("not_yet", "none")).toBe("not_yet");
+    expect(closedNotice("closed", "code")).toBe("ended");
+  });
+
+  it("listStatus: uni places count when the public ones are not open", () => {
+    expect(listStatus("open", "open")).toBe("open");
+    expect(listStatus("waitlist", "open")).toBe("waitlist");
+    expect(listStatus("closed", "open")).toBe("uni_open");
+    expect(listStatus("full", "waitlist")).toBe("uni_waitlist");
+    expect(listStatus("not_yet", "open")).toBe("uni_open");
+    expect(listStatus("closed", "closed")).toBe("closed");
+    expect(listStatus("full", "full")).toBe("full");
+    expect(listStatus("closed", undefined)).toBe("closed");
+  });
+
+  it("pollErrorRetries: network errors and 5xx keep polling, 4xx end the run", () => {
+    expect(pollErrorRetries(0)).toBe(true);
+    expect(pollErrorRetries(500)).toBe(true);
+    expect(pollErrorRetries(502)).toBe(true);
+    expect(pollErrorRetries(503)).toBe(true);
+    expect(pollErrorRetries(400)).toBe(false);
+    expect(pollErrorRetries(404)).toBe(false);
+    expect(pollErrorRetries(410)).toBe(false);
+    expect(pollErrorRetries(429)).toBe(false);
   });
 });

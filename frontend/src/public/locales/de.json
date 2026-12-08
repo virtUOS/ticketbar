@@ -217,5 +217,9 @@
   "Signed in as {{email}} (university login)": "Angemeldet als {{email}} (Uni-Login)",
   "Sign out": "Abmelden",
   "Taken from your university login.": "Aus Ihrem Uni-Login übernommen.",
-  "This invitation is for university members. Please sign in with your university login.": "Diese Einladung gilt für Angehörige der Universität. Bitte melden Sie sich mit Ihrem Uni-Login an."
+  "This invitation is for university members. Please sign in with your university login.": "Diese Einladung gilt für Angehörige der Universität. Bitte melden Sie sich mit Ihrem Uni-Login an.",
+  "Places for this event are reserved for university members. Please sign in with your university login.": "Die Plätze dieser Veranstaltung sind Angehörigen der Universität vorbehalten. Bitte melden Sie sich mit Ihrem Uni-Login an.",
+  "This event is fully booked for guests. There are places for university members – please sign in with your university login.": "Für Gäste ist diese Veranstaltung ausgebucht. Für Angehörige der Universität gibt es noch Plätze – bitte melden Sie sich mit Ihrem Uni-Login an.",
+  "Registration open (university login)": "Anmeldung möglich (Uni-Login)",
+  "Waiting list (university login)": "Warteliste (Uni-Login)"
 }

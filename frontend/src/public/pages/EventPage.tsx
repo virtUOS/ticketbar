@@ -10,7 +10,7 @@ import { ResultPanel } from "../components/ResultPanel";
 import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
 import { formVisibility, waitlistOnly, type CodeInfo, type PublicEvent, type RegisterResult } from "../lib/form";
-import { proofAfterError, uniOffer, type UniProof } from "../lib/uniLogin";
+import { closedNotice, proofAfterError, uniOffer, type UniProof } from "../lib/uniLogin";
 import { UniLogin, UniSignedIn } from "../components/UniLogin";
 import { formatDateTime, formatEventWhen } from "../lib/format";
 import { WhenList } from "../components/WhenList";
@@ -173,12 +173,19 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
       if (!formStays) setUniError(code);
     }
   };
-  const uniNote =
-    uni === "hint"
-      ? t("There are further places for university members.")
-      : uni === "code"
-        ? t("This invitation is for university members. Please sign in with your university login.")
-        : null;
+  const notice = closedNotice(event.state, uni);
+  let uniNote: string | null = null;
+  if (uni === "code") {
+    uniNote = t("This invitation is for university members. Please sign in with your university login.");
+  } else if (notice === "uni_reserved") {
+    uniNote = t("Places for this event are reserved for university members. Please sign in with your university login.");
+  } else if (notice === "uni_guests_full") {
+    uniNote = t(
+      "This event is fully booked for guests. There are places for university members – please sign in with your university login.",
+    );
+  } else if (uni !== "none") {
+    uniNote = t("There are further places for university members.");
+  }
   const uniLogin = uni !== "none" && (
     <UniLogin
       slug={event.slug}
@@ -224,19 +231,20 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
       </>
     );
   } else {
-    let text: string;
-    if (event.state === "not_yet") {
+    // With only university places on offer, the login box carries the note.
+    let text: string | null = null;
+    if (notice === "not_yet") {
       text = event.opens_at
         ? t("Registration opens on {{date}}.", { date: formatDateTime(event.opens_at, lang) })
         : t("Registration has not opened yet.");
-    } else if (event.state === "full") {
+    } else if (notice === "full") {
       text = t("This event is fully booked.");
-    } else {
+    } else if (notice === "ended") {
       text = t("Registration for this event has ended.");
     }
     offer = (
       <>
-        <Notice tone="warn">{text}</Notice>
+        {text && <Notice tone="warn">{text}</Notice>}
         {uniLogin}
       </>
     );
