@@ -12,6 +12,8 @@ from common.testing import run_in_threads
 from events.codes import generate
 from events.models import Event, Question, Quota
 from events.testing import make_event, make_quota
+from mailing import notify
+from participants.models import UniProof
 from registrations import services
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
 from registrations.models import Registration, compose_name, split_name
@@ -438,6 +440,99 @@ class RegisterTests(TestCase):
             reg(self.ev, code=c.code)
         c.refresh_from_db()
         self.assertEqual(c.uses, 0)
+
+
+def make_proof(email="a@uni.de", claims=None):
+    claims = {"email": email} if claims is None else claims
+    return UniProof.objects.create(
+        claims=claims, email=email, created_at=now(), expires_at=now() + timedelta(minutes=30)
+    )
+
+
+class UniProofRegisterTests(TestCase):
+    def setUp(self):
+        self.ev = make_event(require_email_verification=True)
+        self.public = self.ev.quotas.get()
+        self.uni = make_quota(self.ev, name="Uni", uni_only=True)
+
+    def assertCode(self, code):
+        return self.assertRaisesMessage(RegistrationError, code)
+
+    def test_uni_proof_takes_uni_quota_and_verifies(self):
+        r = reg(self.ev, email="other@x.de", proof=make_proof())
+        self.assertEqual((r.quota, r.email), (self.uni, "a@uni.de"))
+        self.assertIsNotNone(r.email_verified_at)
+        entry = r.timeline.get()
+        self.assertEqual(entry.data, {"status": CONFIRMED, "uni_login": True})
+        self.assertEqual(notify.choose_template(entry), notify.STATUS_TEMPLATES[CONFIRMED])
+
+    def test_without_proof_still_needs_verification(self):
+        r = reg(self.ev)
+        self.assertEqual(r.quota, self.public)
+        self.assertIsNone(r.email_verified_at)
+        self.assertEqual(r.timeline.get().data, {"status": CONFIRMED})
+
+    def test_uni_proof_attendance_like_without_verification(self):
+        Event.objects.filter(pk=self.ev.pk).update(attendance_enabled=True)
+        inside = self.ev.starts_at - timedelta(days=3)
+        r = reg(self.ev, proof=make_proof(), now=inside)
+        self.assertEqual(r.attendance_confirmed_at, inside)
+        unverified = reg(self.ev, email="b@x.de", now=inside)
+        self.assertIsNone(unverified.attendance_confirmed_at)
+
+    def test_uni_rule_mismatch_falls_back_to_public(self):
+        Quota.objects.filter(pk=self.uni.pk).update(
+            uni_all_accounts=False, uni_claim_key="eduPersonAffiliation",
+            uni_claim_values=["employee"],
+        )
+        proof = make_proof(claims={"email": "a@uni.de", "eduPersonAffiliation": "student"})
+        self.assertEqual(reg(self.ev, proof=proof).quota, self.public)
+
+    def test_claim_shapes_for_quota_rule(self):
+        Quota.objects.filter(pk=self.uni.pk).update(
+            uni_all_accounts=False, uni_claim_key="eduPersonAffiliation",
+            uni_claim_values=["employee"],
+        )
+        cases = [("employee", True), (["employee"], True), (None, False), ({"x": 1}, False)]
+        for i, (value, match) in enumerate(cases):
+            claims = {"email": f"p{i}@uni.de"}
+            if value is not None:
+                claims["eduPersonAffiliation"] = value
+            r = reg(self.ev, proof=make_proof(f"p{i}@uni.de", claims))
+            self.assertEqual(r.quota == self.uni, match, value)
+
+    def test_code_quota_with_uni_requires_proof(self):
+        vip = make_quota(
+            self.ev, access="code", uni_only=True, uni_all_accounts=False,
+            uni_claim_key="eduPersonAffiliation", uni_claim_values=["employee"],
+        )
+        [c] = generate(vip, kind="shared", max_uses=5)
+        with self.assertCode("uni_login_required"):
+            reg(self.ev, code=c.code)
+        student = make_proof(claims={"email": "a@uni.de", "eduPersonAffiliation": "student"})
+        with self.assertCode("uni_rule_mismatch"):
+            reg(self.ev, code=c.code, proof=student)
+        c.refresh_from_db()
+        self.assertEqual(c.uses, 0)
+        staff = make_proof("s@uni.de", {"email": "s@uni.de", "eduPersonAffiliation": "employee"})
+        r = reg(self.ev, code=c.code, proof=staff)
+        self.assertEqual(r.quota, vip)
+
+    def test_personal_code_checked_against_proof_email(self):
+        vip = make_quota(self.ev, access="code", seats=2)
+        [c] = generate(vip, kind="personal", email="privat@x.de")
+        with self.assertCode("code_email_mismatch"):
+            reg(self.ev, email="privat@x.de", code=c.code, proof=make_proof())
+
+    def test_already_registered_uses_proof_email(self):
+        reg(self.ev, email="a@uni.de")
+        with self.assertCode("already_registered"):
+            reg(self.ev, email="new@x.de", proof=make_proof())
+
+    def test_only_uni_quota_without_proof(self):
+        self.public.delete()
+        with self.assertCode("no_open_quota"):
+            reg(self.ev)
 
 
 class ConcurrentRegisterTests(TransactionTestCase):

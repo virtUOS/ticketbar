@@ -46,5 +46,15 @@ def validate_quota(quota):
                 code="release_at_required",
             )
 
+    if quota.uni_only and not quota.uni_all_accounts:
+        if not (quota.uni_claim_key or "").strip():
+            errors["uni_claim_key"] = ValidationError(
+                _("A claim name is required for this rule."), code="required"
+            )
+        if not quota.uni_claim_values:
+            errors["uni_claim_values"] = ValidationError(
+                _("At least one value is required for this rule."), code="required"
+            )
+
     if errors:
         raise ValidationError(errors)

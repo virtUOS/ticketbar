@@ -17,10 +17,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView, exception_handler
 
-from common.throttling import PublicReadThrottle, PublicWriteThrottle
+from common.throttling import PublicReadThrottle, PublicWriteThrottle, UniLoginPollThrottle
 from events import codes
 from mailing.ics import ICS_FILENAME, build_ics
 from organizers.models import Organizer
+from participants import proofs
 from registrations import services
 from registrations.directory import (
     _public_events,
@@ -38,6 +39,7 @@ from registrations.serializers import (
     my_registration,
     public_event,
     public_event_list_item,
+    uni_quotas_for,
 )
 
 CONFLICT_CODES = {
@@ -51,6 +53,8 @@ CONFLICT_CODES = {
     "not_eligible",
     "submission_limit",
     "not_editable",
+    "uni_login_required",
+    "uni_rule_mismatch",
 }
 NOT_FOUND = {"code": "not_found"}
 
@@ -165,6 +169,8 @@ class CodeView(_PublicView):
                     "quota_name": invite.quota.name,
                     # Event level only: the public `state` ignores code quotas.
                     "registration_open": event.is_open_for_registration(now),
+                    # The form then offers the university login next to the code.
+                    "uni_only": invite.quota.uni_only,
                 }
             )
 
@@ -189,6 +195,13 @@ class RegisterView(_PublicView):
                 status=http.HTTP_400_BAD_REQUEST,
             )
         v = serializer.validated_data
+        proof = None
+        key = request.headers.get("X-Ticketbar-Proof")
+        if key is not None:
+            try:
+                proof = proofs.find(key, timezone.now())
+            except proofs.ProofError as exc:
+                return Response({"code": exc.code}, status=http.HTTP_400_BAD_REQUEST)
         try:
             registration = services.register(
                 event,
@@ -201,11 +214,59 @@ class RegisterView(_PublicView):
                 answers=v["answers"],
                 language=v.get("language") or _request_language(request),
                 code=v["code"] or None,
+                proof=proof,
             )
         except services.RegistrationError as exc:
             return error_response(exc)
         accepted["status"] = registration.status
+        accepted["email_verification_required"] = (
+            event.require_email_verification and registration.email_verified_at is None
+        )
         return Response(accepted, status=http.HTTP_201_CREATED)
+
+
+class UniLoginView(_PublicView):
+    """Claim the result of a university login by the form's pairing id (POST only).
+
+    Polled by the form while the login window is open: "not there yet" is
+    202 ``proof_pending``, which cannot be told apart from an unknown or
+    already claimed pairing. Has its own throttle (see ``UniLoginPollThrottle``).
+    """
+
+    def get_throttles(self):
+        return [UniLoginPollThrottle()]
+
+    def post(self, request, slug):
+        # Resolve the event first: a wrong slug must not use up the pairing.
+        event = _public_events().filter(slug=slug).first()
+        if event is None:
+            return Response(NOT_FOUND, status=http.HTTP_404_NOT_FOUND)
+        data = request.data if isinstance(request.data, dict) else {}
+        pairing = data.get("pairing")
+        if not proofs.valid_pairing(pairing):
+            return Response(
+                {"code": "invalid", "fields": {"pairing": ["invalid"]}},
+                status=http.HTTP_400_BAD_REQUEST,
+            )
+        now = timezone.now()
+        try:
+            key, proof = proofs.claim(pairing, now)
+        except proofs.ProofError as exc:
+            if exc.code == "not_found":
+                return Response({"code": "proof_pending"}, status=http.HTTP_202_ACCEPTED)
+            return Response({"code": exc.code}, status=http.HTTP_400_BAD_REQUEST)
+        with translation.override(_request_language(request)):
+            quotas = uni_quotas_for(event, proof.claims, now)
+        return Response(
+            {
+                "proof": key,
+                "email": proof.email,
+                "first_name": proof.first_name,
+                "last_name": proof.last_name,
+                "expires_at": proof.expires_at,
+                "quotas": quotas,
+            }
+        )
 
 
 def _registration(token):

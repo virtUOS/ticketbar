@@ -4,6 +4,7 @@
 /** Types, validation and result texts of the public registration form.
  *  Pure functions; texts are English i18n keys, translated where rendered. */
 import type { Lang } from "../i18n";
+import type { UniProof } from "./uniLogin";
 
 export type Question = {
   id: number;
@@ -54,6 +55,8 @@ export type PublicEvent = {
   require_email_verification: boolean;
   registration_open: boolean;
   state: EventState;
+  /** Like `state`, for the university-only quotas. */
+  uni_state: EventState;
   opens_at: string | null;
   questions: Question[];
   quotas: { name: string; state: string }[];
@@ -65,6 +68,8 @@ export type CodeInfo = {
   quota_name: string;
   /** Event-level: published, inside the window, not started. Ignores public quotas. */
   registration_open: boolean;
+  /** The code's quota also needs a university login. */
+  uni_only: boolean;
 };
 export type RegisterResult = { status: string; email_verification_required: boolean };
 
@@ -87,12 +92,23 @@ export type FormValues = {
 export const TEXT_MAX_LENGTH = 2000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function emptyValues(event: PublicEvent, code: string): FormValues {
+export function emptyValues(event: PublicEvent, code: string, proof: UniProof | null = null): FormValues {
   const answers: Record<string, AnswerValue> = {};
   for (const q of event.questions) {
     answers[String(q.id)] = q.kind === "multi" ? [] : q.kind === "bool" ? null : "";
   }
-  return { title: "", firstName: "", lastName: "", email: "", companions: "0", companionNames: "", answers, code, website: "" };
+  const values = { title: "", firstName: "", lastName: "", email: "", companions: "0", companionNames: "", answers, code, website: "" };
+  return proof ? prefillFromProof(values, proof) : values;
+}
+
+/** Takes over the login's e-mail; first and last name only where still empty. */
+export function prefillFromProof(values: FormValues, proof: UniProof): FormValues {
+  return {
+    ...values,
+    firstName: values.firstName.trim() ? values.firstName : proof.first_name,
+    lastName: values.lastName.trim() ? values.lastName : proof.last_name,
+    email: proof.email,
+  };
 }
 
 function blank(value: AnswerValue | undefined): boolean {
@@ -125,8 +141,14 @@ export function validate(values: FormValues, event: PublicEvent): Record<string,
   return errors;
 }
 
-/** Request body for `register()`; empty optional answers are left out. */
-export function buildBody(values: FormValues, event: PublicEvent, lang: Lang): Record<string, unknown> {
+/** Request body for `register()`; empty optional answers are left out. With a
+ *  university login the e-mail is the login's. */
+export function buildBody(
+  values: FormValues,
+  event: PublicEvent,
+  lang: Lang,
+  proof: UniProof | null = null,
+): Record<string, unknown> {
   const answers: Record<string, AnswerValue> = {};
   for (const q of event.questions) {
     const value = values.answers[String(q.id)];
@@ -138,7 +160,7 @@ export function buildBody(values: FormValues, event: PublicEvent, lang: Lang): R
     title: values.title.trim(),
     first_name: values.firstName.trim(),
     last_name: values.lastName.trim(),
-    email: values.email.trim(),
+    email: proof ? proof.email : values.email.trim(),
     companions: withCompanions ? Number(values.companions.trim() || "0") : 0,
     companion_names: withCompanions ? values.companionNames : "",
     answers,
@@ -215,9 +237,29 @@ export function resultMessage(status: string, verification: boolean): { title: s
   };
 }
 
+/** A quota or event state that still takes registrations (possibly on the waiting list). */
+export const AVAILABLE = (state: string) => state === "open" || state === "waitlist";
+
 /** Whether the registration form is shown. The public `state` only knows
- *  public quotas; a valid code for this event decides by the event-level flag. */
-export function formVisibility(state: EventState, invited: boolean, codeRegistrationOpen: boolean): boolean {
+ *  public quotas; a valid code for this event decides by the event-level flag.
+ *  With a university login, the university quotas the login meets count too.
+ *  `_uniState` is not used: it does not say whether the login meets a
+ *  quota's rule, `proof.quotas` does (fresher, too). */
+export function formVisibility(
+  state: EventState,
+  invited: boolean,
+  codeRegistrationOpen: boolean,
+  _uniState: EventState,
+  proof: UniProof | null,
+): boolean {
   if (invited) return codeRegistrationOpen;
-  return state === "open" || state === "waitlist";
+  if (AVAILABLE(state)) return true;
+  return proof !== null && proof.quotas.some((q) => AVAILABLE(q.state));
+}
+
+/** Whether a registration can only end up on the waiting list. */
+export function waitlistOnly(state: EventState, proof: UniProof | null): boolean {
+  if (state === "open") return false;
+  if (proof?.quotas.some((q) => q.state === "open")) return false;
+  return state === "waitlist" || (proof?.quotas.some((q) => q.state === "waitlist") ?? false);
 }

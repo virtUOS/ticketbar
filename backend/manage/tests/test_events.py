@@ -662,6 +662,71 @@ class QuotaTests(EventSetup):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["fields"], {"auto_limit": ["auto_limit_range"]})
 
+    def post_quota(self, **extra):
+        return self.as_user(self.member).post(
+            self.url(suffix="quotas/"), {"name": "Uni", "seats": 5, **extra}, format="json"
+        )
+
+    def test_quota_uni_rule_roundtrip(self):
+        resp = self.post_quota(
+            uni_only=True, uni_all_accounts=False, uni_claim_key="eduPersonAffiliation",
+            uni_claim_values=["employee", " employee"],
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        body = resp.json()
+        self.assertEqual(body["uni_claim_values"], ["employee"])
+        self.assertEqual(body["uni_claim_key"], "eduPersonAffiliation")
+        quota = Quota.objects.get(pk=body["id"])
+        self.assertTrue(quota.uni_only)
+        self.assertFalse(quota.uni_all_accounts)
+        resp = self.client.patch(
+            self.quota_url(quota), {"uni_claim_values": ["student"]}, format="json"
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["uni_claim_values"], ["student"])
+        self.assertEqual(resp.json()["uni_claim_key"], "eduPersonAffiliation")
+
+    def test_quota_uni_rule_requires_values(self):
+        resp = self.post_quota(
+            uni_only=True, uni_all_accounts=False, uni_claim_key="k", uni_claim_values=[]
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["fields"], {"uni_claim_values": ["required"]})
+        resp = self.post_quota(uni_only=True, uni_all_accounts=False)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.json()["fields"],
+            {"uni_claim_key": ["required"], "uni_claim_values": ["required"]},
+        )
+
+    def test_quota_uni_all_accounts_clears_claims(self):
+        resp = self.post_quota(
+            uni_only=True, uni_all_accounts=True, uni_claim_key="k", uni_claim_values=["a"]
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        quota = Quota.objects.get(pk=resp.json()["id"])
+        self.assertEqual((quota.uni_claim_key, quota.uni_claim_values), ("", []))
+        resp = self.post_quota(
+            uni_only=False, uni_all_accounts=False, uni_claim_key="k", uni_claim_values=["a"]
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        quota = Quota.objects.get(pk=resp.json()["id"])
+        self.assertEqual((quota.uni_claim_key, quota.uni_claim_values), ("", []))
+
+    def test_quota_uni_defaults(self):
+        resp = self.post_quota()
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertFalse(resp.json()["uni_only"])
+        self.assertTrue(resp.json()["uni_all_accounts"])
+
+    def test_quota_uni_switch_with_waitlist_409(self):
+        add_registration(self.event, self.quota, "waitlisted")
+        resp = self.as_user(self.member).patch(
+            self.quota_url(), {"uni_only": True}, format="json"
+        )
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {"code": "quota_has_waitlist"})
+
     def test_release_to_must_be_same_event(self):
         foreign = self.km_event.quotas.get()
         resp = self.as_user(self.member).post(

@@ -6,10 +6,11 @@
 import type { Lang } from "./i18n";
 import type { Directory } from "../lib/directory";
 import type { ProgramData } from "./lib/program";
+import type { UniProof } from "./lib/uniLogin";
 
 // Same origin in production (behind Caddy); only the Vite dev server needs
 // the backend container's host port. Mirrors src/api/client.ts.
-const API_BASE: string =
+export const API_BASE: string =
   import.meta.env.VITE_API_BASE_URL ??
   (import.meta.env.DEV ? "http://localhost:8009" : "");
 const PREFIX = `${API_BASE}/api/public`;
@@ -33,10 +34,14 @@ export class PublicError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
+    const headers: Record<string, string> = {
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(init.headers as Record<string, string> | undefined),
+    };
     response = await fetch(`${PREFIX}${path}`, {
       ...init,
       credentials: "omit",
-      headers: init.body ? { "Content-Type": "application/json" } : undefined,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
     });
   } catch {
     throw new PublicError(0, "network");
@@ -62,8 +67,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 const enc = encodeURIComponent;
-const post = (path: string, body?: unknown) =>
-  request<never>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+const post = (path: string, body?: unknown, headers?: Record<string, string>) =>
+  request<never>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), headers });
 
 // Response shapes are typed where the pages consume them (Tasks 6-9).
 export const getEvent = <T = unknown>(slug: string, lang: Lang) =>
@@ -79,8 +84,15 @@ export const getDirectory = (lang: Lang): Promise<Directory> =>
 export const listOrganizerEvents = <T = unknown>(slug: string, lang: Lang) =>
   request<T>(`/organizers/${enc(slug)}/events/?lang=${lang}`);
 export const checkCode = <T = unknown>(code: string) => request<T>(`/codes/${enc(code)}/`);
-export const register = <T = unknown>(slug: string, body: Record<string, unknown>) =>
-  post(`/events/${enc(slug)}/registrations/`, body) as Promise<T>;
+/** `proof`: university login proof, sent only as header (never a cookie). */
+export const register = <T = unknown>(slug: string, body: Record<string, unknown>, proof?: string) =>
+  post(`/events/${enc(slug)}/registrations/`, body, proof ? { "X-Ticketbar-Proof": proof } : undefined) as Promise<T>;
+/** Fetches the result of a university login by pairing id; "pending" (202)
+ *  until the login window has finished. The pairing can be claimed once. */
+export async function claimUniLogin(slug: string, pairing: string): Promise<UniProof | "pending"> {
+  const data = (await post(`/events/${enc(slug)}/uni-login/`, { pairing })) as UniProof | { code?: string };
+  return "proof" in data ? data : "pending";
+}
 export const getRegistration = <T = unknown>(token: string, lang: Lang) =>
   request<T>(`/registrations/${enc(token)}/?lang=${lang}`);
 export const verify = <T = unknown>(token: string, lang: Lang) =>

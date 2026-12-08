@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  PublicError, calendarUrl, cancel, checkCode, getEvent, getRegistration,
+  PublicError, calendarUrl, cancel, checkCode, claimUniLogin, getEvent, getRegistration,
   listOrganizerEvents, register, verify,
 } from "./api";
 
@@ -90,6 +90,38 @@ describe("public api", () => {
     expect(await failure(getEvent("x", "de"))).toMatchObject({ status: 0, code: "network" });
     mockFetch(502, null, true);
     expect(await failure(getEvent("x", "de"))).toMatchObject({ status: 502, code: "http_502" });
+  });
+
+  it("register sends the proof header and still omits credentials", async () => {
+    const fn = mockFetch(201, { status: "confirmed" });
+    await register("x", { name: "A" }, "k");
+    const call = (fn.mock.calls as unknown as [string, RequestInit][])[0];
+    const headers = call[1].headers as Record<string, string>;
+    expect(headers["X-Ticketbar-Proof"]).toBe("k");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(call[1].credentials).toBe("omit");
+  });
+
+  it("register without proof sends no proof header", async () => {
+    const fn = mockFetch(201, { status: "confirmed" });
+    await register("x", { name: "A" });
+    const call = (fn.mock.calls as unknown as [string, RequestInit][])[0];
+    expect(call[1].headers as Record<string, string>).not.toHaveProperty("X-Ticketbar-Proof");
+  });
+
+  it("claimUniLogin posts the pairing and returns the proof or pending", async () => {
+    const proof = { proof: "k", email: "a@uni.de", first_name: "A", last_name: "B", expires_at: "x", quotas: [] };
+    const fn = mockFetch(200, proof);
+    expect(await claimUniLogin("a b", "p".repeat(43))).toEqual(proof);
+    const call = (fn.mock.calls as unknown as [string, RequestInit][])[0];
+    expect(call[0]).toMatch(/\/api\/public\/events\/a%20b\/uni-login\/$/);
+    expect(call[1].method).toBe("POST");
+    expect(call[1].credentials).toBe("omit");
+    expect(JSON.parse(call[1].body as string)).toEqual({ pairing: "p".repeat(43) });
+    mockFetch(202, { code: "proof_pending" });
+    expect(await claimUniLogin("x", "p".repeat(43))).toBe("pending");
+    mockFetch(400, { code: "proof_no_email" });
+    expect(await failure(claimUniLogin("x", "p".repeat(43)))).toMatchObject({ status: 400, code: "proof_no_email" });
   });
 
   it("calendarUrl points at the ics endpoint", () => {

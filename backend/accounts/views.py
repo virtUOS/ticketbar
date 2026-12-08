@@ -7,6 +7,7 @@
 ``basicbar_auth.urls``); only ``whoami`` is the tool's own, because it adds
 the tool's feature flags to the shared payload.
 """
+from basicbar_auth import conf as auth_conf
 from basicbar_auth.views import whoami_payload
 from basicbar_integrations import ai, translation_service
 from django.conf import settings
@@ -55,6 +56,8 @@ def whoami(request):
             **role_payload(request.user),
             "schedule": schedule.limits(),
             "ai_enabled": ai.is_enabled(),
+            # Default attribute of the university login rules (preset in the quota editor).
+            "groups_claim": auth_conf.get("OIDC_GROUPS_CLAIM"),
             # Content-i18n config: the default/canonical authoring language and
             # whether machine-translation drafts are available, so the SPA can
             # decide which language to show/edit without a second round-trip.

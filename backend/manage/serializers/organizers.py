@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 
 from organizers.models import LoginRule, Organizer
-from organizers.rules import normalize_value
+from organizers.rules import MAX_LENGTH, clean_rule_input
 
 
 def display_name(user):
@@ -70,10 +70,6 @@ class OrganizerUpdateSerializer(OrganizerSerializer):
         read_only_fields = ["slug"]
 
 
-MAX_CLAIM_VALUES = 50
-MAX_LENGTH = 255
-
-
 def _err(code):
     return [ErrorDetail(code, code=code)]
 
@@ -98,28 +94,13 @@ class LoginRuleSerializer(serializers.Serializer):
                 raise serializers.ValidationError({"all_accounts": _err("duplicate")})
             return {"all_accounts": True, "claim_key": "", "claim_values": []}
 
-        errors = {}
-        key = (attrs.get("claim_key") or "").strip()
-        if not key:
-            errors["claim_key"] = _err("required")
-
-        raw = attrs.get("claim_values")
-        values = []
-        if raw is None:
-            errors["claim_values"] = _err("required")
-        elif not isinstance(raw, list) or not all(isinstance(v, str) for v in raw):
-            errors["claim_values"] = _err("invalid")
-        elif len(raw) > MAX_CLAIM_VALUES or any(len(v.strip()) > MAX_LENGTH for v in raw):
-            errors["claim_values"] = _err("max_length")
-        else:
-            for value in raw:
-                value = normalize_value(key, value)
-                if value and value not in values:
-                    values.append(value)
-            if not values:
-                errors["claim_values"] = _err("required")
+        key, values, errors = clean_rule_input(
+            attrs.get("claim_key"), attrs.get("claim_values")
+        )
         if errors:
-            raise serializers.ValidationError(errors)
+            raise serializers.ValidationError(
+                {f"claim_{field}": _err(code) for field, code in errors.items()}
+            )
 
         wanted = frozenset(values)
         for existing_key, existing in rules.filter(all_accounts=False).values_list(

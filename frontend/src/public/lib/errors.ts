@@ -30,6 +30,11 @@ export const TEXTS: Record<string, string> = {
   invalid_json: "The request could not be processed. Please try again.",
   invalid: "Please check your entries.",
   network: "The server could not be reached. Please check your connection and try again.",
+  uni_login_required: "These places are reserved for university members. Please sign in with your university login.",
+  uni_rule_mismatch: "Your university login does not entitle you to these places.",
+  proof_expired: "Your university login has expired. Please sign in again.",
+  proof_no_email:
+    "Your university login did not provide an e-mail address, so it cannot be used for a registration.",
 };
 /** Singular and plural text for the `throttled` code. */
 export const THROTTLED_TEXTS = [

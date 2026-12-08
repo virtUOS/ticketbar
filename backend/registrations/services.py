@@ -90,6 +90,7 @@ def quota_states(event, *, lock):
         QuotaState(
             id=q.id,
             access=q.access,
+            uni_only=q.uni_only,
             opens_at=q.opens_at,
             closes_at=q.closes_at,
             seats=q.seats,
@@ -178,6 +179,15 @@ def validate_answers(event, answers):
     return clean
 
 
+def _matching_uni_quotas(event, proof):
+    """Ids of the event's university-only quotas whose rule the proof meets."""
+    if proof is None:
+        return frozenset()
+    return frozenset(
+        q.pk for q in event.quotas.filter(uni_only=True) if q.uni_rule_matches(proof.claims)
+    )
+
+
 def _lookup_code(event, code, email, now):
     try:
         invite = codes.lookup(code, now, event_id=event.pk)
@@ -201,15 +211,21 @@ def register(
     language,
     code=None,
     now=None,
+    proof=None,
 ):
-    """Create a registration, or raise RegistrationError(code)."""
+    """Create a registration, or raise RegistrationError(code).
+
+    ``proof`` (a valid ``participants.models.UniProof``) replaces ``email`` with
+    the address from the university login, counts as e-mail verification and
+    opens the university-only quotas whose rule matches its claims.
+    """
     now = now or timezone.now()
     if language not in Registration.Language.values:
         raise ValueError(f"unsupported language: {language!r}")
     title, first_name, last_name = (
         " ".join(part.split()) for part in (title, first_name, last_name)
     )
-    email = normalize_email(email)
+    email = normalize_email(proof.email if proof is not None else email)
     if companions < 0:
         raise RegistrationError("too_many_companions")
     answers = validate_answers(event, answers)
@@ -222,14 +238,21 @@ def register(
             raise RegistrationError("closed")
         if companions > event.max_companions:
             raise RegistrationError("too_many_companions")
+        uni_ids = _matching_uni_quotas(event, proof)
         invite = _lookup_code(event, code, email, now) if code else None
+        if invite is not None and invite.quota.uni_only and invite.quota_id not in uni_ids:
+            raise RegistrationError(
+                "uni_login_required" if proof is None else "uni_rule_mismatch"
+            )
         if Registration.objects.filter(
             event=event, email__iexact=email, status__in=ACTIVE
         ).exists():
             raise RegistrationError("already_registered")
 
         states = quota_states(event, lock=False)  # lock already held above
-        quota = choose_quota(states, now, invite.quota_id if invite else None, size=size)
+        quota = choose_quota(
+            states, now, invite.quota_id if invite else None, size=size, uni_quota_ids=uni_ids
+        )
         if quota is None:
             raise RegistrationError("no_open_quota")
         decision = decide(quota, size)
@@ -252,7 +275,11 @@ def register(
                     answers=answers,
                     language=language,
                     status=decision.status,
-                    email_verified_at=None if event.require_email_verification else now,
+                    email_verified_at=(
+                        now
+                        if proof is not None or not event.require_email_verification
+                        else None
+                    ),
                     created_at=now,
                     status_changed_at=now,
                 )
@@ -262,10 +289,11 @@ def register(
             raise
         if invite is not None:
             codes.consume(invite)
-        _add_timeline(
-            registration, TimelineEntry.Kind.REGISTERED, {"status": decision.status}, now
-        )
-        if decision.status == CONFIRMED and not event.require_email_verification:
+        data = {"status": decision.status}
+        if proof is not None:
+            data["uni_login"] = True  # never the claims themselves
+        _add_timeline(registration, TimelineEntry.Kind.REGISTERED, data, now)
+        if decision.status == CONFIRMED and registration.email_verified_at is not None:
             _attendance_on_confirm(registration, event, now, by_participant=True)
     return registration
 
@@ -984,6 +1012,7 @@ EVENT_COPY_FIELDS = (
 QUOTA_COPY_FIELDS = (
     "name", "position", "seats", "access", "opens_at", "closes_at",
     "acceptance", "auto_limit", "when_full", "release_at",
+    "uni_only", "uni_all_accounts", "uni_claim_key", "uni_claim_values",
 )
 QUESTION_COPY_FIELDS = (
     *_translated("label", "hint"), "position", "kind", "options", "options_en", "required",
@@ -1288,6 +1317,15 @@ def create_quota(event, data, *, actor, now=None):
     return quota
 
 
+def _uni_rule_of(quota):
+    return (
+        quota.uni_only,
+        quota.uni_all_accounts,
+        quota.uni_claim_key,
+        list(quota.uni_claim_values or []),
+    )
+
+
 def update_quota(quota, data, *, actor, now=None):
     """Change a quota; refuses seats below the held seats, then promotes."""
     now = now or timezone.now()
@@ -1295,8 +1333,18 @@ def update_quota(quota, data, *, actor, now=None):
         locked = _lock_event(quota.event_id)
         quota = Quota.objects.select_for_update().get(pk=quota.pk)
         old_seats = quota.seats
+        old_rule = _uni_rule_of(quota)
         for name, value in data.items():
             setattr(quota, name, value)
+        new_rule = _uni_rule_of(quota)
+        if (
+            quota.uni_only
+            and (not old_rule[0] or new_rule != old_rule)
+            and Registration.objects.filter(
+                quota_id=quota.pk, status=WAITLISTED
+            ).exists()
+        ):
+            raise RegistrationError("quota_has_waitlist")
         if quota.seats < old_seats and quota.seats < _held_by_quota(locked).get(quota.pk, 0):
             raise RegistrationError("seats_below_held")
         quota.full_clean()

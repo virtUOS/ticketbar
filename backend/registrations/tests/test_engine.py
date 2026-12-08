@@ -11,6 +11,7 @@ from registrations.engine.allocation import (
     decide,
     is_open,
     promotions,
+    waiting_order,
 )
 from registrations.engine.status import (
     ACTIVE,
@@ -28,6 +29,7 @@ def q(**kw):
         **{
             "id": 1,
             "access": "public",
+            "uni_only": False,
             "opens_at": None,
             "closes_at": None,
             "seats": 10,
@@ -193,3 +195,58 @@ class PromotionTests(TestCase):
         general = q(id=2, held=10)
         wl = [WaitEntry(10, 2, 3, True), WaitEntry(11, 2, 1, True)]
         self.assertEqual(promotions([early, general], wl), [])
+
+
+class UniQuotaTests(TestCase):
+    def test_uni_free_seat_first(self):
+        pub = q(id=1)
+        uni = q(id=2, uni_only=True)
+        self.assertEqual(choose_quota([pub, uni], NOW, None, uni_quota_ids=frozenset({2})).id, 2)
+
+    def test_public_free_seat_before_uni_waitlist(self):
+        pub = q(id=1)
+        uni = q(id=2, uni_only=True, seats=1, held=1)
+        self.assertEqual(choose_quota([pub, uni], NOW, None, uni_quota_ids=frozenset({2})).id, 1)
+
+    def test_uni_waitlist_before_public_waitlist(self):
+        pub = q(id=1, seats=1, held=1)
+        uni = q(id=2, uni_only=True, seats=1, held=1)
+        self.assertEqual(choose_quota([pub, uni], NOW, None, uni_quota_ids=frozenset({2})).id, 2)
+
+    def test_uni_quota_invisible_without_match(self):
+        uni = q(id=2, uni_only=True)
+        self.assertIsNone(choose_quota([uni], NOW, None))
+        self.assertIsNone(choose_quota([uni], NOW, None, uni_quota_ids=frozenset({99})))
+
+    def test_uni_quota_ordered_by_closing(self):
+        a = q(id=1, uni_only=True)
+        b = q(id=2, uni_only=True, closes_at=NOW + timedelta(days=1))
+        self.assertEqual(choose_quota([a, b], NOW, None, uni_quota_ids=frozenset({1, 2})).id, 2)
+
+    def test_uni_seat_promotes_only_own_waiters(self):
+        pub = q(id=1, seats=1, held=1)
+        uni = q(id=2, uni_only=True, seats=1, held=0)
+        waitlist = [WaitEntry(10, 1, 1, True), WaitEntry(11, 2, 1, True)]
+        self.assertEqual(promotions([pub, uni], waitlist), [(11, 2, CONFIRMED)])
+
+    def test_public_seat_not_given_to_uni_waiters(self):
+        pub = q(id=1, seats=1, held=0)
+        uni = q(id=2, uni_only=True, seats=1, held=1)
+        self.assertEqual(promotions([pub, uni], [WaitEntry(11, 2, 1, True)]), [])
+
+    def test_waiting_order_uni_separate(self):
+        self.assertEqual(
+            waiting_order(
+                [(1, True), (2, False)],
+                [WaitEntry(10, 2, 1, True), WaitEntry(11, 1, 1, True)],
+            ),
+            [11, 10],
+        )
+        # A uni waiter must not be pulled into the public pool of quota 1.
+        self.assertEqual(
+            waiting_order(
+                [(1, True), (2, False), (3, True)],
+                [WaitEntry(10, 2, 1, True), WaitEntry(11, 3, 1, True), WaitEntry(12, 1, 1, True)],
+            ),
+            [12, 11, 10],
+        )

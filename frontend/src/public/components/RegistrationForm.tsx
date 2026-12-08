@@ -11,12 +11,14 @@ import {
   buildBody,
   emptyValues,
   fieldErrorsFromServer,
+  prefillFromProof,
   validate,
   type AnswerValue,
   type FormValues,
   type PublicEvent,
   type RegisterResult,
 } from "../lib/form";
+import type { UniProof } from "../lib/uniLogin";
 import { FieldError, INPUT, QuestionField, RequiredMark } from "./QuestionField";
 
 /** Form field key to the id of its input/group. */
@@ -28,16 +30,22 @@ export function RegistrationForm({
   event,
   code,
   embed,
+  proof,
   onDone,
+  onError,
 }: {
   event: PublicEvent;
   code: string;
   embed: boolean;
+  /** University login: e-mail fixed to the login's, sent as header. */
+  proof: UniProof | null;
   onDone: (result: RegisterResult) => void;
+  /** Every failed registration's code (the page drops an expired proof). */
+  onError: (code: string) => void;
 }) {
   const t = useT();
   const lang = useLang();
-  const [values, setValues] = useState<FormValues>(() => emptyValues(event, code));
+  const [values, setValues] = useState<FormValues>(() => emptyValues(event, code, proof));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +60,11 @@ export function RegistrationForm({
     el.focus();
     if (embed) scrollParentTo(el.getBoundingClientRect().top + window.scrollY);
   }, [summaryTick, embed]);
+
+  // A login after the form was filled in: keep what was typed, fill in the rest.
+  useEffect(() => {
+    if (proof) setValues((v) => prefillFromProof(v, proof));
+  }, [proof]);
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
@@ -76,9 +89,12 @@ export function RegistrationForm({
     setSummary(null);
     setErrors({});
     try {
-      const outcome = await guard.run(() => register<RegisterResult>(event.slug, buildBody(values, event, lang)));
+      const outcome = await guard.run(() =>
+        register<RegisterResult>(event.slug, buildBody(values, event, lang, proof), proof?.proof),
+      );
       if (outcome.ran) onDone(outcome.value);
     } catch (err) {
+      onError(err instanceof PublicError ? err.code : "network");
       if (err instanceof PublicError && err.code === "invalid") {
         const mapped = fieldErrorsFromServer(err.fields);
         fail(
@@ -210,13 +226,21 @@ export function RegistrationForm({
           id="f-email"
           type="email"
           autoComplete="email"
-          value={values.email}
+          value={proof ? proof.email : values.email}
           onChange={(e) => set("email", e.target.value)}
+          readOnly={proof !== null}
           aria-required="true"
           aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? "f-email-err" : undefined}
-          className={INPUT}
+          aria-describedby={
+            [proof ? "f-email-hint" : "", errors.email ? "f-email-err" : ""].filter(Boolean).join(" ") || undefined
+          }
+          className={`${INPUT} read-only:bg-slate-100 dark:read-only:bg-slate-800`}
         />
+        {proof && (
+          <p id="f-email-hint" className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {t("Taken from your university login.")}
+          </p>
+        )}
         <FieldError id="f-email-err" message={errors.email} />
       </div>
 

@@ -60,6 +60,10 @@ def make_quota(event, **overrides):
         "acceptance": Quota.Acceptance.AUTO,
         "when_full": Quota.WhenFull.WAITLIST,
         "position": last.position + 1 if last else 0,
+        "uni_only": False,
+        "uni_all_accounts": True,
+        "uni_claim_key": "",
+        "uni_claim_values": [],
     }
     defaults.update(overrides)
     return Quota.objects.create(**defaults)

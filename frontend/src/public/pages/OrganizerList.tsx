@@ -10,6 +10,7 @@ import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
 import { formatDateTime, formatEventShort } from "../lib/format";
 import type { EventState } from "../lib/form";
+import { listStatus } from "../lib/uniLogin";
 
 type ListItem = {
   slug: string;
@@ -21,6 +22,7 @@ type ListItem = {
   location_line: string;
   registration_open: boolean;
   state: EventState;
+  uni_state?: EventState;
   opens_at: string | null;
 };
 type OrganizerEvents = {
@@ -31,7 +33,11 @@ type OrganizerEvents = {
 function StatusText({ item }: { item: ListItem }) {
   const t = useT();
   const lang = useLang();
-  switch (item.state) {
+  switch (listStatus(item.state, item.uni_state)) {
+    case "uni_open":
+      return <>{t("Registration open (university login)")}</>;
+    case "uni_waitlist":
+      return <>{t("Waiting list (university login)")}</>;
     case "open":
       return <>{t("Registration open")}</>;
     case "waitlist":

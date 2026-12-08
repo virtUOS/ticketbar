@@ -12,6 +12,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
 
 from events.models import Event, Question, Quota
+from organizers.rules import clean_rule_input
 from program.planning import placed_by_date
 from registrations.queries import usage_of
 from venues.models import Venue
@@ -291,6 +292,10 @@ class QuotaSerializer(serializers.ModelSerializer):
             "release_to",
             "release_at",
             "released_at",
+            "uni_only",
+            "uni_all_accounts",
+            "uni_claim_key",
+            "uni_claim_values",
             "held",
             "confirmed",
             "pending",
@@ -304,6 +309,31 @@ class QuotaSerializer(serializers.ModelSerializer):
         if event is not None:
             fields["release_to"].queryset = Quota.objects.filter(event=event)
         return fields
+
+    def validate(self, attrs):
+        def current(name):
+            if name in attrs:
+                return attrs[name]
+            if self.instance is not None:
+                return getattr(self.instance, name)
+            return Quota._meta.get_field(name).get_default()
+
+        if not current("uni_only") or current("uni_all_accounts"):
+            # No claim rule applies: store it empty.
+            attrs.update(uni_claim_key="", uni_claim_values=[])
+            return attrs
+        key, values, errors = clean_rule_input(
+            current("uni_claim_key"), current("uni_claim_values")
+        )
+        if errors:
+            raise serializers.ValidationError(
+                {
+                    f"uni_claim_{field}": [ErrorDetail(code, code=code)]
+                    for field, code in errors.items()
+                }
+            )
+        attrs.update(uni_claim_key=key, uni_claim_values=values)
+        return attrs
 
     def get_held(self, quota):
         return _usage(self, quota)["held"]
