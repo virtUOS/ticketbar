@@ -70,7 +70,9 @@ Regel
     ihrem Uni-Konto anmelden kann, darf buchen. Schalten Sie das aus, geben
     Sie ein **Merkmal** des Logins an (z. B. `eduPersonAffiliation`) und die
     **Werte**, die zugelassen sind (z. B. `employee`, `student`). Es genügt,
-    wenn ein Wert passt.
+    wenn ein Wert passt. „Alle Uni-Konten“ meint jedes Konto, das sich beim
+    Uni-Login anmelden kann; gibt es dort auch Gast- oder externe Konten,
+    nutzen Sie besser die Regel mit Merkmal.
 
 So läuft es für die Teilnehmenden: Im Anmeldeformular erscheint **Mit
 Uni-Login anmelden**. Die Anmeldung öffnet ein kleines Fenster beim

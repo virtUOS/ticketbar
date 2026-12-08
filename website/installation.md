@@ -59,17 +59,26 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 Kontingente können auf Personen mit Uni-Konto beschränkt werden. Der Login
 läuft über denselben OIDC-Client wie die Verwaltung (`OIDC_*`), erzeugt aber
-weder ein Konto noch eine Sitzung der Verwaltung. Dafür tragen Sie beim
-Identity Provider eine **zweite Redirect-URI** ein:
+weder ein Konto noch eine Sitzung der Verwaltung. Tragen Sie beim Identity
+Provider genau diese beiden Redirect-URIs ein, die der Verwaltung und die
+des Uni-Logins:
 
 ```
+<PUBLIC_BASE_URL>/oidc/callback/
 <PUBLIC_BASE_URL>/oidc/participant/callback/
 ```
 
-z. B. `https://anmeldung.example.org/oidc/participant/callback/`. Ein
-Platzhalter wie `https://anmeldung.example.org/*` deckt beide Adressen ab.
+z. B. `https://anmeldung.example.org/oidc/callback/` und
+`https://anmeldung.example.org/oidc/participant/callback/`. Verzichten Sie
+auf Platzhalter wie `https://anmeldung.example.org/*`: Exakte Adressen
+lassen keine fremden Rücksprungziele zu.
 Das Anmeldeformular und `/oidc/*` müssen unter derselben Adresse
 erreichbar sein; das ist mit dem mitgelieferten Caddyfile der Fall.
+
+„Alle Uni-Konten“ am Kontingent heißt: jedes Konto, das sich beim Identity
+Provider anmelden kann. Enthält der Realm auch Gast- oder externe Konten,
+nutzen Sie stattdessen eine Regel mit einem Merkmal, z. B.
+`eduPersonAffiliation`.
 
 Das Formular fragt alle 2 Sekunden nach, ob der Login abgeschlossen ist,
 höchstens 5 Minuten lang (bis zu 150 Abfragen je Login). Diese Abfragen
@@ -86,9 +95,10 @@ wenige Minuten später. Bei der Anmeldung selbst werden sie nicht
 gespeichert, nur Name und Adresse, die die Person im Formular bestätigt, und
 im Verlauf der Eintrag `{"uni_login": true}`. Das Login-Fenster nutzt das
 technisch nötige Sitzungs-Cookie von ticketBAR. Die Login-Daten darin
-(Kopplung, OIDC-Status) werden nach dem Login entfernt; das Cookie selbst
-kann bis zu zwei Wochen bestehen bleiben, enthält dann aber keine
-personenbezogenen Daten. Der Entwurf der Datenschutzerklärung im
+(Kopplung, OIDC-Status) werden nach einem abgeschlossenen Login entfernt.
+Schließt die Person das Fenster vorher, bleiben eine zufällige
+Kopplungskennung und der OIDC-Status bis zum Ablauf der Sitzung (höchstens
+zwei Wochen) darin, aber keine personenbezogenen Daten. Der Entwurf der Datenschutzerklärung im
 Repository enthält einen Abschnitt dazu; prüfen und anpassen.
 
 ## Hintergrundlauf

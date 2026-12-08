@@ -34,7 +34,7 @@ Ihre Daten sind nur für das Team der jeweiligen Veranstaltung und die Administr
 
 ## Uni-Login
 
-Für Plätze, die nur mit Uni-Login buchbar sind, melden Sie sich in einem kleinen Fenster bei Ihrer Hochschule an. Dabei erhält ticketBAR Ihre E-Mail-Adresse, Ihren Namen und Merkmale Ihres Kontos (zum Beispiel die Zugehörigkeit zur Hochschule). Diese Angaben dienen nur dazu, die Berechtigung zu prüfen und das Formular vorauszufüllen. Sie sind 30 Minuten gültig und werden kurz danach gelöscht. Bei Ihrer Anmeldung speichern wir die Merkmale nicht; im Verlauf steht nur, dass ein Uni-Login vorlag. Es entsteht kein Konto. Das Login-Fenster nutzt das technisch notwendige Sitzungs-Cookie von ticketBAR. Die Login-Daten darin werden nach dem Login entfernt; das Cookie selbst kann bis zu zwei Wochen bestehen bleiben, enthält dann aber keine personenbezogenen Daten.
+Für Plätze, die nur mit Uni-Login buchbar sind, melden Sie sich in einem kleinen Fenster bei Ihrer Hochschule an. Dabei erhält ticketBAR Ihre E-Mail-Adresse, Ihren Namen und Merkmale Ihres Kontos (zum Beispiel die Zugehörigkeit zur Hochschule). Diese Angaben dienen nur dazu, die Berechtigung zu prüfen und das Formular vorauszufüllen. Sie sind 30 Minuten gültig und werden kurz danach gelöscht. Bei Ihrer Anmeldung speichern wir die Merkmale nicht; im Verlauf steht nur, dass ein Uni-Login vorlag. Es entsteht kein Konto. Das Login-Fenster nutzt das technisch notwendige Sitzungs-Cookie von ticketBAR. Die Login-Daten darin werden nach einem abgeschlossenen Login entfernt. Schließen Sie das Fenster vorher, bleiben darin bis zum Ablauf der Sitzung (höchstens zwei Wochen) eine zufällige Kennung und technische Angaben zum Login-Vorgang, aber keine personenbezogenen Daten.
 
 ## Eingereichte Beiträge
 
