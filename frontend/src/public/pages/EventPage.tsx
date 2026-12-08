@@ -9,7 +9,9 @@ import { RegistrationForm } from "../components/RegistrationForm";
 import { ResultPanel } from "../components/ResultPanel";
 import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
-import { formVisibility, type CodeInfo, type PublicEvent, type RegisterResult } from "../lib/form";
+import { formVisibility, waitlistOnly, type CodeInfo, type PublicEvent, type RegisterResult } from "../lib/form";
+import { proofAfterError, uniOffer, type UniProof } from "../lib/uniLogin";
+import { UniLogin, UniSignedIn } from "../components/UniLogin";
 import { formatDateTime, formatEventWhen } from "../lib/format";
 import { WhenList } from "../components/WhenList";
 
@@ -78,6 +80,9 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
   const [loadError, setLoadError] = useState<string | null>(null);
   const [codeState, setCodeState] = useState<CodeState | null>(null);
   const [result, setResult] = useState<RegisterResult | null>(null);
+  // University login: held in state only, gone with the page.
+  const [proof, setProof] = useState<UniProof | null>(null);
+  const [uniError, setUniError] = useState<string | null>(null);
 
   // The event is re-fetched on language change; the previous one stays on screen meanwhile.
   useEffect(() => {
@@ -146,7 +151,34 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
   }
 
   const invited = codeState.info !== null;
-  const showForm = formVisibility(event.state, invited, codeState.info?.registration_open ?? false);
+  const showForm = formVisibility(
+    event.state,
+    invited,
+    codeState.info?.registration_open ?? false,
+    event.uni_state,
+    proof,
+  );
+  // An invitation code has its own way in.
+  const uni = invited ? "none" : uniOffer(event, proof);
+  const onRegisterError = (code: string) => {
+    if (proof && proofAfterError(code, proof) === null) {
+      setProof(null);
+      setUniError(code);
+    }
+  };
+  const uniLogin = uni !== "none" && (
+    <UniLogin
+      slug={event.slug}
+      hint={uni === "hint"}
+      error={uniError}
+      onProof={(p) => {
+        setUniError(null);
+        setProof(p);
+      }}
+      onError={setUniError}
+    />
+  );
+  const signedIn = proof && !invited && <UniSignedIn proof={proof} onSignOut={() => setProof(null)} />;
 
   let offer: ReactNode = null;
   if (result) {
@@ -155,11 +187,28 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
     offer = (
       <section aria-labelledby="register-h" className="mt-6">
         <h2 id="register-h" className="text-xl font-semibold">{t("Registration")}</h2>
-        {event.state === "waitlist" && !invited && (
+        {uniLogin}
+        {signedIn}
+        {!invited && waitlistOnly(event.state, proof) && (
           <Notice tone="warn">{t("This event is fully booked. You will be put on the waiting list.")}</Notice>
         )}
-        <RegistrationForm event={event} code={codeState.code} embed={embed} onDone={setResult} />
+        <RegistrationForm
+          event={event}
+          code={codeState.code}
+          embed={embed}
+          proof={invited ? null : proof}
+          onDone={setResult}
+          onError={onRegisterError}
+        />
       </section>
+    );
+  } else if (proof && !invited) {
+    // Signed in, but no place the login could take (public ones included).
+    offer = (
+      <>
+        {signedIn}
+        <Notice tone="warn">{publicErrorText("no_open_quota", t)}</Notice>
+      </>
     );
   } else {
     let text: string;
@@ -172,7 +221,12 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
     } else {
       text = t("Registration for this event has ended.");
     }
-    offer = <Notice tone="warn">{text}</Notice>;
+    offer = (
+      <>
+        <Notice tone="warn">{text}</Notice>
+        {uniLogin}
+      </>
+    );
   }
 
   return wrap(
