@@ -10,7 +10,8 @@ function quota(over: Partial<Quota> = {}): Quota {
   return {
     id: 1, name: "Allgemein", position: 0, seats: 30, access: "public", opens_at: null, closes_at: null,
     acceptance: "auto", auto_limit: null, when_full: "waitlist", release_to: null, release_at: null,
-    released_at: null, held: 0, confirmed: 0, pending: 0, waitlisted: 0, ...over,
+    released_at: null, uni_only: false, uni_all_accounts: true, uni_claim_key: "", uni_claim_values: [],
+    held: 0, confirmed: 0, pending: 0, waitlisted: 0, ...over,
   };
 }
 
@@ -21,6 +22,7 @@ describe("isSimple", () => {
   });
   it("is false for finer settings", () => {
     expect(isSimple(quota({ access: "code" }))).toBe(false);
+    expect(isSimple(quota({ uni_only: true }))).toBe(false);
     expect(isSimple(quota({ opens_at: "2027-01-01T10:00:00Z" }))).toBe(false);
     expect(isSimple(quota({ closes_at: "2027-01-01T10:00:00Z" }))).toBe(false);
     expect(isSimple(quota({ acceptance: "auto_until" }))).toBe(false);

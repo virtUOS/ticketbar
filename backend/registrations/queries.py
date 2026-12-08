@@ -39,10 +39,11 @@ def _positions(event_ids):
         eligible = verified_at is not None or not needs_verification
         waiting[event_id].append(WaitEntry(pk, quota_id, 1, eligible))
     quotas = defaultdict(list)
-    for event_id, quota_id, access in Quota.objects.filter(
+    # (id, is_public): mirrors allocation.is_public
+    for event_id, quota_id, access, uni_only in Quota.objects.filter(
         event_id__in=waiting.keys()
-    ).order_by("position", "id").values_list("event_id", "id", "access"):
-        quotas[event_id].append((quota_id, access))
+    ).order_by("position", "id").values_list("event_id", "id", "access", "uni_only"):
+        quotas[event_id].append((quota_id, access == Quota.Access.PUBLIC and not uni_only))
     positions = {}
     for event_id, waitlist in waiting.items():
         order = waiting_order(quotas[event_id], waitlist)

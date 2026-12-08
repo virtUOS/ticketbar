@@ -947,3 +947,43 @@ msgstr "Ihr Beitrag „%(title)s“ ist für %(when)s eingeplant, %(room)s."
 #: mailing/compose.py
 msgid "your contribution \"%(title)s\" is scheduled for %(when)s."
 msgstr "Ihr Beitrag „%(title)s“ ist für %(when)s eingeplant."
+
+#: participants/templates/participants/login_start.html
+msgid "Sign in to ticketBAR with your university login?"
+msgstr "Mit Uni-Login bei ticketBAR anmelden?"
+
+#: participants/templates/participants/login_start.html
+msgid "Your university login is checked for a registration on ticketBAR. No account is created."
+msgstr "Ihr Uni-Login wird für eine Anmeldung bei ticketBAR geprüft. Ein Konto wird dabei nicht angelegt."
+
+#: participants/templates/participants/login_start.html
+msgid "Only continue if you started this yourself on a ticketBAR registration form."
+msgstr "Fahren Sie nur fort, wenn Sie das selbst in einem Anmeldeformular von ticketBAR begonnen haben."
+
+#: participants/templates/participants/login_start.html
+msgid "Continue with university login"
+msgstr "Weiter mit Uni-Login"
+
+#: participants/templates/participants/login_done.html
+msgid "Signed in"
+msgstr "Angemeldet"
+
+#: participants/templates/participants/login_done.html
+msgid "You can close this window."
+msgstr "Sie können dieses Fenster schließen."
+
+#: participants/templates/participants/login_done.html
+msgid "Sign-in not possible"
+msgstr "Anmeldung nicht möglich"
+
+#: participants/templates/participants/login_done.html
+msgid "Your university login did not provide an email address, so it cannot be used for a registration."
+msgstr "Ihr Uni-Login liefert keine E-Mail-Adresse und kann deshalb nicht für eine Anmeldung genutzt werden."
+
+#: participants/templates/participants/login_done.html
+msgid "Sign-in cancelled"
+msgstr "Anmeldung abgebrochen"
+
+#: participants/templates/participants/login_done.html
+msgid "You can close this window and try again on the registration form."
+msgstr "Sie können dieses Fenster schließen und es im Anmeldeformular erneut versuchen."

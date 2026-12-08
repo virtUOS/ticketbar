@@ -34,6 +34,7 @@ describe("publicErrorText", () => {
       "too_many_companions", "code_unknown", "code_expired", "code_used_up",
       "code_email_mismatch", "expired", "not_verifiable", "not_cancellable", "not_confirmable", "not_answerable", "not_pending",
       "not_found", "preview_expired", "throttled", "invalid_json", "invalid", "network",
+      "uni_login_required", "uni_rule_mismatch", "proof_expired", "proof_no_email",
     ];
     for (const code of codes) {
       for (const t of [de, en]) {
@@ -43,6 +44,12 @@ describe("publicErrorText", () => {
         expect(text, code).not.toContain("{{");
       }
     }
+  });
+
+  it("asks to sign in again when the university login has expired", () => {
+    expect(publicErrorText("proof_expired", makeT("en"))).toBe(
+      "Your university login has expired. Please sign in again.",
+    );
   });
 
   it("falls back to a generic text and never shows the raw code", () => {

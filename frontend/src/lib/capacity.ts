@@ -9,7 +9,7 @@ export type CapacityForm = { seats: string; acceptance: "auto" | "review"; when_
 
 /** Simple: public, no opening/closing time, acceptance auto or review, no release. */
 export function isSimple(q: Quota): boolean {
-  return q.access === "public" && q.opens_at === null && q.closes_at === null
+  return q.access === "public" && !q.uni_only && q.opens_at === null && q.closes_at === null
     && (q.acceptance === "auto" || q.acceptance === "review") && q.release_to === null;
 }
 

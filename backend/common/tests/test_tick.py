@@ -36,6 +36,7 @@ class TickTests(TestCase):
             "catch_up",
             "retention",
             "organizer_invitations",
+            "uni_proofs",
             "retry_pending",
         )
         self.assertEqual(
@@ -44,6 +45,12 @@ class TickTests(TestCase):
         for step in steps:
             self.assertIn(f"{step}: 0", first)
         self.assertEqual(run_tick(), first)
+
+    def test_tick_deletes_expired_uni_proofs(self):
+        from participants.proofs import store_login
+
+        store_login("p" * 32, {"email": "a@uni.de"}, timezone.now() - timedelta(hours=1))
+        self.assertIn("uni_proofs: 1", run_tick())
 
     def test_tick_promotes_published_events_with_waiters(self):
         org = Organizer.objects.create(
@@ -98,7 +105,9 @@ class SeedDemoTests(TestCase):
 
         call_command("seed_demo", stdout=StringIO())
         first = counts()
-        self.assertEqual(first[2:], (2, 4, 1, 2))
+        self.assertEqual(first[2:], (2, 5, 1, 2))
+        uni = Quota.objects.get(name="Uni-Angehörige")
+        self.assertTrue(uni.uni_only and uni.uni_all_accounts)
         call_command("seed_demo", stdout=StringIO())
         self.assertEqual(counts(), first)
 
@@ -177,7 +186,7 @@ class SeedDemoTests(TestCase):
         question = Question.objects.get()
         self.assertEqual((question.label_de, question.label_en), ("Ernährung", "Dietary requirements"))
         self.assertEqual(Event.objects.count(), 2)
-        self.assertEqual(Quota.objects.count(), 4)
+        self.assertEqual(Quota.objects.count(), 5)
 
     @override_settings(DEBUG=True)
     def test_seed_demo_repairs_rows_seeded_only_in_english(self):

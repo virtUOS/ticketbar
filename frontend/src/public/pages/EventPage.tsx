@@ -9,7 +9,9 @@ import { RegistrationForm } from "../components/RegistrationForm";
 import { ResultPanel } from "../components/ResultPanel";
 import { EmbedLayout, PageLayout, useLang, useT } from "../layout";
 import { publicErrorText } from "../lib/errors";
-import { formVisibility, type CodeInfo, type PublicEvent, type RegisterResult } from "../lib/form";
+import { formVisibility, waitlistOnly, type CodeInfo, type PublicEvent, type RegisterResult } from "../lib/form";
+import { closedNotice, proofAfterError, uniOffer, type UniProof } from "../lib/uniLogin";
+import { UniLogin, UniSignedIn } from "../components/UniLogin";
 import { formatDateTime, formatEventWhen } from "../lib/format";
 import { WhenList } from "../components/WhenList";
 
@@ -98,6 +100,9 @@ export function EventPage({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [codeState, setCodeState] = useState<CodeState | null>(null);
   const [result, setResult] = useState<RegisterResult | null>(null);
+  // University login: held in state only, gone with the page.
+  const [proof, setProof] = useState<UniProof | null>(null);
+  const [uniError, setUniError] = useState<string | null>(null);
 
   // The event is re-fetched on language change; the previous one stays on screen meanwhile.
   useEffect(() => {
@@ -176,7 +181,56 @@ export function EventPage({
   }
 
   const invited = codeState.info !== null;
-  const showForm = formVisibility(event.state, invited, codeState.info?.registration_open ?? false, preview);
+  const showForm = formVisibility(
+    event.state,
+    invited,
+    codeState.info?.registration_open ?? false,
+    event.uni_state,
+    proof,
+    preview,
+  );
+  // No university login in the preview: nothing can be registered there.
+  const uni = preview ? "none" : uniOffer(event, proof, codeState.info);
+  const onRegisterError = (code: string) => {
+    if (proof && proofAfterError(code, proof) === null) {
+      setProof(null);
+      // Shown once: by the form's summary, or here if the form goes away with the proof.
+      const formStays = formVisibility(
+        event.state,
+        invited,
+        codeState.info?.registration_open ?? false,
+        event.uni_state,
+        null,
+      );
+      if (!formStays) setUniError(code);
+    }
+  };
+  const notice = closedNotice(event.state, uni);
+  let uniNote: string | null = null;
+  if (uni === "code") {
+    uniNote = t("This invitation is for university members. Please sign in with your university login.");
+  } else if (notice === "uni_reserved") {
+    uniNote = t("Places for this event are reserved for university members. Please sign in with your university login.");
+  } else if (notice === "uni_guests_full") {
+    uniNote = t(
+      "This event is fully booked for guests. There are places for university members – please sign in with your university login.",
+    );
+  } else if (uni !== "none") {
+    uniNote = t("There are further places for university members.");
+  }
+  const uniLogin = uni !== "none" && (
+    <UniLogin
+      slug={event.slug}
+      note={uniNote}
+      error={uniError}
+      onProof={(p) => {
+        setUniError(null);
+        setProof(p);
+      }}
+      onError={setUniError}
+    />
+  );
+  const signedIn = proof && <UniSignedIn proof={proof} onSignOut={() => setProof(null)} />;
 
   let offer: ReactNode = null;
   if (result) {
@@ -185,24 +239,48 @@ export function EventPage({
     offer = (
       <section aria-labelledby="register-h" className="mt-6">
         <h2 id="register-h" className="text-xl font-semibold">{t("Registration")}</h2>
-        {event.state === "waitlist" && !invited && (
+        {uniLogin}
+        {signedIn}
+        {!invited && waitlistOnly(event.state, proof) && (
           <Notice tone="warn">{t("This event is fully booked. You will be put on the waiting list.")}</Notice>
         )}
-        <RegistrationForm event={event} code={codeState.code} embed={embed} onDone={setResult} preview={preview} />
+        <RegistrationForm
+          event={event}
+          code={codeState.code}
+          embed={embed}
+          proof={proof}
+          onDone={setResult}
+          onError={onRegisterError}
+          preview={preview}
+        />
       </section>
     );
+  } else if (proof) {
+    // Signed in, but no place the login could take (public ones included).
+    offer = (
+      <>
+        {signedIn}
+        <Notice tone="warn">{publicErrorText("no_open_quota", t)}</Notice>
+      </>
+    );
   } else {
-    let text: string;
-    if (event.state === "not_yet") {
+    // With only university places on offer, the login box carries the note.
+    let text: string | null = null;
+    if (notice === "not_yet") {
       text = event.opens_at
         ? t("Registration opens on {{date}}.", { date: formatDateTime(event.opens_at, lang) })
         : t("Registration has not opened yet.");
-    } else if (event.state === "full") {
+    } else if (notice === "full") {
       text = t("This event is fully booked.");
-    } else {
+    } else if (notice === "ended") {
       text = t("Registration for this event has ended.");
     }
-    offer = <Notice tone="warn">{text}</Notice>;
+    offer = (
+      <>
+        {text && <Notice tone="warn">{text}</Notice>}
+        {uniLogin}
+      </>
+    );
   }
 
   return wrap(

@@ -9,6 +9,7 @@ const base: Whoami = {
   authenticated: true,
   csrf_token: "x",
   ai_enabled: false,
+  groups_claim: "groups",
   content_default_language: "de",
   content_translation_enabled: false,
   can_create_events: false,

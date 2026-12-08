@@ -2,7 +2,20 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import { buildBody, emptyValues, fieldErrorsFromServer, formVisibility, optionLabel, resultMessage, validate, type PublicEvent } from "./form";
+import {
+  buildBody, emptyValues, fieldErrorsFromServer, formVisibility, optionLabel, prefillFromProof, resultMessage, validate,
+  waitlistOnly, type PublicEvent,
+} from "./form";
+import type { UniProof } from "./uniLogin";
+
+const PROOF: UniProof = {
+  proof: "k",
+  email: "a@uni.de",
+  first_name: "Ada",
+  last_name: "Lovelace",
+  expires_at: "2027-01-01T00:00:00Z",
+  quotas: [],
+};
 
 const event: PublicEvent = {
   slug: "x",
@@ -21,6 +34,7 @@ const event: PublicEvent = {
   require_email_verification: true,
   registration_open: true,
   state: "open",
+  uni_state: "closed",
   opens_at: null,
   questions: [
     { id: 1, label: "Diet", kind: "choice", options: ["a", "b"], option_labels: ["a", "b"], hint: "", required: true },
@@ -181,26 +195,66 @@ describe("resultMessage", () => {
 
 describe("formVisibility", () => {
   it("invite-only event (public state closed) + valid code: form", () => {
-    expect(formVisibility("closed", true, true)).toBe(true);
+    expect(formVisibility("closed", true, true, "closed", null)).toBe(true);
   });
   it("public not_yet + valid code with open event: form", () => {
-    expect(formVisibility("not_yet", true, true)).toBe(true);
+    expect(formVisibility("not_yet", true, true, "closed", null)).toBe(true);
   });
   it("public full + valid code: form", () => {
-    expect(formVisibility("full", true, true)).toBe(true);
+    expect(formVisibility("full", true, true, "closed", null)).toBe(true);
   });
   it("event-level closed + valid code: no form", () => {
-    expect(formVisibility("open", true, false)).toBe(false);
+    expect(formVisibility("open", true, false, "closed", null)).toBe(false);
   });
   it("preview: always shows the form, whatever the state", () => {
     for (const s of ["full", "closed", "not_yet", "open", "waitlist"] as const) {
-      expect(formVisibility(s, false, false, true)).toBe(true);
+      expect(formVisibility(s, false, false, "closed", null, true)).toBe(true);
     }
   });
   it("no code: only open and waitlist show the form", () => {
-    expect(formVisibility("open", false, true)).toBe(true);
-    expect(formVisibility("waitlist", false, true)).toBe(true);
-    for (const s of ["full", "closed", "not_yet"] as const) expect(formVisibility(s, false, true)).toBe(false);
+    expect(formVisibility("open", false, true, "closed", null)).toBe(true);
+    expect(formVisibility("waitlist", false, true, "closed", null)).toBe(true);
+    for (const s of ["full", "closed", "not_yet"] as const) expect(formVisibility(s, false, true, "closed", null)).toBe(false);
+  });
+});
+
+describe("formVisibility with university login", () => {
+  it("form visible with proof for a matching uni quota", () => {
+    expect(formVisibility("full", false, false, "open", { ...PROOF, quotas: [{ name: "Uni", state: "open" }] })).toBe(true);
+    expect(formVisibility("full", false, false, "open", null)).toBe(false);
+  });
+  it("proof with a waitlisted uni quota shows the form; without matching quota only the public state counts", () => {
+    expect(formVisibility("closed", false, false, "waitlist", { ...PROOF, quotas: [{ name: "Uni", state: "waitlist" }] })).toBe(true);
+    expect(formVisibility("full", false, false, "open", { ...PROOF, quotas: [{ name: "Uni", state: "full" }] })).toBe(false);
+    expect(formVisibility("open", false, false, "closed", PROOF)).toBe(true);
+  });
+});
+
+describe("waitlistOnly", () => {
+  it("without proof follows the public state", () => {
+    expect(waitlistOnly("waitlist", null)).toBe(true);
+    expect(waitlistOnly("open", null)).toBe(false);
+  });
+  it("with proof an open uni quota means a place, not the waiting list", () => {
+    expect(waitlistOnly("waitlist", { ...PROOF, quotas: [{ name: "Uni", state: "open" }] })).toBe(false);
+    expect(waitlistOnly("full", { ...PROOF, quotas: [{ name: "Uni", state: "waitlist" }] })).toBe(true);
+    expect(waitlistOnly("open", PROOF)).toBe(false);
+  });
+});
+
+describe("university login proof in the form", () => {
+  it("buildBody takes the e-mail from the proof", () => {
+    const v = { ...valid(), email: "x@y.de" };
+    expect(buildBody(v, event, "de", PROOF).email).toBe("a@uni.de");
+    expect(buildBody(v, event, "de").email).toBe("x@y.de");
+  });
+  it("emptyValues prefills names and e-mail from the proof", () => {
+    const v = emptyValues(event, "", PROOF);
+    expect([v.firstName, v.lastName, v.email]).toEqual(["Ada", "Lovelace", "a@uni.de"]);
+  });
+  it("prefillFromProof fills only empty names and always sets the e-mail", () => {
+    const v = prefillFromProof({ ...valid(), firstName: "Kim", lastName: " ", email: "x@y.de" }, PROOF);
+    expect([v.firstName, v.lastName, v.email]).toEqual(["Kim", "Lovelace", "a@uni.de"]);
   });
 });
 

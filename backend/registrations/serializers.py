@@ -119,12 +119,24 @@ def _iso(value):
 
 
 def _public_quota_states(event, now):
+    """``(general, uni)``: ``(name, state, opens_at)`` of the code-free quotas, split
+    into the general ones and the uni-only ones."""
     names = dict(event.quotas.values_list("id", "name"))
-    return [
-        (names[s.id], quota_state(s, now), s.opens_at)
-        for s in quota_states(event, lock=False)
-        if s.access == Quota.Access.PUBLIC
-    ]
+    general, uni = [], []
+    for s in quota_states(event, lock=False):
+        if s.access == Quota.Access.PUBLIC:
+            (uni if s.uni_only else general).append(
+                (names[s.id], quota_state(s, now), s.opens_at)
+            )
+    return general, uni
+
+
+def _event_states(event, now):
+    """``(general quota triples, state, opens_at, uni_state)`` of the public offer."""
+    general, uni = _public_quota_states(event, now)
+    state, opens_at = event_state(event, [(st, o) for _, st, o in general], now)
+    uni_state, _ = event_state(event, [(st, o) for _, st, o in uni], now)
+    return general, state, opens_at, uni_state
 
 
 def _days(event):
@@ -140,8 +152,7 @@ def _organizer(event):
 
 
 def public_event_list_item(event, now):
-    states = _public_quota_states(event, now)
-    state, opens_at = event_state(event, [(st, o) for _, st, o in states], now)
+    _, state, opens_at, uni_state = _event_states(event, now)
     return {
         "slug": event.slug,
         "title": event.title,
@@ -152,6 +163,7 @@ def public_event_list_item(event, now):
         "location_line": event.location_line(),
         "registration_open": event.is_open_for_registration(now),
         "state": state,
+        "uni_state": uni_state,
         "opens_at": _iso(opens_at),
     }
 
@@ -166,15 +178,31 @@ def _venue_fields(event):
     }
 
 
+def uni_quotas_for(event, claims, now):
+    """University-only quotas without a code whose rule ``claims`` meet, with their public state.
+
+    The claims themselves are never part of the answer.
+    """
+    quotas = {
+        q.id: q
+        for q in event.quotas.filter(uni_only=True, access=Quota.Access.PUBLIC)
+        if q.uni_rule_matches(claims)
+    }
+    return [
+        {"name": quotas[s.id].name, "state": quota_state(s, now)}
+        for s in quota_states(event, lock=False)
+        if s.id in quotas
+    ]
+
+
 def public_event(event, now=None):
     """Event data for the public registration page."""
     from program.public import public_pages  # local: program.public imports the api
     from program.visibility import has_public_program
 
     now = now or timezone.now()
-    states = _public_quota_states(event, now)
+    states, state, opens_at, uni_state = _event_states(event, now)
     quotas = [{"name": n, "state": st} for n, st, _ in states]
-    state, opens_at = event_state(event, [(st, o) for _, st, o in states], now)
     return {
         "slug": event.slug,
         "organizer": _organizer(event),
@@ -190,6 +218,7 @@ def public_event(event, now=None):
         "require_email_verification": event.require_email_verification,
         "registration_open": event.is_open_for_registration(now),
         "state": state,
+        "uni_state": uni_state,
         "opens_at": _iso(opens_at),
         "questions": [
             {

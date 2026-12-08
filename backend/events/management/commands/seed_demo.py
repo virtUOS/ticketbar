@@ -115,6 +115,17 @@ class Command(BaseCommand):
                 "access": Quota.Access.CODE,
             },
         )
+        # Uni-only quota: needs the participant university login to book.
+        Quota.objects.get_or_create(
+            event=event,
+            name="Uni-Angehörige",
+            defaults={
+                "position": 3,
+                "seats": 4,
+                "uni_only": True,
+                "uni_all_accounts": True,
+            },
+        )
 
         question = (
             Question.objects.filter(event=event)

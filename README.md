@@ -211,6 +211,7 @@ Umgebungsvariablen (in `.env`, Standardwerte in Klammern):
 | `EMAIL_TIMEOUT` | SMTP-Timeout in Sekunden (`10`) |
 | `TICKETBAR_THROTTLE_WRITE` | Drossel für schreibende öffentliche Aufrufe je IP (`60/hour`) |
 | `TICKETBAR_THROTTLE_READ` | Drossel für lesende öffentliche Aufrufe je IP (`300/hour`) |
+| `TICKETBAR_THROTTLE_POLL` | Drossel für die Nachfragen des Uni-Logins im Anmeldeformular je IP (`600/hour`, siehe `website/installation.md`) |
 | `TICKETBAR_START_HOUR_MIN` | früheste wählbare Startstunde für Veranstaltungstage (`6`) |
 | `TICKETBAR_START_HOUR_MAX` | späteste wählbare Startstunde; 22:00 ist erlaubt, 22:15 nicht (`22`) |
 | `NUM_PROXIES` | vertrauenswürdige Proxys vor dem App-Peer (`0`, siehe unten) |

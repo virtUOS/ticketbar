@@ -18,6 +18,7 @@ from events.codes import generate
 from events.models import Event, EventDay, InviteCode, Question, Quota
 from events.testing import make_event, make_organizer, make_quota
 from organizers.models import OrganizerFolder
+from participants.proofs import claim, store_login
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
 from registrations.models import Message, Registration
 from registrations.services import cancel, register, verify
@@ -79,7 +80,7 @@ class OrganizerListTests(ApiTestCase):
         self.assertEqual(
             set(item),
             {"slug", "title", "summary", "starts_at", "ends_at", "days", "location_line",
-             "registration_open", "state", "opens_at"},
+             "registration_open", "state", "uni_state", "opens_at"},
         )
         self.assertEqual((item["registration_open"], item["state"]), (False, "closed"))
         self.assertEqual(paused.slug, item["slug"])
@@ -140,6 +141,16 @@ class OrganizerListTests(ApiTestCase):
             )
         cache.clear()
         self.assertEqual(queries(), before)
+
+    def test_organizer_list_uni_only_event(self):
+        self.quota.delete()
+        make_quota(self.ev, name="Uni", seats=3, uni_only=True)
+        item = self.client.get(self.url()).json()["events"][0]
+        self.assertEqual((item["state"], item["uni_state"]), ("closed", "open"))
+
+    def test_organizer_list_uni_state_closed_without_uni_quotas(self):
+        item = self.client.get(self.url()).json()["events"][0]
+        self.assertEqual((item["state"], item["uni_state"]), ("open", "closed"))
 
     def test_organizer_list_is_capped_at_50(self):
         org = self.ev.organizer
@@ -264,6 +275,32 @@ class PublicEventTests(ApiTestCase):
         text = resp.content.decode()
         for word in ("seats", "held", "confirmed", "Geheim", "auto_limit", "token"):
             self.assertNotIn(word, text)
+
+    def test_public_state_ignores_uni_quotas(self):
+        self.quota.seats = 0
+        self.quota.when_full = Quota.WhenFull.CLOSED
+        self.quota.save()
+        make_quota(self.ev, name="Uni", seats=3, uni_only=True)
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual(body["state"], "full")
+        self.assertEqual(body["uni_state"], "open")
+        self.assertEqual(body["quotas"], [{"name": "Allgemein", "state": "full"}])
+
+    def test_event_with_only_uni_quota(self):
+        self.quota.delete()
+        make_quota(self.ev, name="Uni", seats=3, uni_only=True)
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual((body["state"], body["uni_state"]), ("closed", "open"))
+        self.assertEqual(body["quotas"], [])
+
+    def test_uni_state_closed_without_uni_quotas(self):
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual(body["uni_state"], "closed")
+
+    def test_uni_code_quota_not_in_uni_state(self):
+        make_quota(self.ev, name="VIP", access=Quota.Access.CODE, uni_only=True, seats=3)
+        body = self.client.get("/api/public/events/sommerfest/").json()
+        self.assertEqual(body["uni_state"], "closed")
 
     def test_quota_states(self):
         t = now()
@@ -394,8 +431,16 @@ class CodeTests(ApiTestCase):
                 "event_title": self.ev.title,
                 "quota_name": "Geheim",
                 "registration_open": True,
+                "uni_only": False,
             },
         )
+
+    def test_code_view_reports_uni_only_quota(self):
+        q = make_quota(self.ev, name="VIP", access=Quota.Access.CODE, uni_only=True)
+        (invite,) = generate(q, kind=InviteCode.Kind.SHARED)
+        resp = self.client.get(f"/api/public/codes/{invite.code}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()["uni_only"])
 
     def test_code_view_reports_event_level_registration_open(self):
         q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)
@@ -459,6 +504,56 @@ class CodeTests(ApiTestCase):
         self.ev.save()
         resp = self.client.get(f"/api/public/codes/{ok.code}/")
         self.assertEqual((resp.status_code, resp.json()), (404, {"code": "code_unknown"}))
+
+
+class UniProofApiTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.uni = make_quota(self.ev, name="Uni", uni_only=True)
+
+    def proof_key(self, at=None):
+        store_login("p" * 32, {"email": "A@Uni.de"}, at or now())
+        key, _ = claim("p" * 32, at or now())
+        return key
+
+    def test_register_with_proof_header(self):
+        self.assertTrue(self.ev.require_email_verification)
+        resp = self.client.post(
+            "/api/public/events/sommerfest/registrations/",
+            {"first_name": "Anna", "last_name": "Muster", "email": "x@x.de"},
+            format="json", HTTP_X_TICKETBAR_PROOF=self.proof_key(),
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json(), {"status": CONFIRMED, "email_verification_required": False})
+        r = Registration.objects.get()
+        self.assertEqual((r.email, r.quota), ("a@uni.de", self.uni))
+
+    def test_expired_proof_rejected(self):
+        key = self.proof_key(now() - timedelta(minutes=31))
+        for value in (key, "unknown"):
+            resp = self.client.post(
+                "/api/public/events/sommerfest/registrations/",
+                {"first_name": "Anna", "last_name": "Muster", "email": "x@x.de"},
+                format="json", HTTP_X_TICKETBAR_PROOF=value,
+            )
+            self.assertEqual((resp.status_code, resp.json()), (400, {"code": "proof_expired"}))
+        self.assertFalse(Registration.objects.exists())
+
+    def test_uni_code_errors_are_conflicts(self):
+        vip = make_quota(self.ev, access="code", uni_only=True)
+        [c] = generate(vip, kind="shared")
+        resp = self.post_registration(code=c.code)
+        self.assertEqual((resp.status_code, resp.json()), (409, {"code": "uni_login_required"}))
+
+    @override_settings(CORS_ALLOWED_ORIGINS=["http://localhost:5181"])
+    def test_cors_allows_proof_header(self):
+        resp = self.client.options(
+            "/api/public/events/sommerfest/registrations/",
+            HTTP_ORIGIN="http://localhost:5181",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type, x-ticketbar-proof",
+        )
+        self.assertIn("x-ticketbar-proof", resp["Access-Control-Allow-Headers"])
 
 
 class RegisterApiTests(ApiTestCase):

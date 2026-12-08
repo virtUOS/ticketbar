@@ -184,7 +184,9 @@ class QuotaDetailView(ManageAPIView):
     def patch(self, request, pk, qid):
         event = get_writable_event(request.user, pk)
         quota = _get_quota(event, qid)
-        data = _validated(QuotaSerializer, request.data, partial=True, event=event)
+        data = _validated(
+            QuotaSerializer, request.data, partial=True, instance=quota, event=event
+        )
         quota = services.update_quota(quota, dict(data), actor=request.user)
         return _quota_response(event, quota)
 
