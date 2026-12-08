@@ -90,6 +90,7 @@ def quota_states(event, *, lock):
         QuotaState(
             id=q.id,
             access=q.access,
+            uni_only=q.uni_only,
             opens_at=q.opens_at,
             closes_at=q.closes_at,
             seats=q.seats,

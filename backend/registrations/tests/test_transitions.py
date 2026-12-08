@@ -543,12 +543,14 @@ class PromoteManuallyTests(Base):
 class UniRuleQuotaTests(Base):
     def waitlisted_quota(self, **kw):
         ev, q = self.one_seat_event()
-        for field, value in kw.items():
-            setattr(q, field, value)
-        q.save()
         reg(ev, "a@x.de")
         waiter = reg(ev, "b@x.de")
         self.assertEqual(waiter.status, WAITLISTED)
+        # Uni-only quotas are invisible to a plain sign-up, so the rule is
+        # applied after the waitlist exists.
+        for field, value in kw.items():
+            setattr(q, field, value)
+        q.save()
         return ev, q
 
     def test_switch_to_uni_only_refused_with_waitlist(self):

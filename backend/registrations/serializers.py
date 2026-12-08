@@ -123,7 +123,7 @@ def _public_quota_states(event, now):
     return [
         (names[s.id], quota_state(s, now), s.opens_at)
         for s in quota_states(event, lock=False)
-        if s.access == Quota.Access.PUBLIC
+        if s.access == Quota.Access.PUBLIC and not s.uni_only
     ]
 
 
