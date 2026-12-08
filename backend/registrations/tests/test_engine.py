@@ -242,3 +242,11 @@ class UniQuotaTests(TestCase):
             ),
             [11, 10],
         )
+        # A uni waiter must not be pulled into the public pool of quota 1.
+        self.assertEqual(
+            waiting_order(
+                [(1, True), (2, False), (3, True)],
+                [WaitEntry(10, 2, 1, True), WaitEntry(11, 3, 1, True), WaitEntry(12, 1, 1, True)],
+            ),
+            [12, 11, 10],
+        )
