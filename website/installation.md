@@ -80,12 +80,15 @@ Adresse; erhöhen Sie den Wert bei größeren Veranstaltungen, z. B. auf
 `6000/hour`.
 
 Was dabei verarbeitet wird, für Ihre Datenschutzerklärung: E-Mail-Adresse,
-Vor- und Nachname und die Merkmale (Claims) des Logins. Sie liegen höchstens
-30 Minuten als Nachweis auf dem Server, `tick` löscht sie danach. Bei der
-Anmeldung selbst werden sie nicht gespeichert, nur Name und Adresse, die
-die Person im Formular bestätigt, und im Verlauf der Eintrag
-`{"uni_login": true}`. Während des Logins setzt das kleine Login-Fenster ein
-technisch nötiges Sitzungs-Cookie. Der Entwurf der Datenschutzerklärung im
+Vor- und Nachname und die Merkmale (Claims) des Logins. Sie gelten 30
+Minuten als Nachweis; `tick` löscht sie danach, also bei laufendem Cron
+wenige Minuten später. Bei der Anmeldung selbst werden sie nicht
+gespeichert, nur Name und Adresse, die die Person im Formular bestätigt, und
+im Verlauf der Eintrag `{"uni_login": true}`. Das Login-Fenster nutzt das
+technisch nötige Sitzungs-Cookie von ticketBAR. Die Login-Daten darin
+(Kopplung, OIDC-Status) werden nach dem Login entfernt; das Cookie selbst
+kann bis zu zwei Wochen bestehen bleiben, enthält dann aber keine
+personenbezogenen Daten. Der Entwurf der Datenschutzerklärung im
 Repository enthält einen Abschnitt dazu; prüfen und anpassen.
 
 ## Hintergrundlauf

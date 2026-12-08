@@ -34,7 +34,7 @@ Your data is visible only to the team of the event concerned and to the ticketBA
 
 ## University login
 
-For places that can only be booked with a university login, you sign in at your university in a small window. ticketBAR then receives your e-mail address, your name and attributes of your account (for example your affiliation with the university). These details are used only to check eligibility and to pre-fill the form. They are stored for at most 30 minutes and then deleted. We do not store the attributes with your registration; the history only notes that a university login was present. No account is created. The login window uses a technically necessary session cookie while you sign in.
+For places that can only be booked with a university login, you sign in at your university in a small window. ticketBAR then receives your e-mail address, your name and attributes of your account (for example your affiliation with the university). These details are used only to check eligibility and to pre-fill the form. They are valid for 30 minutes and deleted shortly afterwards. We do not store the attributes with your registration; the history only notes that a university login was present. No account is created. The login window uses ticketBAR's technically necessary session cookie. The login data in it are removed after the login; the cookie itself may remain for up to two weeks but then holds no personal data.
 
 ## Submitted contributions
 

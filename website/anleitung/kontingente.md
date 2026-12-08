@@ -87,13 +87,10 @@ Mit Einladungscode
     aus dem Uni-Login passen.
 
 Wartende
-:   Den Schalter oder die Regel eines Kontingents können Sie nur ändern, solange
+:   Den Uni-Login einschalten oder die Regel ändern können Sie nur, solange
     das Kontingent niemanden auf der Warteliste hat. Sonst stünden Personen
-    auf der Warteliste, die die neue Regel nicht erfüllen.
-
-Begleitpersonen
-:   Sie zählen mit und belegen Plätze im selben Kontingent. Reichen die freien
-    Plätze für die ganze Anmeldung nicht, kommt sie auf die Warteliste.
+    auf der Warteliste, die die neue Regel nicht erfüllen. Ausschalten geht
+    jederzeit.
 
 ## Wie Plätze vergeben werden
 
@@ -115,6 +112,9 @@ Begleitpersonen
   in einem öffentlichen Kontingent danach Wartende der anderen öffentlichen
   Kontingente, jeweils in Anmeldereihenfolge. Die Person bekommt eine Mail.
   Bei Kontingenten mit Prüfung wird sie **vorläufig** statt bestätigt.
+  Ein frei gewordener Platz in einem Uni-Kontingent geht nur an Wartende
+  dieses Kontingents; Wartende eines Uni-Kontingents rücken nie auf einen
+  öffentlichen Platz nach.
 - Niemand überholt: Passt die nächste Anmeldung samt Begleitpersonen nicht in
   die freien Plätze, wartet sie — und alle hinter ihr auch.
 - Wie lange vor Beginn automatisch nachgerückt wird, stellen Sie unter
