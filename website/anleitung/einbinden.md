@@ -13,7 +13,7 @@ zu verlassen.
 ## Den Code holen
 
 Im Veranstaltungseditor, Reiter **Einrichten › Übersicht**, steht unten die Karte
-**Einbinden**:
+**Einbinden**. Sie ist zugeklappt; ein Klick auf den Titel öffnet sie:
 
 1. Wählen, was erscheinen soll: **Diese Veranstaltung** oder **Alle
    Veranstaltungen von …** (der Einrichtung).
@@ -31,9 +31,9 @@ breiten Seiten als Raster, in schmalen Rahmen als Liste
 ([Programm planen](programm.md)). Vorher erscheint der Hinweis, dass das
 Programm noch nicht veröffentlicht ist. Im Code steht `view=program`.
 
-**Vorschau öffnen** zeigt die eingebettete Ansicht in einem neuen Tab. Sie ist
-erst nach dem Veröffentlichen sichtbar. **Anmeldeformular ansehen** zeigt dagegen
-das Formular in jedem Status, auch vor dem Veröffentlichen ([Fragen](fragen.md)).
+Wie das Formular aussieht, zeigt der Knopf **Anmeldeformular ansehen** neben
+**Speichern**, in jedem Status, auch vor dem Veröffentlichen
+([Fragen](fragen.md)).
 
 Der Code besteht aus einem `iframe` und einem kleinen Skript, das die Höhe an
 den Inhalt anpasst. Er sieht etwa so aus:

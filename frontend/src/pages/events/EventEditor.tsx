@@ -14,6 +14,7 @@ import { createQuota, getEvent, listQuotas, listVenues, patchEvent, patchQuota }
 import type { Event, Quota, Venue, Whoami } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
 import { DaysEditor } from "../../components/DaysEditor";
+import { FormPreviewButton } from "../../components/FormPreviewButton";
 import { LifecycleActions } from "../../components/LifecycleActions";
 import { NoPermission } from "../../components/RequireRole";
 import {
@@ -308,6 +309,15 @@ export function EventOverview() {
     }
   }
 
+  // Back to the last saved state (nothing was sent yet).
+  function discard() {
+    setForm(initial);
+    setCap(capInitial);
+    setError(null);
+    setCapError(null);
+    setEventPartSaved(false);
+  }
+
   const published = event.status === "published" || event.status === "paused";
   // Read-only inputs instead of a disabled fieldset: the language tabs (buttons) stay usable.
   const readOnlyInput = ({ value, id }: { value: string; id: string }) => <TextInput id={id} value={value} readOnly />;
@@ -386,17 +396,21 @@ export function EventOverview() {
       </Card>
       <CapacityCard quotas={quotaList} loadError={quotas.error} form={cap} onChange={setCapacity}
                     error={fieldError(capFields, "seats", t) ?? (seatsCode ? errorText(seatsCode, t) : undefined)} readOnly={readOnly || saving} eventId={event.id} />
-      {!readOnly && (
-        <div className="flex items-center justify-end gap-3">
-          {eventPartSaved && capError != null && (
-            <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
-              {t("The event details were saved, the seats were not.")}
-            </span>
-          )}
-          <SavedNote show={saved && !dirty} />
-          <Button type="submit" variant="primary" disabled={!dirty || saving}>{t("Save")}</Button>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {!readOnly && eventPartSaved && capError != null && (
+          <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+            {t("The event details were saved, the seats were not.")}
+          </span>
+        )}
+        {!readOnly && <SavedNote show={saved && !dirty} />}
+        <FormPreviewButton eventId={event.id} />
+        {!readOnly && (
+          <>
+            <Button onClick={discard} disabled={!dirty || saving}>{t("Cancel")}</Button>
+            <Button type="submit" variant="primary" disabled={!dirty || saving}>{t("Save")}</Button>
+          </>
+        )}
+      </div>
       <EmbedCode event={event} />
     </form>
   );

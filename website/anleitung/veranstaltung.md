@@ -52,7 +52,9 @@ Sie in diesem Browser zuletzt für diese Veranstaltung benutzt haben, sonst auf
 **Übersicht**. Das Merken geschieht nur im Browser; ist der Speicher gesperrt,
 beginnt der Editor einfach immer bei **Übersicht**.
 
-Änderungen gelten, sobald Sie **Speichern** wählen.
+Änderungen gelten, sobald Sie **Speichern** wählen. **Abbrechen** verwirft
+alle Änderungen seit dem letzten Speichern. **Anmeldeformular ansehen** daneben
+öffnet das Formular in einem neuen Tab, auch bei Entwürfen ([Fragen](fragen.md)).
 
 ### Inhalte
 
