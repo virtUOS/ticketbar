@@ -6,7 +6,7 @@
  *  itself lives in React state only (never in storage). */
 import { API_BASE } from "../api";
 import type { Lang } from "../i18n";
-import type { PublicEvent } from "./form";
+import { AVAILABLE, type CodeInfo, type PublicEvent } from "./form";
 
 export type UniProof = {
   /** Sent as `X-Ticketbar-Proof` with the registration. */
@@ -46,12 +46,18 @@ export function proofAfterError(code: string, proof: UniProof | null): UniProof 
   return code === "proof_expired" ? null : proof;
 }
 
-const AVAILABLE = (state: string) => state === "open" || state === "waitlist";
-
 /** What the event page offers without a proof: a hint next to the public
- *  form, the login as the only way in, or nothing. */
-export function uniOffer(event: PublicEvent, proof: UniProof | null): "none" | "hint" | "only" {
-  if (proof || !AVAILABLE(event.uni_state)) return "none";
+ *  form, the login as the only way in, the login a uni-only invitation code
+ *  needs (`invite`: the valid code of this event), or nothing. Any other
+ *  code has its own way in and gets no offer. */
+export function uniOffer(
+  event: PublicEvent,
+  proof: UniProof | null,
+  invite: CodeInfo | null = null,
+): "none" | "hint" | "only" | "code" {
+  if (proof) return "none";
+  if (invite) return invite.uni_only && invite.registration_open ? "code" : "none";
+  if (!AVAILABLE(event.uni_state)) return "none";
   return AVAILABLE(event.state) ? "hint" : "only";
 }
 

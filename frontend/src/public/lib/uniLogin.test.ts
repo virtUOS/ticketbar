@@ -2,7 +2,7 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 
 import { describe, expect, it } from "vitest";
-import type { PublicEvent } from "./form";
+import type { CodeInfo, PublicEvent } from "./form";
 import {
   POLL_DEADLINE_MS,
   POLL_INTERVAL_MS,
@@ -57,6 +57,19 @@ describe("uni login", () => {
     expect(uniOffer(ev({ state: "closed", uni_state: "waitlist" }), null)).toBe("only");
     expect(uniOffer(ev({ state: "open", uni_state: "closed" }), null)).toBe("none");
     expect(uniOffer(ev({ state: "full", uni_state: "open" }), PROOF)).toBe("none");
+  });
+
+  it("uniOffer with an invitation code: only a uni-only code asks for the login", () => {
+    const code = (over: Partial<CodeInfo>): CodeInfo => ({
+      event_slug: "x", event_title: "T", quota_name: "VIP", registration_open: true, uni_only: false, ...over,
+    });
+    const open = ev({ state: "open", uni_state: "open" });
+    expect(uniOffer(open, null, code({ uni_only: true }))).toBe("code");
+    expect(uniOffer(ev({ state: "closed", uni_state: "closed" }), null, code({ uni_only: true }))).toBe("code");
+    expect(uniOffer(open, PROOF, code({ uni_only: true }))).toBe("none");
+    expect(uniOffer(open, null, code({ uni_only: true, registration_open: false }))).toBe("none");
+    expect(uniOffer(open, null, code({ uni_only: false }))).toBe("none");
+    expect(uniOffer(open, null, null)).toBe("hint");
   });
 
   it("isLoginMessage accepts only the agreed type from an allowed origin", () => {

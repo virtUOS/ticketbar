@@ -158,18 +158,31 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
     event.uni_state,
     proof,
   );
-  // An invitation code has its own way in.
-  const uni = invited ? "none" : uniOffer(event, proof);
+  const uni = uniOffer(event, proof, codeState.info);
   const onRegisterError = (code: string) => {
     if (proof && proofAfterError(code, proof) === null) {
       setProof(null);
-      setUniError(code);
+      // Shown once: by the form's summary, or here if the form goes away with the proof.
+      const formStays = formVisibility(
+        event.state,
+        invited,
+        codeState.info?.registration_open ?? false,
+        event.uni_state,
+        null,
+      );
+      if (!formStays) setUniError(code);
     }
   };
+  const uniNote =
+    uni === "hint"
+      ? t("There are further places for university members.")
+      : uni === "code"
+        ? t("This invitation is for university members. Please sign in with your university login.")
+        : null;
   const uniLogin = uni !== "none" && (
     <UniLogin
       slug={event.slug}
-      hint={uni === "hint"}
+      note={uniNote}
       error={uniError}
       onProof={(p) => {
         setUniError(null);
@@ -178,7 +191,7 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
       onError={setUniError}
     />
   );
-  const signedIn = proof && !invited && <UniSignedIn proof={proof} onSignOut={() => setProof(null)} />;
+  const signedIn = proof && <UniSignedIn proof={proof} onSignOut={() => setProof(null)} />;
 
   let offer: ReactNode = null;
   if (result) {
@@ -196,13 +209,13 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
           event={event}
           code={codeState.code}
           embed={embed}
-          proof={invited ? null : proof}
+          proof={proof}
           onDone={setResult}
           onError={onRegisterError}
         />
       </section>
     );
-  } else if (proof && !invited) {
+  } else if (proof) {
     // Signed in, but no place the login could take (public ones included).
     offer = (
       <>

@@ -413,8 +413,16 @@ class CodeTests(ApiTestCase):
                 "event_title": self.ev.title,
                 "quota_name": "Geheim",
                 "registration_open": True,
+                "uni_only": False,
             },
         )
+
+    def test_code_view_reports_uni_only_quota(self):
+        q = make_quota(self.ev, name="VIP", access=Quota.Access.CODE, uni_only=True)
+        (invite,) = generate(q, kind=InviteCode.Kind.SHARED)
+        resp = self.client.get(f"/api/public/codes/{invite.code}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()["uni_only"])
 
     def test_code_view_reports_event_level_registration_open(self):
         q = make_quota(self.ev, name="Geheim", access=Quota.Access.CODE)

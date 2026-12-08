@@ -169,6 +169,8 @@ class CodeView(_PublicView):
                     "quota_name": invite.quota.name,
                     # Event level only: the public `state` ignores code quotas.
                     "registration_open": event.is_open_for_registration(now),
+                    # The form then offers the university login next to the code.
+                    "uni_only": invite.quota.uni_only,
                 }
             )
 

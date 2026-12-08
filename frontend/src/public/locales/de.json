@@ -216,5 +216,6 @@
   "Sign in on ticketBAR": "Auf ticketBAR anmelden",
   "Signed in as {{email}} (university login)": "Angemeldet als {{email}} (Uni-Login)",
   "Sign out": "Abmelden",
-  "Taken from your university login.": "Aus Ihrem Uni-Login übernommen."
+  "Taken from your university login.": "Aus Ihrem Uni-Login übernommen.",
+  "This invitation is for university members. Please sign in with your university login.": "Diese Einladung gilt für Angehörige der Universität. Bitte melden Sie sich mit Ihrem Uni-Login an."
 }

@@ -29,14 +29,14 @@ type Status = "idle" | "waiting" | "blocked" | "timeout";
 
 export function UniLogin({
   slug,
-  hint,
+  note,
   error,
   onProof,
   onError,
 }: {
   slug: string;
-  /** Show "There are further places …" above the button. */
-  hint: boolean;
+  /** Translated text above the button, if any. */
+  note: string | null;
   /** Error code to show (from polling, or an expired proof on registration). */
   error: string | null;
   onProof: (proof: UniProof) => void;
@@ -132,7 +132,7 @@ export function UniLogin({
 
   return (
     <div className="mt-4 rounded-md border border-slate-400 bg-slate-50 p-3 dark:border-slate-500 dark:bg-slate-900">
-      {hint && <p className="mb-2">{t("There are further places for university members.")}</p>}
+      {note && <p className="mb-2">{note}</p>}
       {/* Stays usable while waiting: a new click starts a new login. */}
       <button type="button" onClick={start} className={BUTTON}>
         {t("Sign in with university login")}

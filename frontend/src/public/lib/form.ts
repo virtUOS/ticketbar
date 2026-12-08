@@ -68,6 +68,8 @@ export type CodeInfo = {
   quota_name: string;
   /** Event-level: published, inside the window, not started. Ignores public quotas. */
   registration_open: boolean;
+  /** The code's quota also needs a university login. */
+  uni_only: boolean;
 };
 export type RegisterResult = { status: string; email_verification_required: boolean };
 
@@ -235,7 +237,8 @@ export function resultMessage(status: string, verification: boolean): { title: s
   };
 }
 
-const AVAILABLE = (state: string) => state === "open" || state === "waitlist";
+/** A quota or event state that still takes registrations (possibly on the waiting list). */
+export const AVAILABLE = (state: string) => state === "open" || state === "waitlist";
 
 /** Whether the registration form is shown. The public `state` only knows
  *  public quotas; a valid code for this event decides by the event-level flag.
