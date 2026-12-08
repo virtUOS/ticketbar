@@ -60,7 +60,7 @@ in jedem Status, auch bei Entwürfen und im reinen Lesemodus. Solange die
 Verwaltungsseite geöffnet ist, hält sie den Link selbstständig aktuell. Ein
 bereits geöffneter Vorschau-Tab läuft dagegen nach etwa einer Stunde ab; öffnen
 Sie ihn dann einfach erneut über den Knopf. Den gleichen Knopf
-finden Sie in der Karte **Einbinden** im Reiter **Übersicht**.
+finden Sie im Reiter **Übersicht** neben **Speichern**.
 
 ## Nach dem Veröffentlichen
 

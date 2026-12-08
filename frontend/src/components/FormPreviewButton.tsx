@@ -6,12 +6,13 @@
  *  link is a plain <a target="_blank"> (no popup blocker). */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Eye } from "lucide-react";
 import { getPreviewToken } from "../api/manage";
 import { previewTokenStale } from "../lib/previewToken";
 import { ErrorNote } from "./ui";
 
 const LINK_CLASS =
-  "inline-block rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900/60";
+  "inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900/60";
 
 export function FormPreviewButton({ eventId }: { eventId: number }) {
   const { t } = useTranslation();
@@ -44,10 +45,14 @@ export function FormPreviewButton({ eventId }: { eventId: number }) {
       {token ? (
         <a href={`/vorschau/${encodeURIComponent(token)}`} target="_blank" rel="noopener" className={LINK_CLASS}
            onFocus={() => refresh(false)} onMouseEnter={() => refresh(false)}>
+          <Eye aria-hidden="true" className="h-4 w-4" />
           {label}<span className="sr-only"> ({t("opens in a new tab")})</span>
         </a>
       ) : (
-        <span role="link" aria-disabled="true" className={`${LINK_CLASS} cursor-not-allowed opacity-50`}>{label}</span>
+        <span role="link" aria-disabled="true" className={`${LINK_CLASS} cursor-not-allowed opacity-50`}>
+          <Eye aria-hidden="true" className="h-4 w-4" />
+          {label}
+        </span>
       )}
       <ErrorNote error={error} />
     </span>
