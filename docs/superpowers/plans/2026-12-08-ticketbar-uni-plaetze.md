@@ -28,6 +28,7 @@
 
 ## Review Focus
 
+0. **Untergeschobener Login-Link.** Jemand verschickt `…/oidc/participant/start/?pairing=P` mit selbst gewählter Kopplung. Ohne Schutz würde eine Uni-Angehörige mit SSO-Sitzung still angemeldet, und der Absender holt Name, Adresse und Nachweis ab. Erwartet: Ohne `Sec-Fetch-Site: same-origin` startet kein Login, stattdessen kommt eine Seite mit Knopf (POST) (Task 3 `test_start_cross_site_needs_click`).
 1. **Nachweis läuft ab, während jemand das Formular ausfüllt** (Login, dann 40 Minuten Pause, dann Absenden). Erwartet: 400 `proof_expired`. Das Formular behält alle Eingaben, vergisst den Nachweis und zeigt den Knopf „Mit Uni-Login anmelden“ wieder (Task 3 `test_expired_proof_rejected`, Task 5 `proofAfterError`).
 2. **Persönlicher Code für die private Adresse, eingelöst mit Uni-Login** (Uni-Adresse). Erwartet: `code_email_mismatch`, denn verglichen wird die Adresse aus dem Login (Task 3 `test_personal_code_checked_against_proof_email`).
 3. **Fenster geschlossen oder Login abgebrochen.** Erwartet: Die Abfrage endet spätestens nach 5 Minuten, kein Endlos-Spinner, der Knopf ist wieder bedienbar (Task 5 `pollingStops`).
@@ -194,6 +195,7 @@ git commit -m "feat: Platzvergabe mit Uni-Kontingenten"
 - Modify: `backend/registrations/api.py` (`RegisterView` liest den Header; `CONFLICT_CODES` += `uni_login_required`, `uni_rule_mismatch`)
 - Modify: `backend/registrations/services.py` (`register(..., proof=None)`)
 - Modify: `backend/common/management/commands/tick.py` (`purge_expired`)
+- Modify: `backend/common/throttling.py` (`UniLoginPollThrottle`), `backend/config/settings.py` (`TICKETBAR_THROTTLE_POLL`)
 - Modify: `backend/locale/de/LC_MESSAGES/django.po` (Texte der Fensterseite)
 - Test: `backend/participants/tests.py`, `backend/registrations/tests/test_register.py`, `backend/registrations/tests/test_api.py`
 
@@ -204,11 +206,11 @@ git commit -m "feat: Platzvergabe mit Uni-Kontingenten"
 - Produces: `participants.proofs.claim(pairing: str, now) -> tuple[str, UniProof]`. Erzeugt den Rohschlüssel (`secrets.token_urlsafe(32)`), speichert `key_hash` und löscht `pairing_hash`, damit die Kopplung nur einmal abholbar ist. Wirft `ProofError("proof_pending" | "proof_expired" | "proof_no_email" | "not_found")`.
 - Produces: `participants.proofs.find(key: str, now) -> UniProof`; wirft `ProofError("proof_expired")` bei unbekanntem oder abgelaufenem Schlüssel.
 - Produces: `participants.proofs.purge_expired(now) -> int`.
-- Produces: `participants.oidc.fetch_claims(request, *, code: str, nonce: str, code_verifier: str | None, redirect_uri: str) -> dict`. Nutzt eine Instanz von `basicbar_auth.oidc.OIDCBackend` (`get_token`, `verify_token(id_token, nonce=nonce)`, `get_userinfo`, `verify_claims`) und gibt die Userinfo-Claims zurück, wie sie die Verwaltung in `user.claims` speichert. Ruft nie `authenticate`/`filter_users_by_claims`/`create_user`.
+- Produces: `participants.oidc.fetch_claims(request, *, code: str, nonce: str, code_verifier: str | None, redirect_uri: str) -> dict`. Nutzt eine Instanz von `basicbar_auth.oidc.OIDCBackend` (`get_token`, `verify_token(id_token, nonce=nonce)`, `get_userinfo`) und gibt die Userinfo-Claims zurück, wie sie die Verwaltung in `user.claims` speichert. Ruft nie `authenticate`/`filter_users_by_claims`/`create_user` auf. Auch `verify_claims` ruft sie **nicht** auf, denn das lehnt eine fehlende E-Mail ab, bevor `store_login` sie als `proof_no_email` melden kann. Gepinnt ist mozilla-django-oidc 4.0.1 (`backend/requirements.txt`). Vor dem Bauen im Quellcode der installierten Version prüfen: das Format von `session["oidc_states"][state]` (`nonce`, `code_verifier`, `added_on`), `mozilla_django_oidc.utils.add_state_and_verifier_and_nonce_to_session` und wie die Request-View die Rücksprung-URL bestimmt (`OIDC_AUTHENTICATION_CALLBACK_URL`).
 - Produces Routen:
-  - `GET /oidc/participant/start/?pairing=<id>&lang=de|en`: Unterklasse von `mozilla_django_oidc.views.OIDCAuthenticationRequestView` mit Rücksprung auf die Route `participant-oidc-callback`. Beim ersten Versuch mit `prompt=none`. `pairing` (16–128 Zeichen `[A-Za-z0-9_-]`, sonst 400) und `silent` liegen in `request.session["participant_login"]`.
-  - `GET /oidc/participant/callback/` (Name `participant-oidc-callback`): prüft `state` gegen `request.session["oidc_states"]` (wie mozilla 4.0.1 es speichert, Eintrag danach entfernen). Bei `error=login_required` während `silent` geht es zurück zu `start` ohne `prompt=none`. Bei Erfolg folgen `fetch_claims` und `store_login`, dann die Seite `login_done.html`. Sie zeigt „Angemeldet, du kannst dieses Fenster schließen“, ohne E-Mail die Meldung zu `proof_no_email`, bei Abbruch oder Fehler „Anmeldung abgebrochen“. Sie ruft `window.opener?.postMessage({type: "ticketbar-uni-login"}, location.origin)` und `window.close()` auf. Den Rücksprung hier ruft der IdP auf; er legt einen Nachweis an und ist kein Link aus einer Mail.
-  - `POST /api/public/events/<slug>/uni-login/` Body `{"pairing": "<id>"}` → 200 `{"proof", "email", "first_name", "last_name", "expires_at", "quotas": [{"name", "state"}]}`. `quotas` sind die offenen Uni-Kontingente der Veranstaltung, deren Regel passt (`state` wie `quota_state`). Fehler: 202 `{"code": "proof_pending"}`, 400 `proof_no_email`/`proof_expired`, 404 `not_found`. Drosselung wie andere öffentliche Schreibzugriffe; die Abfrage alle 2 s über 5 Minuten (150 Aufrufe) muss darunter bleiben. Liegt sie darüber, bekommt diese Route eine eigene Drosselklasse.
+  - `GET /oidc/participant/start/?pairing=<id>&lang=de|en`: Unterklasse von `mozilla_django_oidc.views.OIDCAuthenticationRequestView` mit Rücksprung auf die Route `participant-oidc-callback`. Beim ersten Versuch mit `prompt=none`. `pairing` (16–128 Zeichen `[A-Za-z0-9_-]`, sonst 400) und `silent` liegen in `request.session["participant_login"]`. **Schutz gegen untergeschobene Links:** Der Login startet sofort nur bei `Sec-Fetch-Site: same-origin`; mit `DEBUG` reicht auch `same-site`, weil Vite (5181) und Backend (8009) verschiedene Ursprünge sind. Sonst (`cross-site`, `none`, Header fehlt) zeigt die Route eine Seite „Mit Uni-Login bei ticketBAR anmelden?“ mit Knopf. Der Knopf schickt ein POST mit CSRF-Token an dieselbe Route, und dieser POST startet den Login. Ein fremder Link führt so nie zu einem stillen Login.
+  - `GET /oidc/participant/callback/` (Name `participant-oidc-callback`): prüft `state` gegen `request.session["oidc_states"]` (Eintrag danach entfernen). Bei `error=login_required` während `silent` geht es zurück zu `start` ohne `prompt=none`. Bei Erfolg folgen `fetch_claims` und `store_login`, dann die Seite `login_done.html`. Sie zeigt „Angemeldet, du kannst dieses Fenster schließen“, ohne E-Mail die Meldung zu `proof_no_email`, bei Abbruch oder Fehler „Anmeldung abgebrochen“. Sie ruft `window.opener?.postMessage({type: "ticketbar-uni-login"}, location.origin)` und `window.close()` auf. Den Rücksprung hier ruft der IdP auf; er legt einen Nachweis an und ist kein Link aus einer Mail.
+  - `POST /api/public/events/<slug>/uni-login/` Body `{"pairing": "<id>"}` → 200 `{"proof", "email", "first_name", "last_name", "expires_at", "quotas": [{"name", "state"}]}`. `quotas` sind die offenen Uni-Kontingente der Veranstaltung, deren Regel passt (`state` wie `quota_state`). Fehler: 202 `{"code": "proof_pending"}`, 400 `proof_no_email`/`proof_expired`, 404 `not_found`. **Eigene Drossel:** Die allgemeine Schreib-Drossel (`TICKETBAR_THROTTLE_WRITE`, Standard 60/Stunde, Scope `public_write`) würde schon die 150 Abfragen eines Logins sprengen und danach die Anmeldung selbst sperren. Deshalb bekommt diese Route `common.throttling.UniLoginPollThrottle` (Scope `uni_login_poll`, Einstellung `TICKETBAR_THROTTLE_POLL`, Standard `"600/hour"`) und **nicht** `PublicWriteThrottle`.
 - Produces: `services.register(..., proof: UniProof | None = None)`.
 
 - [ ] **Step 1: Tests schreiben**
@@ -234,12 +236,21 @@ def test_callback_unknown_state(self):
 def test_silent_failure_retries_interactive(self):
     # error=login_required with silent=True → 302 to /oidc/participant/start/ ; session silent False
 def test_start_rejects_bad_pairing(self):
+def test_start_cross_site_needs_click(self):
+    # GET start with HTTP_SEC_FETCH_SITE="cross-site" (and without the header) → 200 confirm page, no redirect
+    # to the IdP, no "oidc_states" in session; POST with CSRF token → 302 to the IdP
+    # GET with HTTP_SEC_FETCH_SITE="same-origin" → 302 to the IdP with prompt=none
+def test_claim_poll_has_own_throttle(self):
+    # 61 claim POSTs from one IP → still 202 (not 429); a register POST afterwards is not throttled
 
 # registrations/tests/test_register.py
 def test_uni_proof_takes_uni_quota_and_verifies(self):
     # event requires e-mail verification; quotas: public, uni(all accounts)
     # register(..., email="other@x.de", proof=proof(email="a@uni.de")) → quota uni, email "a@uni.de",
     # email_verified_at set, timeline registered data == {"status": ..., "uni_login": True}
+    # mailing.notify.choose_template(registered entry) is the status template (confirmed), not VERIFY;
+    # attendance handling runs like on an event without verification (attendance_due_at set if the
+    # event asks for attendance confirmation)
 def test_uni_rule_mismatch_falls_back_to_public(self):
     # uni quota rule eduPersonAffiliation=employee, claims affiliation "student" → public quota
 def test_claim_shapes_for_quota_rule(self):
@@ -254,7 +265,8 @@ def test_only_uni_quota_without_proof(self):
 
 # registrations/tests/test_api.py
 def test_register_with_proof_header(self):
-    # POST with HTTP_X_TICKETBAR_PROOF=key → 201
+    # event with require_email_verification; POST with HTTP_X_TICKETBAR_PROOF=key → 201,
+    # body "email_verification_required" is False
 def test_expired_proof_rejected(self):
     # expired key → 400 {"code": "proof_expired"}; no registration created
 def test_uni_login_claim_endpoint(self):
@@ -268,7 +280,7 @@ Expected: FAIL (App fehlt).
 
 - [ ] **Step 3: Umsetzen**
 
-In `register` wird, nach dem Sperren der Veranstaltung, mit `uni_ids = frozenset(q.pk for q in event.quotas.filter(uni_only=True) if q.uni_rule_matches(proof.claims))` gerechnet (leer ohne Nachweis). Mit Nachweis ersetzt `proof.email` die übergebene Adresse **vor** der Code-Prüfung und vor `already_registered`. Hat das Code-Kontingent `uni_only` und ist es nicht in `uni_ids`, gibt es `uni_login_required` (ohne Nachweis) bzw. `uni_rule_mismatch`. `email_verified_at = now`, wenn ein Nachweis vorliegt. Ohne Bestätigungspflicht bleibt es wie heute. `RegisterView` liest `request.headers.get("X-Ticketbar-Proof")`: Fehlt der Header, gibt es keinen Nachweis. Ist er gesetzt, aber `find` scheitert, antwortet die View mit 400 `proof_expired`. `tick` ruft `purge_expired` auf.
+In `register` wird, nach dem Sperren der Veranstaltung, mit `uni_ids = frozenset(q.pk for q in event.quotas.filter(uni_only=True) if q.uni_rule_matches(proof.claims))` gerechnet (leer ohne Nachweis). Mit Nachweis ersetzt `proof.email` die übergebene Adresse **vor** der Code-Prüfung und vor `already_registered`. Hat das Code-Kontingent `uni_only` und ist es nicht in `uni_ids`, gibt es `uni_login_required` (ohne Nachweis) bzw. `uni_rule_mismatch`. `email_verified_at = now`, wenn ein Nachweis vorliegt. Ohne Bestätigungspflicht bleibt es wie heute. Die Bedingung für `_attendance_on_confirm` in `register` lautet künftig `registration.email_verified_at is not None` statt `not event.require_email_verification`. `RegisterView` meldet `email_verification_required = event.require_email_verification and registration.email_verified_at is None`. Die Mail-Auswahl (`mailing.notify._needs_verification`) prüft schon `email_verified_at` und braucht keine Änderung. `RegisterView` liest `request.headers.get("X-Ticketbar-Proof")`: Fehlt der Header, gibt es keinen Nachweis. Ist er gesetzt, aber `find` scheitert, antwortet die View mit 400 `proof_expired`. `tick` ruft `purge_expired` auf.
 
 - [ ] **Step 4: Tests laufen lassen, sie bestehen**
 
@@ -399,7 +411,7 @@ Expected: alles grün, Bundle unter 120 KiB gzip.
 
 - [ ] **Step 5: Im Browser prüfen** (Dev-Keycloak, Demo-Veranstaltung mit Uni-Kontingent aus Task 7)
 
-Zwei Wege: `/e/<slug>` öffnen, und eine Testseite mit iframe auf `/embed?event=<slug>`. Jeweils „Mit Uni-Login anmelden“ klicken, im Fenster anmelden. Das Fenster schließt sich, das Formular zeigt „Angemeldet als …“, die Anmeldung landet im Uni-Kontingent. Danach im selben Browser erneut: Das Fenster schließt sich ohne Passwort (stilles SSO).
+Zwei Wege: `/e/<slug>` öffnen, und eine Testseite mit iframe auf `/embed?event=<slug>`. Jeweils „Mit Uni-Login anmelden“ klicken, im Fenster anmelden. Das Fenster schließt sich, das Formular zeigt „Angemeldet als …“, die Anmeldung landet im Uni-Kontingent. Danach im selben Browser erneut: Das Fenster schließt sich ohne Passwort (stilles SSO). Außerdem prüfen, dass das Fenster aus dem iframe mit `Sec-Fetch-Site: same-origin` ankommt (Netzwerk-Tab), also **ohne** die Bestätigungsseite. Erscheint sie doch, bitte im Bericht festhalten und mit Safari und Firefox gegentesten.
 
 - [ ] **Step 6: Commit**
 
