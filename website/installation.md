@@ -45,11 +45,48 @@ docker compose -f docker-compose.prod.yml up -d --build
   die Claims (Gruppen oder andere Merkmale wie `eduPersonAffiliation`), auf
   die sich Login-Regeln stützen. Teilnehmende brauchen kein Konto.
   Diese Claims müssen vom Login mitgeliefert werden (ID-Token oder Userinfo).
+  Für den Uni-Login im Anmeldeformular (siehe unten) braucht der Login
+  mindestens `email` (ohne Adresse gibt es keinen Nachweis), sinnvoll sind
+  Vor- und Nachname und, falls ein Kontingent nur bestimmte Personen
+  zulassen soll, ein Merkmal wie `eduPersonAffiliation`.
   Ändern sich Gruppen oder Merkmale einer Person, wirkt das erst bei ihrem
   nächsten Login.
 - **SMTP-Server** für die Mails an Teilnehmende und Teams.
 - Optional ein **Übersetzungsdienst** (LibreTranslate, selbst betrieben), damit
   ticketBAR englische Texte vorschlägt.
+
+## Uni-Login im Anmeldeformular
+
+Kontingente können auf Personen mit Uni-Konto beschränkt werden. Der Login
+läuft über denselben OIDC-Client wie die Verwaltung (`OIDC_*`), erzeugt aber
+weder ein Konto noch eine Sitzung der Verwaltung. Dafür tragen Sie beim
+Identity Provider eine **zweite Redirect-URI** ein:
+
+```
+<PUBLIC_BASE_URL>/oidc/participant/callback/
+```
+
+z. B. `https://anmeldung.example.org/oidc/participant/callback/`. Ein
+Platzhalter wie `https://anmeldung.example.org/*` deckt beide Adressen ab.
+Das Anmeldeformular und `/oidc/*` müssen unter derselben Adresse
+erreichbar sein; das ist mit dem mitgelieferten Caddyfile der Fall.
+
+Das Formular fragt alle 2 Sekunden nach, ob der Login abgeschlossen ist,
+höchstens 5 Minuten lang (bis zu 150 Abfragen je Login). Diese Abfragen
+drosselt `TICKETBAR_THROTTLE_POLL` je IP-Adresse, vorgegeben sind
+`600/hour`. Das reicht rechnerisch für etwa vier Logins je Stunde und IP.
+Hinter einem Campus-NAT (z. B. eduroam) teilen sich viele Personen eine
+Adresse; erhöhen Sie den Wert bei größeren Veranstaltungen, z. B. auf
+`6000/hour`.
+
+Was dabei verarbeitet wird, für Ihre Datenschutzerklärung: E-Mail-Adresse,
+Vor- und Nachname und die Merkmale (Claims) des Logins. Sie liegen höchstens
+30 Minuten als Nachweis auf dem Server, `tick` löscht sie danach. Bei der
+Anmeldung selbst werden sie nicht gespeichert, nur Name und Adresse, die
+die Person im Formular bestätigt, und im Verlauf der Eintrag
+`{"uni_login": true}`. Während des Logins setzt das kleine Login-Fenster ein
+technisch nötiges Sitzungs-Cookie. Der Entwurf der Datenschutzerklärung im
+Repository enthält einen Abschnitt dazu; prüfen und anpassen.
 
 ## Hintergrundlauf
 

@@ -105,7 +105,9 @@ class SeedDemoTests(TestCase):
 
         call_command("seed_demo", stdout=StringIO())
         first = counts()
-        self.assertEqual(first[2:], (2, 4, 1, 2))
+        self.assertEqual(first[2:], (2, 5, 1, 2))
+        uni = Quota.objects.get(name="Uni-Angehörige")
+        self.assertTrue(uni.uni_only and uni.uni_all_accounts)
         call_command("seed_demo", stdout=StringIO())
         self.assertEqual(counts(), first)
 
@@ -184,7 +186,7 @@ class SeedDemoTests(TestCase):
         question = Question.objects.get()
         self.assertEqual((question.label_de, question.label_en), ("Ernährung", "Dietary requirements"))
         self.assertEqual(Event.objects.count(), 2)
-        self.assertEqual(Quota.objects.count(), 4)
+        self.assertEqual(Quota.objects.count(), 5)
 
     @override_settings(DEBUG=True)
     def test_seed_demo_repairs_rows_seeded_only_in_english(self):

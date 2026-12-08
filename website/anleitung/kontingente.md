@@ -41,6 +41,11 @@ Annahme
     Kontingents werden automatisch angenommen, alle weiteren geprüft. N tragen
     Sie unter **Automatisch bis (N)** ein.
 
+Nur mit Uni-Login
+:   Schalter, unabhängig vom Zugang. Dann können nur Personen buchen, die
+    sich im Formular mit ihrem Uni-Konto anmelden (siehe
+    [Nur mit Uni-Login](#nur-mit-uni-login)).
+
 Wenn voll
 :   **Warteliste** — weitere Anmeldungen kommen auf die
     Warteliste. **Geschlossen** — keine weiteren Anmeldungen.
@@ -54,11 +59,53 @@ Freie Plätze weitergeben
 
 Kontingente mit Anmeldungen lassen sich nicht löschen.
 
+## Nur mit Uni-Login
+
+Mit dem Schalter **Nur mit Uni-Login** reservieren Sie ein Kontingent für
+Angehörige der Universität, z. B. „Uni-Angehörige“ neben dem allgemeinen
+Kontingent. Die Kontingentliste zeigt dann die Marke **Uni**.
+
+Regel
+:   **Alle Uni-Konten zulassen** ist vorbelegt: Jede Person, die sich mit
+    ihrem Uni-Konto anmelden kann, darf buchen. Schalten Sie das aus, geben
+    Sie ein **Merkmal** des Logins an (z. B. `eduPersonAffiliation`) und die
+    **Werte**, die zugelassen sind (z. B. `employee`, `student`). Es genügt,
+    wenn ein Wert passt.
+
+So läuft es für die Teilnehmenden: Im Anmeldeformular erscheint **Mit
+Uni-Login anmelden**. Die Anmeldung öffnet ein kleines Fenster beim
+Uni-Login; danach sind Name und E-Mail-Adresse im Formular vorausgefüllt
+und die Person kann sich anmelden. Die Bestätigung gilt 30 Minuten, in
+dieser Zeit ist kein weiterer Login nötig. Dafür wird **kein Konto**
+angelegt, und die Merkmale werden nicht bei der Anmeldung gespeichert; im
+Verlauf steht nur, dass ein Uni-Login vorlag.
+
+Mit Einladungscode
+:   Kombinieren Sie Zugang **Nur mit Einladungscode** und **Nur mit
+    Uni-Login**, braucht es beides: den Code und einen passenden Uni-Login.
+    Gilt ein persönlicher Code für eine E-Mail-Adresse, muss er zur Adresse
+    aus dem Uni-Login passen.
+
+Wartende
+:   Den Schalter oder die Regel eines Kontingents können Sie nur ändern, solange
+    das Kontingent niemanden auf der Warteliste hat. Sonst stünden Personen
+    auf der Warteliste, die die neue Regel nicht erfüllen.
+
+Begleitpersonen
+:   Sie zählen mit und belegen Plätze im selben Kontingent. Reichen die freien
+    Plätze für die ganze Anmeldung nicht, kommt sie auf die Warteliste.
+
 ## Wie Plätze vergeben werden
 
 - Eine öffentliche Anmeldung landet im offenen öffentlichen Kontingent, das
   **zuerst ausläuft** und noch genug Plätze hat — Frühbuchung also vor
   allgemein. Wer einen Code einlöst, landet im Kontingent des Codes.
+- Wer sich mit Uni-Login anmeldet, bekommt in dieser Reihenfolge: ein
+  passendes Uni-Kontingent mit genug freien Plätzen, sonst ein öffentliches
+  Kontingent mit genug freien Plätzen, sonst die Warteliste eines passenden
+  Uni-Kontingents, sonst die eines öffentlichen. Ein freier Platz geht also
+  immer vor der Warteliste, und Uni-Plätze gehen zuerst an Uni-Angehörige,
+  damit die öffentlichen für Externe frei bleiben.
 - Begleitpersonen belegen Plätze im selben Kontingent. Reichen die freien
   Plätze nicht für die ganze Anmeldung, kommt sie auf die Warteliste.
 - Es gibt **eine Warteliste je Veranstaltung**; jeder Eintrag merkt sich

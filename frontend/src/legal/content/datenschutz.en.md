@@ -32,6 +32,10 @@ Legal basis: [[LEGAL BASIS]]
 
 Your data is visible only to the team of the event concerned and to the ticketBAR administration. It is not passed on to third parties, except: [[OTHER RECIPIENTS, IF ANY]]
 
+## University login
+
+For places that can only be booked with a university login, you sign in at your university in a small window. ticketBAR then receives your e-mail address, your name and attributes of your account (for example your affiliation with the university). These details are used only to check eligibility and to pre-fill the form. They are stored for at most 30 minutes and then deleted. We do not store the attributes with your registration; the history only notes that a university login was present. No account is created. The login window uses a technically necessary session cookie while you sign in.
+
 ## Submitted contributions
 
 When you submit a contribution, we store its title, abstract, duration and track, and the names and affiliations of the contributors, as well as the link to your registration and an internal team note, if the team adds one. The legal basis is your consent, which you give with the checkbox in the form for publication in the programme; by ticking it you confirm that you have the consent of the further contributors. The team of the event can see contributions; accepted contributions appear in the public programme once the team publishes a programme. When the participant data of the event is deleted, we delete contributions that were not accepted, the internal note and the links to registrations. Accepted contributions stay stored with names and affiliations and appear in the public programme once the team publishes it.
