@@ -17,6 +17,7 @@ from django.utils.translation import gettext_lazy
 
 from events.validation import validate_quota
 from organizers.models import Organizer
+from organizers.rules import rule_matches
 from venues.models import Venue
 
 
@@ -254,6 +255,11 @@ class Quota(models.Model):
     )
     release_at = models.DateTimeField(null=True, blank=True)
     released_at = models.DateTimeField(null=True, blank=True)
+    # University login rule: only accounts matching it may take these seats.
+    uni_only = models.BooleanField(default=False)
+    uni_all_accounts = models.BooleanField(default=True)
+    uni_claim_key = models.CharField(max_length=255, blank=True)
+    uni_claim_values = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["position", "id"]
@@ -266,6 +272,13 @@ class Quota(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.event})"
+
+    def uni_rule_matches(self, claims: dict | None) -> bool:
+        if not self.uni_only:
+            return False
+        return rule_matches(
+            self.uni_all_accounts, self.uni_claim_key, self.uni_claim_values, claims
+        )
 
     def clean(self):
         validate_quota(self)

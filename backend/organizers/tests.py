@@ -17,7 +17,12 @@ from organizers.models import (
     OrganizerFolder,
     OrganizerInvitation,
 )
-from organizers.rules import claim_values_of, normalize_value, rule_matches
+from organizers.rules import (
+    claim_values_of,
+    clean_rule_input,
+    normalize_value,
+    rule_matches,
+)
 
 
 class OrganizerModelTests(TestCase):
@@ -247,6 +252,16 @@ class FolderDepthTests(TestCase):
 
 
 class RuleMatchingTests(TestCase):
+    def test_clean_rule_input(self):
+        self.assertEqual(
+            clean_rule_input(" groups ", ["/virtUOS/", "virtUOS", " "]),
+            ("groups", ["virtUOS"], {}),
+        )
+        self.assertEqual(clean_rule_input("", ["a"])[2], {"key": "required"})
+        self.assertEqual(clean_rule_input("k", [])[2], {"values": "required"})
+        self.assertEqual(clean_rule_input("k", "a")[2], {"values": "invalid"})
+        self.assertEqual(clean_rule_input("k", ["x" * 256])[2], {"values": "max_length"})
+
     def test_rule_matching_shapes(self):
         k = "eduPersonAffiliation"
         self.assertTrue(rule_matches(False, k, ["employee"], {k: "employee"}))

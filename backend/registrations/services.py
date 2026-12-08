@@ -984,6 +984,7 @@ EVENT_COPY_FIELDS = (
 QUOTA_COPY_FIELDS = (
     "name", "position", "seats", "access", "opens_at", "closes_at",
     "acceptance", "auto_limit", "when_full", "release_at",
+    "uni_only", "uni_all_accounts", "uni_claim_key", "uni_claim_values",
 )
 QUESTION_COPY_FIELDS = (
     *_translated("label", "hint"), "position", "kind", "options", "options_en", "required",
@@ -1288,6 +1289,15 @@ def create_quota(event, data, *, actor, now=None):
     return quota
 
 
+def _uni_rule_of(quota):
+    return (
+        quota.uni_only,
+        quota.uni_all_accounts,
+        quota.uni_claim_key,
+        list(quota.uni_claim_values or []),
+    )
+
+
 def update_quota(quota, data, *, actor, now=None):
     """Change a quota; refuses seats below the held seats, then promotes."""
     now = now or timezone.now()
@@ -1295,8 +1305,18 @@ def update_quota(quota, data, *, actor, now=None):
         locked = _lock_event(quota.event_id)
         quota = Quota.objects.select_for_update().get(pk=quota.pk)
         old_seats = quota.seats
+        old_rule = _uni_rule_of(quota)
         for name, value in data.items():
             setattr(quota, name, value)
+        new_rule = _uni_rule_of(quota)
+        if (
+            quota.uni_only
+            and (not old_rule[0] or new_rule != old_rule)
+            and Registration.objects.filter(
+                quota_id=quota.pk, status=WAITLISTED
+            ).exists()
+        ):
+            raise RegistrationError("quota_has_waitlist")
         if quota.seats < old_seats and quota.seats < _held_by_quota(locked).get(quota.pk, 0):
             raise RegistrationError("seats_below_held")
         quota.full_clean()

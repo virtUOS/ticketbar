@@ -540,6 +540,59 @@ class PromoteManuallyTests(Base):
             services.promote_manually(b, actor=self.user, now=ev.starts_at)
 
 
+class UniRuleQuotaTests(Base):
+    def waitlisted_quota(self, **kw):
+        ev, q = self.one_seat_event()
+        for field, value in kw.items():
+            setattr(q, field, value)
+        q.save()
+        reg(ev, "a@x.de")
+        waiter = reg(ev, "b@x.de")
+        self.assertEqual(waiter.status, WAITLISTED)
+        return ev, q
+
+    def test_switch_to_uni_only_refused_with_waitlist(self):
+        _, q = self.waitlisted_quota()
+        with self.assertCode("quota_has_waitlist"):
+            services.update_quota(q, {"uni_only": True}, actor=None)
+        q.refresh_from_db()
+        self.assertFalse(q.uni_only)
+
+    def test_change_uni_rule_refused_with_waitlist(self):
+        _, q = self.waitlisted_quota(
+            uni_only=True, uni_all_accounts=False, uni_claim_key="k", uni_claim_values=["a"]
+        )
+        with self.assertCode("quota_has_waitlist"):
+            services.update_quota(q, {"uni_claim_values": ["b"]}, actor=None)
+        with self.assertCode("quota_has_waitlist"):
+            services.update_quota(q, {"uni_all_accounts": True}, actor=None)
+        q = services.update_quota(q, {"seats": 1, "name": "Neu"}, actor=None)
+        self.assertEqual(q.name, "Neu")
+        # Switching the rule off is fine: nobody is shut out by it.
+        q = services.update_quota(q, {"uni_only": False}, actor=None)
+        self.assertFalse(q.uni_only)
+
+    def test_switch_to_uni_only_allowed_with_confirmed(self):
+        ev, q = self.one_seat_event()
+        r = reg(ev, "a@x.de")
+        q = services.update_quota(q, {"uni_only": True}, actor=None)
+        r.refresh_from_db()
+        self.assertTrue(q.uni_only)
+        self.assertEqual((r.status, r.quota_id), (CONFIRMED, q.pk))
+
+    def test_copy_event_copies_uni_rule(self):
+        ev, q = self.one_seat_event()
+        Quota.objects.filter(pk=q.pk).update(
+            uni_only=True, uni_all_accounts=False, uni_claim_key="k", uni_claim_values=["a", "b"]
+        )
+        copy = services.copy_event(ev, actor=get_user_model().objects.create_user(username="orga"))
+        c = copy.quotas.get()
+        self.assertEqual(
+            (c.uni_only, c.uni_all_accounts, c.uni_claim_key, c.uni_claim_values),
+            (True, False, "k", ["a", "b"]),
+        )
+
+
 class AddNoteTests(Base):
     def test_note_is_stripped_and_attributed(self):
         user = get_user_model().objects.create_user(username="orga")
