@@ -39,8 +39,8 @@ export type PublicEvent = {
   summary: string;
   /** Sanitized HTML (nh3 in the backend). */
   description: string;
-  starts_at: string;
-  ends_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
   days?: { starts_at: string; ends_at: string }[];
   location_line: string;
   directions: string;
@@ -240,7 +240,7 @@ export function resultMessage(status: string, verification: boolean): { title: s
 /** A quota or event state that still takes registrations (possibly on the waiting list). */
 export const AVAILABLE = (state: string) => state === "open" || state === "waitlist";
 
-/** Whether the registration form is shown. The public `state` only knows
+/** Whether the registration form is shown (always in the preview). The public `state` only knows
  *  public quotas; a valid code for this event decides by the event-level flag.
  *  With a university login, the university quotas the login meets count too.
  *  `_uniState` is not used: it does not say whether the login meets a
@@ -251,7 +251,9 @@ export function formVisibility(
   codeRegistrationOpen: boolean,
   _uniState: EventState,
   proof: UniProof | null,
+  preview = false,
 ): boolean {
+  if (preview) return true;
   if (invited) return codeRegistrationOpen;
   if (AVAILABLE(state)) return true;
   return proof !== null && proof.quotas.some((q) => AVAILABLE(q.state));

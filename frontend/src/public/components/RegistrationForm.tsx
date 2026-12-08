@@ -33,6 +33,7 @@ export function RegistrationForm({
   proof,
   onDone,
   onError,
+  preview = false,
 }: {
   event: PublicEvent;
   code: string;
@@ -42,6 +43,8 @@ export function RegistrationForm({
   onDone: (result: RegisterResult) => void;
   /** Every failed registration's code (the page drops an expired proof). */
   onError: (code: string) => void;
+  /** Preview: required fields are still checked, but nothing is ever sent. */
+  preview?: boolean;
 }) {
   const t = useT();
   const lang = useLang();
@@ -85,9 +88,10 @@ export function RegistrationForm({
       fail(t("Please check your entries."), Object.fromEntries(Object.entries(found).map(([k, m]) => [k, t(m)])));
       return;
     }
-    setBusy(true);
     setSummary(null);
     setErrors({});
+    if (preview) return;
+    setBusy(true);
     try {
       const outcome = await guard.run(() =>
         register<RegisterResult>(event.slug, buildBody(values, event, lang, proof), proof?.proof),
@@ -310,10 +314,20 @@ export function RegistrationForm({
       <button
         type="submit"
         disabled={busy}
-        className="mt-6 rounded-md bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-60"
+        // In the preview the button stays focusable so the check above can run; it never sends.
+        aria-disabled={preview ? true : undefined}
+        aria-describedby={preview ? "f-preview-hint" : undefined}
+        className={`mt-6 rounded-md bg-brand-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60 ${
+          preview ? "opacity-60" : "hover:bg-brand-700"
+        }`}
       >
         {busy ? t("Sending …") : t("Register")}
       </button>
+      {preview && (
+        <p id="f-preview-hint" className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+          {t("Not possible in the preview")}
+        </p>
+      )}
     </form>
   );
 }

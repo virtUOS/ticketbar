@@ -52,7 +52,7 @@ export function lifecycleActions(status: EventStatus): EventAction[] {
 
 /** `not_publishable` (field, code) pairs → what is missing. */
 const PUBLISH_PROBLEMS: Record<string, string> = {
-  "quotas:required": "Add at least one quota.",
+  "quotas:required": "Enter the total number of seats in the overview.",
   "days:required": "Set the date and time.",
   "starts_at:in_past": "The start lies in the past. Please choose a future date.",
 };

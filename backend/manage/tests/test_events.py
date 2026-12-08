@@ -1293,3 +1293,22 @@ class DatelessDraftTests(EventSetup):
         resp = self.as_user(self.member).get(self.url(event))
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(event.is_open_for_registration(now()))
+
+
+class PreviewTokenTests(EventSetup):
+    def test_team_member_gets_token(self):
+        self.as_user(self.member)
+        resp = self.client.get(self.url(suffix="preview-token/"))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertTrue(resp.json()["token"])
+
+    def test_no_access_matches_detail_status(self):
+        self.as_user(self.nobody)
+        detail = self.client.get(self.url()).status_code
+        resp = self.client.get(self.url(suffix="preview-token/"))
+        self.assertEqual(resp.status_code, detail)
+        self.assertNotEqual(detail, 200)
+
+    def test_anonymous_rejected(self):
+        resp = self.client.get(self.url(suffix="preview-token/"))
+        self.assertIn(resp.status_code, (401, 403, 404))

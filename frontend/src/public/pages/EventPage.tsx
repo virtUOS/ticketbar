@@ -3,7 +3,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { PublicError, checkCode, getEvent } from "../api";
+import { PublicError, checkCode, getEvent, getPreview } from "../api";
 import { EventTabs } from "../components/EventTabs";
 import { RegistrationForm } from "../components/RegistrationForm";
 import { ResultPanel } from "../components/ResultPanel";
@@ -24,6 +24,12 @@ export function EventRoute() {
   return <EventPage slug={slug} variant="page" />;
 }
 
+/** Route wrapper: `/vorschau/:token` (the form as the organizers see it before publishing). */
+export function PreviewRoute() {
+  const { token = "" } = useParams();
+  return <EventPage slug="" variant="page" previewToken={token} />;
+}
+
 function Notice({ tone, children }: { tone: "info" | "warn"; children: ReactNode }) {
   const cls =
     tone === "warn"
@@ -35,6 +41,7 @@ function Notice({ tone, children }: { tone: "info" | "warn"; children: ReactNode
 function Facts({ event }: { event: PublicEvent }) {
   const t = useT();
   const lang = useLang();
+  const when = formatEventWhen(event, lang);
   const row = (label: string, value: ReactNode) => (
     <div className="sm:flex sm:gap-3">
       <dt className="font-semibold sm:w-40 sm:shrink-0">{label}</dt>
@@ -43,7 +50,7 @@ function Facts({ event }: { event: PublicEvent }) {
   );
   return (
     <dl className="mt-3 space-y-2">
-      {row(t("Date"), <WhenList lines={formatEventWhen(event, lang)} />)}
+      {row(t("Date"), when.length ? <WhenList lines={when} /> : t("Date to be announced"))}
       {event.location_line && row(t("Location"), <span className="whitespace-pre-line">{event.location_line}</span>)}
       {event.directions && row(t("Directions"), <span className="whitespace-pre-line">{event.directions}</span>)}
       {event.accessibility &&
@@ -69,12 +76,25 @@ function Facts({ event }: { event: PublicEvent }) {
 }
 
 /** `back` (embed only): a link shown above the title, e.g. back to the organizer list. */
-export function EventPage({ slug, variant, back }: { slug: string; variant: Variant; back?: ReactNode }) {
+export function EventPage({
+  slug,
+  variant,
+  back,
+  previewToken,
+}: {
+  slug: string;
+  variant: Variant;
+  back?: ReactNode;
+  /** Preview mode: load by preview token, always show the form, never register. */
+  previewToken?: string;
+}) {
   const t = useT();
   const lang = useLang();
   const embed = variant === "embed";
   const [params] = useSearchParams();
-  const codeParam = (params.get("code") ?? "").trim();
+  const preview = previewToken !== undefined;
+  // Invitation codes are ignored in the preview.
+  const codeParam = preview ? "" : (params.get("code") ?? "").trim();
 
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -87,7 +107,8 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
   // The event is re-fetched on language change; the previous one stays on screen meanwhile.
   useEffect(() => {
     let alive = true;
-    getEvent<PublicEvent>(slug, lang).then(
+    const load = preview ? getPreview<PublicEvent>(previewToken, lang) : getEvent<PublicEvent>(slug, lang);
+    load.then(
       (data) => {
         if (!alive) return;
         setEvent(data);
@@ -104,7 +125,7 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
     };
     // `t` changes with `lang` only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, lang]);
+  }, [slug, lang, previewToken]);
 
   useEffect(() => {
     if (!codeParam) {
@@ -128,6 +149,15 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
       alive = false;
     };
   }, [codeParam, slug]);
+
+  useEffect(() => {
+    if (!preview) return;
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex";
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, [preview]);
 
   useEffect(() => {
     document.title = embed
@@ -157,8 +187,10 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
     codeState.info?.registration_open ?? false,
     event.uni_state,
     proof,
+    preview,
   );
-  const uni = uniOffer(event, proof, codeState.info);
+  // No university login in the preview: nothing can be registered there.
+  const uni = preview ? "none" : uniOffer(event, proof, codeState.info);
   const onRegisterError = (code: string) => {
     if (proof && proofAfterError(code, proof) === null) {
       setProof(null);
@@ -219,6 +251,7 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
           proof={proof}
           onDone={setResult}
           onError={onRegisterError}
+          preview={preview}
         />
       </section>
     );
@@ -253,7 +286,17 @@ export function EventPage({ slug, variant, back }: { slug: string; variant: Vari
   return wrap(
     <>
       {back}
-      <EventTabs slug={event.slug} pages={event.pages ?? []} active="" embed={embed} program={event.program ?? false} />
+      {preview && (
+        <p
+          role="note"
+          className="mb-4 rounded-md border border-amber-700 bg-amber-50 p-3 font-medium text-amber-950 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-100"
+        >
+          {t("Preview – this is how the registration form looks. Registering is not possible here.")}
+        </p>
+      )}
+      {!preview && (
+        <EventTabs slug={event.slug} pages={event.pages ?? []} active="" embed={embed} program={event.program ?? false} />
+      )}
       <h1 className="text-2xl font-semibold">{event.title}</h1>
       {event.summary && <p className="mt-1 text-slate-600 dark:text-slate-300">{event.summary}</p>}
       <Facts event={event} />

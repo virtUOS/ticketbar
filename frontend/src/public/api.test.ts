@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  PublicError, calendarUrl, cancel, checkCode, claimUniLogin, getEvent, getRegistration,
+  PublicError, calendarUrl, cancel, checkCode, claimUniLogin, getEvent, getPreview, getRegistration,
   listOrganizerEvents, register, verify,
 } from "./api";
 
@@ -122,6 +122,16 @@ describe("public api", () => {
     expect(await claimUniLogin("x", "p".repeat(43))).toBe("pending");
     mockFetch(400, { code: "proof_no_email" });
     expect(await failure(claimUniLogin("x", "p".repeat(43)))).toMatchObject({ status: 400, code: "proof_no_email" });
+  });
+
+  it("getPreview requests the preview endpoint without credentials", async () => {
+    const fn = mockFetch(200, { preview: true });
+    await getPreview("tok/1", "de");
+    const [url, init] = fn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toMatch(/\/api\/public\/preview\/tok%2F1\/\?lang=de$/);
+    expect(init.credentials).toBe("omit");
+    mockFetch(404, { code: "preview_expired" });
+    expect(await failure(getPreview("tok", "de"))).toMatchObject({ status: 404, code: "preview_expired" });
   });
 
   it("calendarUrl points at the ics endpoint", () => {

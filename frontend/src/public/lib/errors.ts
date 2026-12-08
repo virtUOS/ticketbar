@@ -26,6 +26,7 @@ export const TEXTS: Record<string, string> = {
   not_eligible: "Contributions can only be submitted with a confirmed registration (or a place on the waiting list).",
   submission_limit: "You have reached the maximum number of contributions.",
   not_editable: "This contribution can no longer be changed.",
+  preview_expired: "The preview has expired. Please open it again in the management area.",
   not_found: "We could not find this page or registration.",
   invalid_json: "The request could not be processed. Please try again.",
   invalid: "Please check your entries.",

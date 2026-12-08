@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { createQuota, deleteQuota, listQuotas, patchQuota } from "../../api/manage";
 import type { Quota, QuotaAcceptance, QuotaAccess, QuotaInput, QuotaWhenFull } from "../../api/types";
 import { useConfirm } from "../../components/ConfirmProvider";
+import { DateHourInput } from "../../components/DateHourInput";
 import { Dialog } from "../../components/Dialog";
 import { QuotaUsageBar } from "../../components/QuotaUsageBar";
 import { RowActions } from "../../components/RowActions";
@@ -31,6 +32,28 @@ const ACCEPTANCE: Record<QuotaAcceptance, string> = {
 };
 // t("Waiting list") t("Closed")
 const WHEN_FULL: Record<QuotaWhenFull, string> = { waitlist: "Waiting list", closed: "Closed" };
+
+// What each choice means, shown under the select.
+// t("Anyone can register on the public page of the event.")
+// t("Only people with an invitation code for this quota can register. You create the codes below the list of quotas.")
+const ACCESS_HINT: Record<QuotaAccess, string> = {
+  public: "Anyone can register on the public page of the event.",
+  code: "Only people with an invitation code for this quota can register. You create the codes below the list of quotas.",
+};
+// t("Registrations are confirmed at once while seats are free.")
+// t("Registrations wait for a decision by the team. The person learns it by e-mail.")
+// t("The first N registrations are confirmed at once, all further ones wait for a decision by the team.")
+export const ACCEPTANCE_HINT: Record<QuotaAcceptance, string> = {
+  auto: "Registrations are confirmed at once while seats are free.",
+  review: "Registrations wait for a decision by the team. The person learns it by e-mail.",
+  auto_until: "The first N registrations are confirmed at once, all further ones wait for a decision by the team.",
+};
+// t("Further registrations go on the waiting list and move up automatically when a seat becomes free.")
+// t("Once all seats are taken, this quota accepts no further registrations.")
+export const WHEN_FULL_HINT: Record<QuotaWhenFull, string> = {
+  waitlist: "Further registrations go on the waiting list and move up automatically when a seat becomes free.",
+  closed: "Once all seats are taken, this quota accepts no further registrations.",
+};
 
 export function EventQuotas() {
   const { t, i18n } = useTranslation();
@@ -66,7 +89,7 @@ export function EventQuotas() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageIntro>
-          {t("Quotas divide the seats: e.g. early bird, general and a reserve by invitation code. The total capacity is the sum of all quotas.")}
+          {t("Optional: quotas split the total seats, e.g. early bird, general and a reserve by invitation code. The total is the sum of all quotas.")}
         </PageIntro>
         {!readOnly && (
           <Button variant="primary" onClick={() => { setActionError(null); setEditing("new"); }}>
@@ -75,7 +98,7 @@ export function EventQuotas() {
         )}
       </div>
       <ErrorNote error={error ?? actionError} />
-      {data && data.length === 0 && <EmptyState>{t("There are no quotas yet. An event needs at least one quota to be published.")}</EmptyState>}
+      {data && data.length === 0 && <EmptyState>{t("There are no quotas yet. The total seats in the overview are enough for a simple event.")}</EmptyState>}
       {data && data.length > 0 && (
         <Card>
           <Table head={[t("Quota"), t("Usage"), t("Rules"), <span key="a" className="sr-only">{t("Actions")}</span>]}>
@@ -221,6 +244,7 @@ function QuotaDialog({ eventId, groupsClaim, quota, quotas, onClose, onSaved }: 
                    onChange={(e) => set({ access: e.target.checked ? "code" : "public" })} />
             {t("Invitation code only")}
           </label>
+          <p className="text-xs text-slate-500">{t(ACCESS_HINT[form.access])}</p>
           {fieldError(fields, "access", t) && (
             <p role="alert" className="text-xs text-red-700 dark:text-red-400">{fieldError(fields, "access", t)}</p>
           )}
@@ -261,16 +285,24 @@ function QuotaDialog({ eventId, groupsClaim, quota, quotas, onClose, onSaved }: 
             </div>
           )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t("Open from")} error={fieldError(fields, "opens_at", t)} hint={t("Optional.")}>
-            <TextInput type="datetime-local" value={form.opens_at} onChange={(e) => set({ opens_at: e.target.value })} />
-          </Field>
-          <Field label={t("Open until")} error={fieldError(fields, "closes_at", t)} hint={t("Optional, e.g. the end of the early-bird phase.")}>
-            <TextInput type="datetime-local" value={form.closes_at} onChange={(e) => set({ closes_at: e.target.value })} />
-          </Field>
-        </div>
+        <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+          <legend className="px-1 text-sm font-medium text-slate-700 dark:text-slate-300">{t("Registration period")}</legend>
+          <p className="text-xs text-slate-500">
+            {t("Only needed if this quota should open or close at a different time than registration as a whole (see Settings).")}
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("Open from")} error={fieldError(fields, "opens_at", t)}
+                   hint={t("Optional. Empty: as soon as registration opens.")}>
+              <DateHourInput value={form.opens_at} onChange={(v) => set({ opens_at: v })} />
+            </Field>
+            <Field label={t("Open until")} error={fieldError(fields, "closes_at", t)}
+                   hint={t("Optional, e.g. the end of the early-bird phase. Empty: until registration closes.")}>
+              <DateHourInput value={form.closes_at} onChange={(v) => set({ closes_at: v })} />
+            </Field>
+          </div>
+        </fieldset>
         <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-          <Field label={t("Acceptance")} error={fieldError(fields, "acceptance", t)}>
+          <Field label={t("Acceptance")} error={fieldError(fields, "acceptance", t)} hint={t(ACCEPTANCE_HINT[form.acceptance])}>
             <Select value={form.acceptance} onChange={(e) => set({ acceptance: e.target.value as QuotaAcceptance })}>
               {(Object.keys(ACCEPTANCE) as QuotaAcceptance[]).map((k) => <option key={k} value={k}>{t(ACCEPTANCE[k])}</option>)}
             </Select>
@@ -281,13 +313,18 @@ function QuotaDialog({ eventId, groupsClaim, quota, quotas, onClose, onSaved }: 
             </Field>
           )}
         </div>
-        <Field label={t("When full")} error={fieldError(fields, "when_full", t)}>
+        <Field label={t("When full")} error={fieldError(fields, "when_full", t)} hint={t(WHEN_FULL_HINT[form.when_full])}>
           <Select value={form.when_full} onChange={(e) => set({ when_full: e.target.value as QuotaWhenFull })}>
             {(Object.keys(WHEN_FULL) as QuotaWhenFull[]).map((k) => <option key={k} value={k}>{t(WHEN_FULL[k])}</option>)}
           </Select>
         </Field>
         <fieldset className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
           <legend className="px-1 text-sm font-medium text-slate-700 dark:text-slate-300">{t("Release free seats")}</legend>
+          <p className="text-xs text-slate-500">
+            {targets.length === 0
+              ? t("Needs a second quota: seats still free here can then move there at a set time.")
+              : t("At the chosen time, seats still free here move to another quota, e.g. unused reserve seats to the general quota.")}
+          </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("Pass free seats to …")} error={fieldError(fields, "release_to", t)}>
               <Select value={form.release_to} disabled={targets.length === 0}
@@ -298,7 +335,7 @@ function QuotaDialog({ eventId, groupsClaim, quota, quotas, onClose, onSaved }: 
             </Field>
             {form.release_to && (
               <Field label={t("… on")} error={fieldError(fields, "release_at", t)}>
-                <TextInput type="datetime-local" required value={form.release_at} onChange={(e) => set({ release_at: e.target.value })} />
+                <DateHourInput required value={form.release_at} onChange={(v) => set({ release_at: v })} />
               </Field>
             )}
           </div>

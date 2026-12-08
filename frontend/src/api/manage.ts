@@ -263,6 +263,8 @@ export const bulkInquiry = (eventId: number, questionId: number, ids: number[]) 
 
 // --- Info pages ("Seiten") --------------------------------------------------------------
 
+export const getPreviewToken = (eventId: number) =>
+  request<{ token: string }>(`${BASE}/events/${eventId}/preview-token/`);
 export const listPages = (eventId: number) => request<ManagedPage[]>(`${BASE}/events/${eventId}/pages/`);
 export const createPage = (eventId: number, data: PageInput) =>
   request<ManagedPage>(`${BASE}/events/${eventId}/pages/`, json("POST", data));

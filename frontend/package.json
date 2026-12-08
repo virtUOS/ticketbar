@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check:dialogs": "node scripts/check-no-browser-dialogs.mjs",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "npm run build && node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@basicbar/ui": "https://github.com/virtUOS/basicbar/releases/download/ui/v0.7.0/basicbar-ui-0.7.0.tgz",

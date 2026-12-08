@@ -5,10 +5,11 @@ description: Plätze auf Kontingente aufteilen, Annahmeregeln und Warteliste fes
 
 # Kontingente und Codes
 
-Kontingente teilen die Plätze einer Veranstaltung auf, z. B. in Frühbuchung,
-allgemein und eine Reserve für eingeladene Gäste. Die Gesamtkapazität ist die
-Summe aller Kontingente. Eine Veranstaltung braucht mindestens ein
-Kontingent, um veröffentlicht zu werden.
+Kontingente sind optional: Für eine einfache Veranstaltung genügen die
+**Plätze insgesamt** auf der Karte Teilnahme in der Übersicht, siehe
+[Veranstaltungen](veranstaltung.md). Kontingente brauchen Sie erst, wenn Sie
+die Plätze aufteilen wollen, z. B. in Frühbuchung, allgemein und eine Reserve
+für eingeladene Gäste. Die Plätze insgesamt sind die Summe aller Kontingente.
 
 Sie finden die Kontingente im Reiter **Einrichten › Kontingente & Codes**. Die Tabelle
 zeigt je Kontingent die Auslastung („18 von 20 Plätzen belegt“, bestätigt,
@@ -31,7 +32,9 @@ Zugang
     **Nur mit Einladungscode** — nur wer einen Code hat (siehe unten).
 
 Offen ab / Offen bis
-:   Optional ein Zeitfenster, z. B. das Ende der Frühbuchungsphase.
+:   Optional ein Zeitfenster, z. B. das Ende der Frühbuchungsphase. Sie wählen
+    ein Datum und eine volle Stunde. Leer bleibt das Kontingent so lange offen
+    wie die Anmeldung insgesamt (siehe **Einstellungen**).
 
 Annahme
 :   **Automatisch** — angenommen, solange Plätze frei sind.
@@ -52,7 +55,7 @@ Wenn voll
 
 Freie Plätze weitergeben
 :   Optional: Unter **Freie Plätze übergeben an …** ein anderes Kontingent
-    wählen und unter **… am** den Zeitpunkt. Dann gehen die freien Plätze
+    wählen und unter **… am** den Zeitpunkt (Datum und volle Stunde). Dann gehen die freien Plätze
     dieses Kontingents zu diesem Zeitpunkt in das andere über, z. B. nicht
     genutzte Gast-Plätze in das allgemeine Kontingent. Danach trägt das
     Kontingent die Marke **Übergeben**.
@@ -147,8 +150,8 @@ Persönliche Codes
     dann gilt jeder Code nur für diese Adresse und lässt sich aus ticketBAR
     verschicken. Oder als **Anzahl ohne Adresse**, um sie selbst zu verteilen.
 
-Optional begrenzt **Gültig bis** die Laufzeit; ohne Datum bleibt der Code
-gültig.
+Optional begrenzt **Gültig bis** (Datum und volle Stunde) die Laufzeit; ohne
+Datum bleibt der Code gültig.
 
 ### Codes weitergeben
 

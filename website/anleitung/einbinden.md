@@ -32,7 +32,8 @@ breiten Seiten als Raster, in schmalen Rahmen als Liste
 Programm noch nicht veröffentlicht ist. Im Code steht `view=program`.
 
 **Vorschau öffnen** zeigt die eingebettete Ansicht in einem neuen Tab. Sie ist
-erst nach dem Veröffentlichen sichtbar.
+erst nach dem Veröffentlichen sichtbar. **Anmeldeformular ansehen** zeigt dagegen
+das Formular in jedem Status, auch vor dem Veröffentlichen ([Fragen](fragen.md)).
 
 Der Code besteht aus einem `iframe` und einem kleinen Skript, das die Höhe an
 den Inhalt anpasst. Er sieht etwa so aus:

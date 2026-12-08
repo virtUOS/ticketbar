@@ -53,6 +53,7 @@
   "Sending …": "Wird gesendet …",
   "Register": "Anmelden",
   "Date": "Termin",
+  "Date to be announced": "Termin folgt",
   "Location": "Ort",
   "Directions": "Anfahrt",
   "Map": "Karte",
@@ -221,5 +222,8 @@
   "Places for this event are reserved for university members. Please sign in with your university login.": "Die Plätze dieser Veranstaltung sind Angehörigen der Universität vorbehalten. Bitte melden Sie sich mit Ihrem Uni-Login an.",
   "This event is fully booked for guests. There are places for university members – please sign in with your university login.": "Für Gäste ist diese Veranstaltung ausgebucht. Für Angehörige der Universität gibt es noch Plätze – bitte melden Sie sich mit Ihrem Uni-Login an.",
   "Registration open (university login)": "Anmeldung möglich (Uni-Login)",
-  "Waiting list (university login)": "Warteliste (Uni-Login)"
+  "Waiting list (university login)": "Warteliste (Uni-Login)",
+  "The preview has expired. Please open it again in the management area.": "Die Vorschau ist abgelaufen. Bitte öffnen Sie sie im Verwaltungsbereich erneut.",
+  "Preview – this is how the registration form looks. Registering is not possible here.": "Vorschau – so sieht das Anmeldeformular aus. Anmelden ist hier nicht möglich.",
+  "Not possible in the preview": "In der Vorschau nicht möglich"
 }

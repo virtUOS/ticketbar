@@ -26,9 +26,9 @@ export type OverviewForm = {
   days: DayForm[];
   venue: number | null; location_text: string; online_url: string;
 };
-export const OVERVIEW_FIELDS: (keyof OverviewForm)[] = [
+export const OVERVIEW_FIELDS: string[] = [
   "title_de", "title_en", "summary_de", "summary_en", "description_de", "description_en",
-  "days", "venue", "location_text", "online_url",
+  "days", "venue", "location_text", "online_url", "seats",
 ];
 
 export function overviewForm(e: Event): OverviewForm {

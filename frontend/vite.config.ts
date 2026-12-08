@@ -2,13 +2,14 @@
 // Copyright 2026 Universität Osnabrück (virtUOS)
 import { defineConfig, type Plugin } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { isPublicPath } from "./src/lib/publicPath";
 
 /** Serve the public bundle (`public.html`) for the participant-facing paths
- *  `/e/…`, `/r/…`, `/f/…`, `/o/…`, `/embed`, `/datenschutz`, `/barrierefreiheit` (query
+ *  `/e/…`, `/r/…`, `/f/…`, `/o/…`, `/vorschau/…`, `/embed`, `/datenschutz`, `/barrierefreiheit` (query
  *  kept), in dev and in preview; in production Caddy does the same. */
 function publicRewrite(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    if (req.url && /^\/(e\/[^?]+|r\/[^?]+|f\/[^?]+|o\/[^?]+|embed|datenschutz|barrierefreiheit)\/?(\?|$)/i.test(req.url)) {
+    if (req.url && isPublicPath(req.url)) {
       req.url = "/public.html" + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "");
     }
     next();
