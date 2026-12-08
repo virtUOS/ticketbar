@@ -1,0 +1,45 @@
+{# SPDX-License-Identifier: Apache-2.0 #}
+{# Copyright 2026 Universität Osnabrück (virtUOS) #}
+{% load i18n %}<!DOCTYPE html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ticketBAR</title>
+<style>
+body{margin:0;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2328;background:#f3f4f5}
+main{max-width:420px;margin:48px auto;padding:24px 26px;background:#fff;border:1px solid #e3e5e7;border-radius:8px}
+.brand{font-weight:700;font-size:17px;color:#ad1034;margin-bottom:16px}
+h1{font-size:18px;margin:0 0 8px}
+</style>
+</head>
+<body>
+<main role="status">
+<div class="brand">ticketBAR</div>
+{% if result == "done" %}
+<h1>{% translate "Signed in" %}</h1>
+<p>{% translate "You can close this window." %}</p>
+{% elif result == "no_email" %}
+<h1>{% translate "Sign-in not possible" %}</h1>
+<p>{% translate "Your university login did not provide an email address, so it cannot be used for a registration." %}</p>
+<p>{% translate "You can close this window." %}</p>
+{% else %}
+<h1>{% translate "Sign-in cancelled" %}</h1>
+<p>{% translate "You can close this window and try again on the registration form." %}</p>
+{% endif %}
+</main>
+{{ target_origin|json_script:"ticketbar-target-origin" }}
+<script>
+(function () {
+  // Only a wake-up call: the form fetches the result itself (polling).
+  var origin = JSON.parse(document.getElementById("ticketbar-target-origin").textContent);
+  try {
+    if (window.opener) window.opener.postMessage({type: "ticketbar-uni-login"}, origin);
+  } catch (e) { /* opener gone or cut off by the provider (COOP) */ }
+  {% if result != "aborted" %}window.close();{% endif %}
+})();
+</script>
+</body>
+</html>

@@ -166,6 +166,23 @@ def _venue_fields(event):
     }
 
 
+def uni_quotas_for(event, claims, now):
+    """University-only quotas without a code whose rule ``claims`` meet, with their public state.
+
+    The claims themselves are never part of the answer.
+    """
+    quotas = {
+        q.id: q
+        for q in event.quotas.filter(uni_only=True, access=Quota.Access.PUBLIC)
+        if q.uni_rule_matches(claims)
+    }
+    return [
+        {"name": quotas[s.id].name, "state": quota_state(s, now)}
+        for s in quota_states(event, lock=False)
+        if s.id in quotas
+    ]
+
+
 def public_event(event, now=None):
     """Event data for the public registration page."""
     from program.public import public_pages  # local: program.public imports the api

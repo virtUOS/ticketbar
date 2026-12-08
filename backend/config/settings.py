@@ -5,6 +5,7 @@
 import os
 from pathlib import Path
 
+from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -69,6 +70,7 @@ INSTALLED_APPS = [
     "mailing",
     "program",
     "manage",
+    "participants",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -184,6 +186,8 @@ CORS_ALLOWED_ORIGINS = _env_list(
 )
 # The SPA calls the API with the session cookie (same-site localhost).
 CORS_ALLOW_CREDENTIALS = True
+# The public form sends its university-login proof as a header, never as a cookie.
+CORS_ALLOW_HEADERS = (*default_headers, "x-ticketbar-proof")
 # Cross-origin POSTs from the SPA carry the CSRF token; trust its origin.
 CSRF_TRUSTED_ORIGINS = _env_list(
     "CSRF_TRUSTED_ORIGINS",
@@ -242,6 +246,8 @@ TICKETBAR_MAIL_FROM = os.environ.get("TICKETBAR_MAIL_FROM", "ticketbar@localhost
 # Rate limits of the public registration API per client IP (DRF rate syntax).
 TICKETBAR_THROTTLE_WRITE = os.environ.get("TICKETBAR_THROTTLE_WRITE", "60/hour")
 TICKETBAR_THROTTLE_READ = os.environ.get("TICKETBAR_THROTTLE_READ", "300/hour")
+# Polling for the result of a university login (every 2 s for up to 5 minutes).
+TICKETBAR_THROTTLE_POLL = os.environ.get("TICKETBAR_THROTTLE_POLL", "600/hour")
 # Machine-translation drafts per management account (POST /api/translate/).
 TICKETBAR_THROTTLE_TRANSLATE = os.environ.get("TICKETBAR_THROTTLE_TRANSLATE", "300/hour")
 

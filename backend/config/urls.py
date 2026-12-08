@@ -12,6 +12,8 @@ from manage.views.translate import ManageTranslateView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # Participant login window (no Django user); before basicbar_auth's oidc/ routes.
+    path("oidc/participant/", include("participants.urls")),
     # OIDC login/logout/silent/back-channel/callback and api/whoami/language/.
     path("", include("basicbar_auth.urls")),
     path("api/whoami/", whoami),

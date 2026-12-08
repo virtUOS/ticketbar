@@ -17,6 +17,7 @@ from events.codes import generate
 from events.models import Event, EventDay, InviteCode, Question, Quota
 from events.testing import make_event, make_organizer, make_quota
 from organizers.models import OrganizerFolder
+from participants.proofs import claim, store_login
 from registrations.engine.status import CANCELLED, CONFIRMED, PENDING, WAITLISTED
 from registrations.models import Message, Registration
 from registrations.services import cancel, register, verify
@@ -458,6 +459,56 @@ class CodeTests(ApiTestCase):
         self.ev.save()
         resp = self.client.get(f"/api/public/codes/{ok.code}/")
         self.assertEqual((resp.status_code, resp.json()), (404, {"code": "code_unknown"}))
+
+
+class UniProofApiTests(ApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.uni = make_quota(self.ev, name="Uni", uni_only=True)
+
+    def proof_key(self, at=None):
+        store_login("p" * 32, {"email": "A@Uni.de"}, at or now())
+        key, _ = claim("p" * 32, at or now())
+        return key
+
+    def test_register_with_proof_header(self):
+        self.assertTrue(self.ev.require_email_verification)
+        resp = self.client.post(
+            "/api/public/events/sommerfest/registrations/",
+            {"first_name": "Anna", "last_name": "Muster", "email": "x@x.de"},
+            format="json", HTTP_X_TICKETBAR_PROOF=self.proof_key(),
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json(), {"status": CONFIRMED, "email_verification_required": False})
+        r = Registration.objects.get()
+        self.assertEqual((r.email, r.quota), ("a@uni.de", self.uni))
+
+    def test_expired_proof_rejected(self):
+        key = self.proof_key(now() - timedelta(minutes=31))
+        for value in (key, "unknown"):
+            resp = self.client.post(
+                "/api/public/events/sommerfest/registrations/",
+                {"first_name": "Anna", "last_name": "Muster", "email": "x@x.de"},
+                format="json", HTTP_X_TICKETBAR_PROOF=value,
+            )
+            self.assertEqual((resp.status_code, resp.json()), (400, {"code": "proof_expired"}))
+        self.assertFalse(Registration.objects.exists())
+
+    def test_uni_code_errors_are_conflicts(self):
+        vip = make_quota(self.ev, access="code", uni_only=True)
+        [c] = generate(vip, kind="shared")
+        resp = self.post_registration(code=c.code)
+        self.assertEqual((resp.status_code, resp.json()), (409, {"code": "uni_login_required"}))
+
+    @override_settings(CORS_ALLOWED_ORIGINS=["http://localhost:5181"])
+    def test_cors_allows_proof_header(self):
+        resp = self.client.options(
+            "/api/public/events/sommerfest/registrations/",
+            HTTP_ORIGIN="http://localhost:5181",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type, x-ticketbar-proof",
+        )
+        self.assertIn("x-ticketbar-proof", resp["Access-Control-Allow-Headers"])
 
 
 class RegisterApiTests(ApiTestCase):

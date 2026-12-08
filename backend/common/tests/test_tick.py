@@ -36,6 +36,7 @@ class TickTests(TestCase):
             "catch_up",
             "retention",
             "organizer_invitations",
+            "uni_proofs",
             "retry_pending",
         )
         self.assertEqual(
@@ -44,6 +45,12 @@ class TickTests(TestCase):
         for step in steps:
             self.assertIn(f"{step}: 0", first)
         self.assertEqual(run_tick(), first)
+
+    def test_tick_deletes_expired_uni_proofs(self):
+        from participants.proofs import store_login
+
+        store_login("p" * 32, {"email": "a@uni.de"}, timezone.now() - timedelta(hours=1))
+        self.assertIn("uni_proofs: 1", run_tick())
 
     def test_tick_promotes_published_events_with_waiters(self):
         org = Organizer.objects.create(

@@ -40,6 +40,17 @@ class PublicReadThrottle(_SettingRateThrottle):
     setting = "TICKETBAR_THROTTLE_READ"
 
 
+class UniLoginPollThrottle(_SettingRateThrottle):
+    """Polling for a university-login result (``TICKETBAR_THROTTLE_POLL``).
+
+    Separate from ``PublicWriteThrottle``: one login polls up to 150 times,
+    which must neither exhaust nor share the budget of the registration POST.
+    """
+
+    scope = "uni_login_poll"
+    setting = "TICKETBAR_THROTTLE_POLL"
+
+
 class TranslateThrottle(_SettingRateThrottle):
     """Machine-translation drafts per signed-in account (``TICKETBAR_THROTTLE_TRANSLATE``).
 
