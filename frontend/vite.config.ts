@@ -30,7 +30,7 @@ export default defineConfig({
   plugins: [react(), publicRewrite()],
   build: {
     manifest: true,
-    rollupOptions: {
+    rolldownOptions: {
       input: { main: "index.html", public: "public.html" },
     },
   },
