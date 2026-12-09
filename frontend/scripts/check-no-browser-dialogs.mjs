@@ -6,7 +6,6 @@
 // Use useConfirm() or the in-page Dialog instead. Run from frontend/:  node scripts/check-no-browser-dialogs.mjs
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { transformSync } from "esbuild";
 
 // Any reference to window/globalThis/self .confirm/.alert/.prompt (called or not, optional chaining, .call, bracket
 // form), and a bare confirm(/alert(/prompt( call. Exception: confirm({ ... }) is the useConfirm() result called
@@ -100,10 +99,8 @@ eq("template text", n("const s = `call alert(1) now`;"), 0);
 eq("line number", findDialogCalls("a\nb\nalert('x')")[0]?.line, 3);
 
 // Queue logic of ConfirmProvider (pure, src/confirmQueue.ts).
-const qcode = transformSync(readFileSync(new URL("../src/confirmQueue.ts", import.meta.url), "utf8"), { loader: "ts", format: "cjs" }).code;
-const qm = { exports: {} };
-new Function("module", "exports", qcode)(qm, qm.exports);
-const { enqueue, answerEntry, cancelAll, shared } = qm.exports;
+// Node >= 22.18 strips the types itself (confirmQueue.ts uses only erasable syntax).
+const { enqueue, answerEntry, cancelAll, shared } = await import("../src/confirmQueue.ts");
 const log = [];
 const mk = (id) => ({ id, resolve: (ok) => log.push(`${id}:${ok}`) });
 let q = enqueue(enqueue(enqueue([], mk(1)), mk(2)), mk(3));
